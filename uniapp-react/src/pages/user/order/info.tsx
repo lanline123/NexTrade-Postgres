@@ -19,6 +19,7 @@ import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigNavbar from "@/components/tig/tig-navbar/TigNavbar";
 import PresaleCard from "./src/PresaleCard";
 import { getOrder, confirmReceipt, getShippingInfo, getOrderShipments, cancelPaidRefund, type OrderShipment } from "@/api/user/order";
+import { DigitalPanel } from "@/pages/order/src/DigitalGift";
 import { giftClaimUrl } from "@/pages/order/src/checkoutDelivery";
 import { baseUrl } from "@/utils/requestBaseUrl";
 import { regenerateGiftShareToken, cancelGiftOrder } from "@/api/order/gift";
@@ -779,6 +780,7 @@ export default function OrderInfo() {
                                         ) : null}
                                     </View>
                                 ) : null}
+                                <DigitalPanel access={(orderInfo as any)?.digitalAccess} orderId={orderInfo.orderId} refresh={() => void __getOrder()} />
                                 {/* 送礼物面板（我方新增）：状态/赠言/分享/取消 */}
                                 {(orderInfo as any)?.isGiftOrder && (orderInfo as any)?.giftInfo ? (
                                     <View className="user-order-info-card-space um-card-space" >
@@ -809,13 +811,13 @@ export default function OrderInfo() {
                                         ) : null}
                                         {((orderInfo as any).giftInfo.giftStatus === 0 || (orderInfo as any).giftInfo.giftStatus === 1) && (
                                             <View className="um-inline-fd52a52d" >
-                                                <View className="um-inline-b63ad5fe"
+                                                {!(orderInfo as any).digitalAccess && <View className="um-inline-b63ad5fe"
                                                     onClick={() => void handleShareGift(orderInfo.orderId)}
                                                 >
                                                     {t("分享给好友")}
-                                                </View>
+                                                </View>}
                                                 <View className="um-inline-0d06bde8"
-                                                    onClick={() => handleCancelGift(orderInfo.orderId)}
+                                                    onClick={() => handleCancelGift((orderInfo as any).digitalAccess?.rootId || orderInfo.orderId)}
                                                 >
                                                     {t("取消送礼物")}
                                                 </View>
@@ -1111,7 +1113,7 @@ export default function OrderInfo() {
                             ))}
 
                             {/* 上游货源交付（我方新增）：含上游行时展示处理状态/交付内容/履约链接，无则不渲染 */}
-                            <UpstreamDelivery orderId={Number(orderInfo.orderId || 0)} />
+                            {(!(orderInfo as any).digitalAccess || (orderInfo as any).digitalAccess.mode === "opened") && <UpstreamDelivery orderId={Number(orderInfo.orderId || 0)} />}
 
                             <View className="money-card user-order-info-card-space">
                                 <View className="money-title-box" onClick={() => setShowUp((prev) => !prev)}>

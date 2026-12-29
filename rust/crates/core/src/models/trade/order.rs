@@ -355,6 +355,8 @@ pub struct OrderVO {
     pub gift_status: Option<i32>,
     /// 礼物详情（仅订单详情接口填充：有效期/领取人脱敏/关闭原因等）
     pub gift_info: Option<super::gift_order::GiftInfoVO>,
+    #[serde(default)]
+    pub digital_access: Option<serde_json::Value>,
     // ————— 改约（原版有·v5.8.67） —————
     /// 当前自提时间文案（`order_pickup_item.expect_pickup_time`；
     /// 列表/详情后置附加，无值时不下发）

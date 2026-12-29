@@ -63,10 +63,11 @@ pub struct GiftItemVO {
     pub quantity: i32,
 }
 
-/// 领取页预览 VO（匿名可看概要；领取动作必须登录）。
+/// 领取页预览 VO（匿名可看概要；虚拟礼物支持游客提取）。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct GiftClaimPreviewVO {
+    pub digital: bool,
     /// 礼物子状态
     pub gift_status: i32,
     pub gift_status_name: String,
@@ -118,6 +119,7 @@ pub struct GiftShareTokenVO {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct GiftReceivedVO {
+    pub digital: bool,
     pub order_id: i32,
     pub order_sn: String,
     pub gift_status: i32,

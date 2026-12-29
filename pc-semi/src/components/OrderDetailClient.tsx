@@ -17,6 +17,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Modal, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
+import DigitalGiftPanel from './DigitalGiftPanel';
+import type { DigitalAccess } from '@/lib/guest';
 import { cancelGiftOrder, regenerateGiftShareToken } from '@/lib/gift-api';
 import MemberCancelOrderDialog from '@/components/MemberCancelOrderDialog';
 import MemberPaidCancelRefundDialog from '@/components/MemberPaidCancelRefundDialog';
@@ -130,6 +132,7 @@ interface OrderDetail {
   paidCancelRefundStatus?: number | null;
   paidCancelRefundStatusName?: string | null;
   /** 送礼物订单（我方新增，后端 VO 下发） */
+  digitalAccess?: DigitalAccess;
   isGiftOrder?: boolean;
   giftStatus?: number | null;
   giftInfo?: {
@@ -454,6 +457,7 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
             {detail.paidCancelRefundStatusName ? (
               <p>{t('买家取消退款')}：{detail.paidCancelRefundStatusName}</p>
             ) : null}
+            <DigitalGiftPanel access={detail.digitalAccess} orderId={orderId} refresh={load} />
             {detail.isGiftOrder && detail.giftInfo ? (
               <>
                 <p>
@@ -505,7 +509,7 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
           <div className="order-right">
             {detail.isGiftOrder && detail.giftInfo && (detail.giftInfo.giftStatus === 0 || detail.giftInfo.giftStatus === 1) ? (
               <>
-                <Button theme="solid" type="primary" onClick={shareGift}>{t('分享给好友')}</Button>
+                {!detail.digitalAccess && <Button theme="solid" type="primary" onClick={shareGift}>{t('分享给好友')}</Button>}
                 <Button type="danger" onClick={cancelGift}>{t('取消送礼物')}</Button>
               </>
             ) : null}
@@ -602,7 +606,7 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
         </div>
 
         {/* 上游货源交付（我方新增）：含上游行时展示处理状态/交付内容/履约链接，无则不渲染 */}
-        <UpstreamDeliverySection orderId={Number(detail.orderId || orderId)} />
+        {(!detail.digitalAccess || detail.digitalAccess.mode === 'opened') && <UpstreamDeliverySection orderId={Number(detail.orderId || orderId)} />}
 
         {/* 商品明细（OrderProductTable.vue）：table.order-table-info */}
         <div className="page-info-body">

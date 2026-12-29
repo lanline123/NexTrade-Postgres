@@ -173,6 +173,15 @@ impl ProductDeliveryService {
         user_id: i32,
         dto: &RequestDownloadDTO,
     ) -> Result<DownloadGrantVO> {
+        self.download_grant(user_id, dto, false).await
+    }
+
+    // 仅由已验证收礼凭证的服务使用，文件和订单均来自本次交付结果。
+    pub(crate) async fn gift_download(&self, buyer:i32, order:i32, file:i32) -> Result<DownloadGrantVO> {
+        self.download_grant(buyer, &RequestDownloadDTO {order_id:Some(order),file_id:file,..Default::default()}, true).await
+    }
+
+    async fn download_grant(&self, user_id:i32, dto:&RequestDownloadDTO, recipient:bool) -> Result<DownloadGrantVO> {
         if dto.file_id <= 0 {
             return Err(Error::Validation("附件参数缺失".into()));
         }
@@ -217,6 +226,13 @@ impl ProductDeliveryService {
         };
 
         let now = utils::now_seconds() as i32;
+        if !recipient {
+            let blocked:bool=sqlx::query_scalar(r#"SELECT EXISTS(SELECT 1 FROM "order" o JOIN order_digital_access d
+                ON d.order_id=COALESCE(NULLIF(o.parent_order_id,0),o.order_id)
+                WHERE o.order_id=$1 AND d.mode<>'opened')"#)
+                .bind(order_id).fetch_one(&self.repos.pool).await.map_err(|e|Error::Database(e.to_string()))?;
+            if blocked { return Err(Error::Forbidden("请在订单中确认自用后下载，礼物仅限收礼人提取".into())); }
+        }
         let expires_at = now + TOKEN_TTL_SECONDS;
         let token = random_hex(32);
         self.repo()

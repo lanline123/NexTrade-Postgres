@@ -82,6 +82,7 @@ interface ActivityItem {
 }
 
 interface CheckoutItem {
+  productType?: number;
   cartId: number;
   productId?: number;
   skuId?: number;
@@ -484,7 +485,8 @@ export default function CheckoutClient({
   const deliveryOption = data?.deliveryOption || null;
   const selfPickup = Number(deliveryOption?.deliveryType || 0) === 2;
   const showDeliveryOption = Boolean(deliveryOption) && (selfPickup || flowType === 9 || Number(deliveryOption?.deliveryType || 0) === 4);
-  const needAddress = !selfPickup && !giftMode && (!guestMode || (data?.cartList || []).some(group => Number(group.noShipping) !== 1));
+  const digital = items.length > 0 && items.every(item => [2, 3].includes(Number(item.productType)));
+  const needAddress = !digital && !selfPickup && !giftMode && (!guestMode || (data?.cartList || []).some(group => Number(group.noShipping) !== 1));
   const isDepositPresale = Number(presale?.saleMode || 0) === 2;
   const payAmount = isDepositPresale ? Number(total.actualPayDepositAmount ?? total.unpaidAmount ?? 0) : Number(total.unpaidAmount ?? 0);
   const orderSendPoint = Number(total.orderSendPoint || 0);
@@ -717,12 +719,12 @@ export default function CheckoutClient({
       Toast.warning({ content: '请选择支付方式' });
       return;
     }
-    if (!shippingType) {
+    if (!digital && !shippingType) {
       Toast.warning({ content: '请选择配送方式' });
       return;
     }
     // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 付款后填写）
-    for (const { spec } of upstreamCartRows) {
+    for (const { spec } of digital && giftMode ? [] : upstreamCartRows) {
       if (spec.fulfillmentType !== 'buff') continue;
       const schema = parseFormSchema(spec.formSchema);
       if (!schema) continue;
@@ -753,9 +755,9 @@ export default function CheckoutClient({
       const result = await apiPost<{ orderId?: number; returnType?: number; grouponPromotionRecordId?: number; giftToken?: string }>(
         'order/check/submit',
         {
-          ...(guestMode ? { guest, cartIds, deliveryType: selfPickup ? 2 : 1,
+          ...(guestMode ? { guest, cartIds, deliveryType: !digital && selfPickup ? 2 : 1,
             pickupContactName: pickupName.trim(), pickupContactMobile: pickupMobile.trim() } : {}),
-          addressId: giftMode ? 0 : addressId,
+          addressId: giftMode || digital ? 0 : addressId,
           shippingType,
           payTypeId,
           usePoint,
@@ -769,7 +771,7 @@ export default function CheckoutClient({
           giftMessage: giftMode ? giftMessage : undefined,
           idempotencyKey: idempotencyKeyRef.current,
           // 上游 buff 表单（我方新增）：按 bindingId 塞入 OrderCreateDTO.upstreamForms
-          upstreamForms: buildUpstreamForms().length ? buildUpstreamForms() : undefined,
+          upstreamForms: !giftMode && buildUpstreamForms().length ? buildUpstreamForms() : undefined,
           ...giftCardParams(),
         },
       );
@@ -872,19 +874,18 @@ export default function CheckoutClient({
         ? t('增值税专用发票')
         : '不开发票';
 
-  const submitDisabled = !items.length || (needAddress && !addressId) || !payTypeId || !shippingType;
+  const submitDisabled = !items.length || (needAddress && !addressId) || !payTypeId || (!digital && !shippingType);
 
   return (
     <div className="order-check-page mp-check">
       <div className="flex_csb">
         <div className="orderConfirmCon">
-          {guestMode && <GuestFields value={guest} change={setGuest} />}
           {guestMode && selfPickup && <div className="nt-guest-panel nt-guest-inputs">
             <label>自提联系人<input value={pickupName} onChange={e => setPickupName(e.target.value)} /></label>
             <label>联系人手机号<input value={pickupMobile} onChange={e => setPickupMobile(e.target.value)} /></label>
           </div>}
           {/* 收货地址：旧版 pages/order/src/Address.vue —— .form_item > .top_row(.tit + .add_btn) + .addressManage */}
-          {(!guestMode || needAddress) && <div className="orderConfirmConTop">
+          {!digital && (!guestMode || needAddress) && <div className="orderConfirmConTop">
             <div className="form_item mp-check-address">
               <div className="top_row flex justify-between" style={{ paddingBottom: 0 }}>
                 <div className="tit">{t('收货地址')}</div>
@@ -939,6 +940,7 @@ export default function CheckoutClient({
             </div>
           </div>}
 
+          {guestMode && <GuestFields value={guest} change={setGuest} />}
           {/* 支付方式：旧版 pages/order/src/PayType.vue —— .form_item > .top_row + .pay_type > .el-radio-group */}
           <div className="orderConfirmConTop">
             <div className="form_item mp-check-paytype">
@@ -1158,7 +1160,7 @@ export default function CheckoutClient({
 
           {/* 上游 buff 规格表单（我方新增）：immediate 必填；link 可留空稍后凭履约链接填。
               stock 型无表单，不渲染本区。 */}
-          {upstreamCartRows
+          {!(digital && giftMode) && upstreamCartRows
             .filter(({ spec }) => spec.fulfillmentType === 'buff' && parseFormSchema(spec.formSchema))
             .map(({ spec, productName }) => {
               const schema = parseFormSchema(spec.formSchema)!;
@@ -1199,7 +1201,7 @@ export default function CheckoutClient({
                   <div>
                     <div className="a_rmk_tit" style={{ fontWeight: 600 }}>{t('送礼物')}</div>
                     <div style={{ fontSize: 13, color: '#999', marginTop: 4 }}>
-                      {t('不填收货地址，付款后分享链接给好友领取')}
+                      {digital ? '付款后分享专属链接，好友登录或以游客身份领取。送出后你将无法查看内容。' : t('不填收货地址，付款后分享链接给好友领取')}
                     </div>
                   </div>
                   <Checkbox checked={giftMode} onChange={(e) => setGiftMode(Boolean(e.target.checked))}>

@@ -1063,6 +1063,7 @@ impl UpstreamSourceService {
     pub async fn validate_order_items(
         &self,
         items: &[(i32, i32, i32)],
+        gift: bool,
         forms: &[UpstreamFormInput],
     ) -> Result<()> {
         for (product_id, sku_id, qty) in items {
@@ -1084,6 +1085,8 @@ impl UpstreamSourceService {
                 if fields.is_empty() {
                     return Err(Error::biz(500, MSG_FORM_SCHEMA_INVALID));
                 }
+                // 礼物由领取人填写，禁止将买家的表单预交给供应商。
+                if gift { continue; }
                 let required = b.fulfillment_mode != MODE_LINK;
                 match Self::form_for(forms, &b) {
                     Some(v) => {
@@ -1114,6 +1117,7 @@ impl UpstreamSourceService {
         order_sn: &str,
         user_id: i32,
         items: &[(i32, i32, i32, i32)],
+        gift: bool,
         forms: &[UpstreamFormInput],
     ) -> Result<()> {
         for (item_id, product_id, sku_id, qty) in items {
@@ -1121,7 +1125,7 @@ impl UpstreamSourceService {
                 continue;
             };
             let schema:Value=serde_json::from_str(&b.form_schema).unwrap_or_default();
-            let mut form_values = if b.fulfillment_mode == MODE_LINK && !uses_mode(&schema,"before") { Value::Null }
+            let mut form_values = if gift || b.fulfillment_mode == MODE_LINK && !uses_mode(&schema,"before") { Value::Null }
                 else { Self::form_for(forms, &b).cloned().unwrap_or(Value::Null) };
             if schema["fixedQuantity"]==true {
                 if let Some(obj)=form_values.as_object_mut() {
@@ -1139,9 +1143,9 @@ impl UpstreamSourceService {
                 }
             }
             let (b,p) = selected.ok_or_else(|| Error::biz(400, MSG_STOCK_NOT_ENOUGH))?;
-            let mode=if b.fulfillment_type==FULFILL_BUFF && form_values.is_object() {MODE_IMMEDIATE} else {&b.fulfillment_mode};
+            let mode=if gift && b.fulfillment_type==FULFILL_BUFF { MODE_LINK } else if b.fulfillment_type==FULFILL_BUFF && form_values.is_object() {MODE_IMMEDIATE} else {&b.fulfillment_mode};
             let quota_total = if b.fulfillment_type == FULFILL_BUFF
-                && b.fulfillment_mode == MODE_LINK
+                && mode == MODE_LINK
             {
                 Decimal::from(*qty) * b.quota_per_unit
             } else {
@@ -1804,7 +1808,7 @@ impl UpstreamSourceService {
         repo.update_log_result(log.id, LOG_PROCESSING, None, None, None, None, None, None, None, None, false, self.now())
             .await?;
         let schema: Value = serde_json::from_str(&binding.form_schema).unwrap_or_default();
-        if uses_mode(&schema,"link") {
+        if uses_mode(&schema,"link") && !self.delivery_sealed(log.local_order_id).await? {
             if let Some(channels) = schema["channels"].as_array() {
                 let svc = Self::new(self.repos.clone());
                 let order_id = log.local_order_id;
@@ -2142,7 +2146,19 @@ impl UpstreamSourceService {
 
     // ———————————————————— 前台：订单交付 ————————————————————
 
+    async fn delivery_sealed(&self, id:i32) -> Result<bool> {
+        sqlx::query_scalar(r#"SELECT EXISTS(SELECT 1 FROM "order" o JOIN order_digital_access d
+            ON d.order_id=COALESCE(NULLIF(o.parent_order_id,0),o.order_id)
+            WHERE o.order_id=$1 AND d.mode<>'opened')"#)
+            .bind(id).fetch_one(&self.repos.pool).await.map_err(|e|Error::Database(e.to_string()))
+    }
+
     pub async fn delivery_for_order(&self, user_id: i32, order_id: i32) -> Result<Vec<DeliveryVO>> {
+        if self.delivery_sealed(order_id).await? { return Ok(Vec::new()); }
+        self.delivery_contents(user_id,order_id).await
+    }
+
+    pub(crate) async fn delivery_contents(&self, user_id:i32, order_id:i32) -> Result<Vec<DeliveryVO>> {
         let order = self
             .repos
             .trade

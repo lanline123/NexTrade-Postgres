@@ -1,4 +1,5 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
+import { DigitalReceipt, GiftCover } from "./src/DigitalGift";
 import "./giftClaim.scss";
 import "../../styles/um-shared.scss";
 import { useState } from "react";
@@ -13,7 +14,7 @@ import { t } from "@/utils/i18n";
  * 礼物领取页（我方新增，论坛帖 197742）。
  *
  * 买家付款后分享链接，好友打开本页：可匿名看礼物概要（商品/赠言，
- * **不显示任何价格**），领取必须登录并选择自己的收货地址。
+ * **不显示任何价格**），虚拟礼物支持游客领取，实物礼物登录选择地址。
  * 领取成功后订单进入正常履约链，商家发货到领取人地址。
  */
 
@@ -57,7 +58,9 @@ export default function GiftClaimPage() {
         }
         try {
             const data = await giftClaimPreview(token);
+            setLoadError("");
             setPreview(data);
+            if (data.digital) return;
         } catch (e: any) {
             setLoadError(e?.message || t("领取链接无效或已失效"));
             return;
@@ -98,7 +101,7 @@ export default function GiftClaimPage() {
     };
 
     const goLogin = () => {
-        Taro.navigateTo({ url: "/pages/login/index" });
+        Taro.navigateTo({ url: "/pages/login/index?url=" + encodeURIComponent("/pages/order/giftClaim?token=" + encodeURIComponent(token)) });
     };
 
     const goAddAddress = () => {
@@ -116,7 +119,21 @@ export default function GiftClaimPage() {
                     <Text className="um-inline-34b2910f" >{loadError}</Text>
                 </View>
             )}
-            {preview && (
+            {preview?.digital && <>
+                <GiftCover title={preview.buyerNameMasked + " 送你一份礼物"} subtitle={preview.giftMessage || "愿这份小小的心意，给你带来惊喜。"}>
+                    <View className="dg-fine">{preview.giftStatusName}{preview.giftStatus === 1 && preview.expireTime ? " · 请在 " + preview.expireTime + " 前领取" : ""}</View>
+                </GiftCover>
+                <View className="um-gift-card">
+                    {preview.items.map(item => <View className="um-inline-dfc143aa" key={item.itemId}>
+                        <Image className="um-inline-82f4f456" src={item.picThumb} mode="aspectFill" />
+                        <View className="um-inline-d5e9a23d">{item.productName} × {item.quantity}</View>
+                    </View>)}
+                    {preview.giftStatus === 1 && !preview.canClaim && <View>你是送礼人，请将链接发给好友领取。</View>}
+                </View>
+                {(preview.canClaim || preview.giftStatus === 2) && <DigitalReceipt token={token} claimed={preview.giftStatus === 2} loggedIn={loggedIn} onLogin={goLogin}
+                    onReceived={() => setPreview({ ...preview, canClaim: false, giftStatus: 2, giftStatusName: t("已领取") })} />}
+            </>}
+            {preview && !preview.digital && (
                 <>
                     <View className="um-gift-card">
                         <Text className="um-inline-a0ba8e71" >

@@ -8,6 +8,7 @@ pub mod cancel_return;
 pub mod cart_summary;
 pub mod check;
 pub mod delivery_slot;
+mod digital_gift;
 pub mod gift_order;
 pub mod kitchen;
 pub mod order;

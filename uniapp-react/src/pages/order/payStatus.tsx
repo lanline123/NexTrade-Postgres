@@ -8,6 +8,9 @@ import FormatPrice from "@/components/format-price/FormatPrice";
 import { useThemeStore } from "@/store/theme";
 import { useConfigStore } from "@/store/config";
 import { checkPayStatus, getPayLog } from "@/api/order/pay";
+import request from "@/utils/request";
+import { guestGrant } from "@/utils/guest";
+import { DigitalPanel, type DigitalAccess } from "./src/DigitalGift";
 import Animation from "./src/Animation";
 // 旧 components/recommend 共享组件（含 Masonry 瀑布流与 titleBg prop）
 import Recommend from "@/components/recommend";
@@ -36,6 +39,7 @@ export default function PayStatus() {
     const [isLoading, setIsLoading] = useState(true);
     const [resultState, setResultState] = useState<PayResultState>("loading");
     const currentOrderIdRef = useRef<number | null>(null);
+    const [access, setAccess] = useState<DigitalAccess>();
     const [info, setInfo] = useState<PayLogData>({} as PayLogData);
 
     const getPayLogData = async (id: number) => {
@@ -52,6 +56,11 @@ export default function PayStatus() {
             if (result.state === "success") {
                 setInfo(result.info);
                 setResultState("success");
+                const grant = Taro.getStorageSync("token") ? "" : guestGrant();
+                void request<any>({ url: (grant ? "guest/" : "") + "user/order/detail", params: { id },
+                    header: grant ? { Authorization: "Guest " + grant } : undefined, noSkipLogin: true })
+                    .then(detail => setAccess(detail?.digitalAccess)).catch(() => {});
+
             } else {
                 if (result.error) {
                     console.error("获取支付结果失败:", result.error);
@@ -136,6 +145,8 @@ export default function PayStatus() {
                                 </View>
                             )}
 
+                            {access?.mode === "gift" && <DigitalPanel access={access} orderId={currentOrderIdRef.current!}
+                                grant={Taro.getStorageSync("token") ? undefined : guestGrant()} refresh={retryPayResult} />}
                             <View className="status-btns">
                                 <View className="btn-item" onClick={() => redirect({ url: Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders" })}>
                                     {t("查看订单")}

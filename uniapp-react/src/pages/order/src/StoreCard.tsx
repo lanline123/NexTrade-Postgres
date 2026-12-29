@@ -248,7 +248,7 @@ export default function StoreCard({
                         <View className="order-store-card-payment">
                             <View className="payment-title">{t("配送方式")}</View>
                             <View className="payment-content">
-                                <View className="payment-text">{isGiftOrder ? t("快递配送") : getShippingTypeText(item.shopId, item.noShipping)}</View>
+                                <View className="payment-text">{item.carts.every(line => [2, 3].includes(Number(line.productType))) ? t("无需配送") : isGiftOrder ? t("快递配送") : getShippingTypeText(item.shopId, item.noShipping)}</View>
                             </View>
                         </View>
 

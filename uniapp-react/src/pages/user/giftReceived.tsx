@@ -1,3 +1,4 @@
+import { DigitalReceipt } from "@/pages/order/src/DigitalGift";
 import "./giftReceived.scss";
 import "../../styles/um-shared.scss";
 import { useState } from "react";
@@ -68,6 +69,7 @@ export default function GiftReceivedPage() {
                         {gift.giftStatusName}
                         {gift.claimTime ? ` · ${t("领取于")} ${gift.claimTime}` : ""}
                     </Text>
+                    {gift.digital && <DigitalReceipt orderId={gift.orderId} claimed loggedIn />}
                     {gift.units.map((unit) => (
                         <View className="um-inline-0902de43" key={unit.orderId} >
                             <Text className="um-inline-b9db7371" >

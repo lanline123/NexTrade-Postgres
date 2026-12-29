@@ -37,8 +37,9 @@ import type { AddressFilterResult } from "@/types/user/address";
 import type { UserPickupListRecord } from "@/types/store/userPicekup";
 import type { PresaleInfo } from "@/types/presale/presale";
 
+import BuyerInfo from "./src/BuyerInfo";
 import AddressInfo from "./src/AddressInfo";
-import { checkoutChannels, giftRestriction } from "./src/checkoutOptions";
+import { checkoutChannels, digitalCart, giftRestriction } from "./src/checkoutOptions";
 import PaymentChannelList from "./src/PaymentChannelList";
 import StoreCard from "./src/StoreCard";
 import CouponInfo from "./src/CouponInfo";
@@ -718,6 +719,7 @@ export default function Check() {
      * 仅在同城配送模式下检查
      */
     const isBeyondDelivery = () => {
+        if (digitalCart(cartListDataRef.current)) return false;
         if (!shopDeliveryDataRef.current || shopDeliveryDataRef.current.length === 0) {
             return false;
         }
@@ -773,7 +775,15 @@ export default function Check() {
     };
 
     // 构造独立请求体，切回自购时仍可恢复地址与配送选项。
-    const checkoutParams = () => checkoutDelivery({ ...formState, flowType: flowTypeRef.current }, giftMode.current);
+    const checkoutParams = () => {
+        const data = checkoutDelivery({ ...formState, flowType: flowTypeRef.current }, giftMode.current);
+        if (digitalCart(cartListDataRef.current)) {
+            delete data.addressId;
+            delete data.deliveryTimeSlot;
+            data.deliveryType = 1;
+        }
+        return data;
+    };
 
     /**
      * @description 获取订单结算信息
@@ -848,7 +858,10 @@ export default function Check() {
             }
 
             // 如果后端默认的 deliveryType 被当前 tab 过滤掉了，兜底切换到 tab 允许的第一个可选项
-            enforceTabDeliveryType();
+            if (digitalCart(cartList)) {
+                deliveryTypeRef.current = formState.deliveryType = 1;
+                setShowAddressPop(false);
+            } else enforceTabDeliveryType();
 
             if (useCouponIds && useCouponIds.length > 0) {
                 formState.useCouponIds = useCouponIds;
@@ -961,7 +974,8 @@ export default function Check() {
                 Object.assign(formState, result.item, { addressId: addressListRef.current[0]?.addressId, buyerNote: formState.buyerNote, giftMessage: formState.giftMessage });
                 formState.shippingType = mergeShippingType(currentShippingType, result.item.shippingType);
                 deliveryTypeRef.current = giftMode.current !== "self" ? 1 : (result.item.deliveryType || deliveryTypeRef.current);
-                enforceTabDeliveryType();
+                if (digitalCart(result.cartList)) deliveryTypeRef.current = formState.deliveryType = 1;
+                else enforceTabDeliveryType();
 
                 if (!isSubCardRef.current && deliveryTypeRef.current === 3 && !checkLanLon()) {
                     setShowAddressPop(true);
@@ -1081,7 +1095,8 @@ export default function Check() {
             return true;
         }
 
-        if (!formState.shippingType) {
+        const virtualOnly = digitalCart(cartListDataRef.current);
+        if (!virtualOnly && !formState.shippingType) {
             return true;
         }
 
@@ -1090,7 +1105,7 @@ export default function Check() {
         // }
 
         for (const item of cartListDataRef.current) {
-            if (item.noShipping === 0 && !formState.shippingType[item.shopId]) {
+            if (!virtualOnly && item.noShipping === 0 && !formState.shippingType[item.shopId]) {
                 return true;
             }
         }
@@ -1281,6 +1296,7 @@ export default function Check() {
             return true;
         }
 
+        if (digitalCart(cartListDataRef.current)) return true;
         if (guestMode && cartListDataRef.current.every(shop => Number(shop.noShipping) === 1)) return true;
         // 普通订单配送方式验证
         switch (deliveryTypeRef.current) {
@@ -1360,7 +1376,7 @@ export default function Check() {
             !guestPassword.trim() || Array.from(guestPassword).length < 6
         )) {
             showToast(t("请填写有效的手机号或邮箱，并设置至少 6 位的查询密码"));
-            Taro.pageScrollTo({ scrollTop: 0, duration: 200 });
+            scrollToCheckoutCard(".checkout-buyer");
             return;
         }
         if (giftMode.current === "address" && Array.from(checkoutParams().buyerNote).length > 250) {
@@ -1373,7 +1389,7 @@ export default function Check() {
             return;
         }
 
-        if (giftMode.current === "self" && !isSubCardRef.current && deliveryTypeRef.current === 3 && !checkLanLon()) {
+        if (!digital && giftMode.current === "self" && !isSubCardRef.current && deliveryTypeRef.current === 3 && !checkLanLon()) {
             setShowAddressPop(true);
             return;
         }
@@ -1386,7 +1402,7 @@ export default function Check() {
         // 同城送达时段必选（我方新增，论坛帖 467744）：店铺开启时段
         // 选择时未选不可提交（后端逐店同口径强校验，此处先行拦截）
         if (
-            giftMode.current === "self" &&
+            !digital && giftMode.current === "self" &&
             deliveryTypeRef.current === 3 &&
             deliverySlotDaysRef.current.length > 0 &&
             !formState.deliveryTimeSlot
@@ -1434,7 +1450,7 @@ export default function Check() {
         }
 
         // 上游规格（我方新增）：buff 表单校验（immediate 必填；link 付款后填写）
-        for (const { spec } of upstreamCartRows()) {
+        for (const { spec } of digital && sendingGift ? [] : upstreamCartRows()) {
             if (spec.fulfillmentType !== "buff") continue;
             const schema = parseFormSchema(spec.formSchema);
             if (!schema) continue;
@@ -1484,14 +1500,14 @@ export default function Check() {
      */
     const submitOrder = async () => {
         try {
-            const upstreamForms = buildUpstreamForms();
+            const upstreamForms = digital && sendingGift ? [] : buildUpstreamForms();
             const result = await orderSubmit({
                 ...(guestMode ? { guest: { contact: guestContact, password: guestPassword },
                     pickupContactName: pickupName.trim(), pickupContactMobile: pickupMobile.trim(),
                     pickupId: Object.values(formState.shippingType).find(item => item.pickupId)?.pickupId
                 } : {}),
                 ...checkoutParams(),
-                deliveryType: giftMode.current !== "self" ? 1 : deliveryTypeRef.current,
+                deliveryType: digital || giftMode.current !== "self" ? 1 : deliveryTypeRef.current,
                 useBalance: Number(totalDataRef.current?.balance || 0),
                 // 上游 buff 表单（我方新增）：按 bindingId 塞入 OrderCreateDTO.upstreamForms
                 ...(upstreamForms.length ? { upstreamForms } : {}),
@@ -1867,13 +1883,15 @@ export default function Check() {
         }
     };
 
-    const giftReason = giftRestriction(cartListData, {
+    const digital = digitalCart(cartListData);
+    const restriction = giftRestriction(cartListData, {
         express: isDeliveryAllowedByTab(1) && (hasStoreDelivery || (!hasLocalDelivery && !hasPickupDelivery)),
         special: isCycleBuy() || isSubCard || isReserve() || useGiftCardRef.current || Number(formState.lotteryRecordId) > 0,
         presale: Number(productPresale?.saleMode) > 0
     });
     const linkRestricted = Number((totalData as any)?.discountProductPromotionAmount) > 0 ||
         Number((totalData as any)?.discountSeckillAmount) > 0 || cartListData.some((shop) => shop.gift?.length);
+    const giftReason = restriction || (digital && (Number((totalData as any)?.discountSeckillAmount) > 0 || cartListData.some(shop => shop.gift?.length)) ? "当前活动不支持虚拟送礼" : "");
     // 首次取得购物车和可用配送方式后，沿用结算页的送礼校验与金额重算。
     const pendingGift = useRef(routerParams.giftMode === "gift");
     useEffect(() => {
@@ -1883,7 +1901,7 @@ export default function Check() {
             showToast(t(giftReason));
             return;
         }
-        void selectGiftMode(linkRestricted ? "address" : "link");
+        void selectGiftMode(digital ? "link" : linkRestricted ? "address" : "link");
     }, [isLoading, cartListData, giftReason, linkRestricted]);
 
     const channels = checkoutChannels(onlinePaymentList, paymentTypeList);
@@ -1893,28 +1911,26 @@ export default function Check() {
     return (
         <TigLayout title={t("确认订单")} needSafeBottom={false}>
             <View className="checkout-page">
-                {guestMode && <View className="guest-checkout">
-                    <View className="guest-heading">{t("游客购买")}</View>
-                    <Input value={guestContact} maxlength={128} placeholder={t("手机号或邮箱")} onInput={e => setGuestContact(e.detail.value)} />
-                    <Input value={guestPassword} password maxlength={64} placeholder={t("设置本单查询密码（6 至 64 位）")} onInput={e => setGuestPassword(e.detail.value)} />
-                    {(deliveryType === 2 || reserveFlowType() === 9) && <>
-                        <Input value={pickupName} maxlength={50} placeholder={t("自提联系人")} onInput={e => setPickupName(e.detail.value)} />
-                        <Input value={pickupMobile} maxlength={16} placeholder={t("自提联系人手机号")} onInput={e => setPickupMobile(e.detail.value)} />
-                    </>}
-                    <Text>{t("请保存密码，查单时需同时输入联系方式和本单密码。")}</Text>
-                </View>}
                 <View className="checkout-destination">
                     {!isLoading && cartListData.length > 0 && (
                         <View className="checkout-tabs">
                             <View className={`checkout-tab ${!sendingGift ? "selected" : ""}`} onClick={() => selectGiftMode("self")}>
                                 {t("立即购买")}
                             </View>
-                            <View className={`checkout-tab ${sendingGift ? "selected" : ""}`} onClick={() => giftReason ? showToast(t(giftReason)) : selectGiftMode(linkRestricted ? "address" : preferredGiftMode.current)}>
+                            <View className={`checkout-tab ${sendingGift ? "selected" : ""}`} onClick={() => giftReason ? showToast(t(giftReason)) : selectGiftMode(digital ? "link" : linkRestricted ? "address" : preferredGiftMode.current)}>
                                 <Text className="checkout-gift-icon">🎁</Text>{t("送给TA")}
                             </View>
                         </View>
                     )}
-                    {!isLoading && sendingGift && (
+                    {!isLoading && sendingGift && digital && (
+                        <View className="checkout-gift">
+                            <View>{t("付款后分享链接或二维码，好友登录或以游客身份领取。仅收礼人可查看内容。")}</View>
+                            <Input className="checkout-gift-note" maxlength={200} value={formState.giftMessage || ""}
+                                placeholder={t("写一句祝福，送给 TA（选填）")}
+                                onInput={e => { formState.giftMessage = e.detail.value; rerender(); }} />
+                        </View>
+                    )}
+                    {!isLoading && sendingGift && !digital && (
                         <View className="checkout-gift">
                             <View className="checkout-gift-methods">
                                 <View className={`gift-method ${giftMode.current === "address" ? "active" : ""}`} onClick={() => selectGiftMode("address")}>
@@ -1937,7 +1953,7 @@ export default function Check() {
                                 onInput={(e) => { formState.giftMessage = e.detail.value; rerender(); }} />
                         </View>
                     )}
-                    {!isLoading && !sendingGift && (!guestMode || cartListData.some(shop => Number(shop.noShipping) !== 1)) &&
+                    {!isLoading && !sendingGift && !digital && (!guestMode || cartListData.some(shop => Number(shop.noShipping) !== 1)) &&
                         (isSubCard ? (
                             <AddressInfo data={addressList[0]} />
                         ) : !canChangeDelivery() ? (
@@ -1995,7 +2011,7 @@ export default function Check() {
 
                 {/* 上游 buff 规格表单（我方新增）：immediate 必填；link 可留空稍后凭履约链接填。
                     stock 型无表单，不渲染本区。 */}
-                {upstreamCartRows()
+                {!(digital && sendingGift) && upstreamCartRows()
                     .filter(({ spec }) => spec.fulfillmentType === "buff" && parseFormSchema(spec.formSchema))
                     .map(({ spec, productName }) => {
                         const schema = parseFormSchema(spec.formSchema)!;
@@ -2032,7 +2048,7 @@ export default function Check() {
                     开启时段选择时展示；整单选一个时段（日期 + 时段两级），约满/已截单
                     时段置灰不可选，未选不可提交（submit 同口径拦截，后端逐店强校验） */}
                 {deliveryTypeRef.current === 3 &&
-                    giftMode.current === "self" &&
+                    !digital && giftMode.current === "self" &&
                     deliverySlotDaysRef.current.length > 0 &&
                     (() => {
                         const days = deliverySlotDaysRef.current;
@@ -2214,6 +2230,14 @@ export default function Check() {
                         </View>
                     )}
                 </TotalCard>
+
+                {!isLoading && guestMode && <BuyerInfo contact={guestContact} password={guestPassword}
+                    setContact={setGuestContact} setPassword={setGuestPassword} gift={sendingGift}>
+                    {!sendingGift && !digital && (deliveryType === 2 || reserveFlowType() === 9) && <>
+                        <Input className="buyer-pickup" value={pickupName} maxlength={50} placeholder={t("自提联系人")} onInput={e => setPickupName(e.detail.value)} />
+                        <Input className="buyer-pickup" value={pickupMobile} maxlength={16} placeholder={t("自提联系人手机号")} onInput={e => setPickupMobile(e.detail.value)} />
+                    </>}
+                </BuyerInfo>}
 
                 <View className="checkout-payment">
                     {!guestMode && showBalanceCard() && (

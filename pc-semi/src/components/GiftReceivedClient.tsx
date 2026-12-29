@@ -11,7 +11,38 @@ import Link from 'next/link';
 import { Button, Card, Empty, Toast } from '@douyinfe/semi-ui';
 import { useTranslation } from 'react-i18next';
 import { getReceivedGifts, type GiftReceivedVO } from '@/lib/gift-api';
+import { apiPost } from '@/lib/client-api';
 import { GiftListSkeleton } from './MemberLoadingSkeleton';
+
+type Delivery = {
+  productName: string; virtualSample?: string; contents?: string[]; resultText?: string; fulfillUrl?: string;
+  eCard?: { cardNumber: string; cardPwd: string; linkUrl?: string }[];
+  files: { fileName: string; url: string }[];
+};
+
+function ReceivedContent({ orderId }: { orderId: number }) {
+  const [rows, setRows] = useState<Delivery[]>();
+  const [loading, setLoading] = useState(false);
+  async function load() {
+    setLoading(true);
+    try { setRows(await apiPost<Delivery[]>('order/gift/receipt', { orderId })); }
+    catch (e) { Toast.error({ content: e instanceof Error ? e.message : '提取失败' }); }
+    finally { setLoading(false); }
+  }
+  return <div style={{ marginTop: 12, overflowWrap: 'anywhere' }}>
+    <Button loading={loading} onClick={load}>{rows ? '刷新交付内容' : '提取礼物'}</Button>
+    {rows?.map((row, i) => <div key={i}>
+      <strong>{row.productName}</strong>
+      {row.virtualSample && <p>{row.virtualSample}</p>}
+      {row.eCard?.map((card, j) => <p key={j}>{card.linkUrl || [card.cardNumber, card.cardPwd].join('　')}</p>)}
+      {row.contents?.map((text, j) => <p key={j}>{text}</p>)}
+      {row.resultText && <p>{row.resultText}</p>}
+      {row.fulfillUrl && <a href={row.fulfillUrl}>填写领取信息</a>}
+      {row.files.map(file => <a key={file.url} href={file.url}>{file.fileName}</a>)}
+      {!row.fulfillUrl && !row.resultText && !row.contents?.length && !row.files.length && !row.eCard?.length && !row.virtualSample && <p>等待商家交付，请稍后再次提取。</p>}
+    </div>)}
+  </div>;
+}
 
 export default function GiftReceivedClient() {
   const { t } = useTranslation();
@@ -79,6 +110,7 @@ export default function GiftReceivedClient() {
             {gift.giftStatusName}
             {gift.claimTime ? ` · ${t('领取于')} ${gift.claimTime}` : ''}
           </div>
+          {gift.digital && <ReceivedContent orderId={gift.orderId} />}
           {gift.units.map((unit) => (
             <div key={unit.orderId} style={{ marginTop: 14 }}>
               <div style={{ color: '#666', marginBottom: 8 }}>

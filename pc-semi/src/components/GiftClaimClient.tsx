@@ -43,6 +43,10 @@ function ClaimInner() {
     }
     try {
       const data = await giftClaimPreview(token);
+      if (data.digital) {
+        window.location.replace('/mobile/pages/order/giftClaim?token=' + encodeURIComponent(token));
+        return;
+      }
       setPreview(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('领取链接无效或已失效'));

@@ -1152,7 +1152,7 @@ impl AftersalesClientService {
                     product_pic_thumb: product.map(|p| p.pic_thumb.clone()),
                     product_stock: product.map(|p| p.product_stock),
                     product_weight: product.map(|p| p.product_weight),
-                    virtual_sample: product.and_then(|p| p.virtual_sample.clone()),
+                    virtual_sample: None, // 售后列表不交付虚拟内容。
                     paid_content: product
                         .and_then(|p| p.paid_content.as_deref())
                         .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()),

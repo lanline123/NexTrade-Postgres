@@ -30,6 +30,7 @@ export interface GiftReceivedUnitVO {
 }
 
 export interface GiftClaimPreviewVO {
+    digital: boolean;
     giftStatus: number;
     giftStatusName: string;
     giftMessage: string;
@@ -53,6 +54,7 @@ export interface GiftInfoVO {
 }
 
 export interface GiftReceivedVO {
+    digital: boolean;
     orderId: number;
     orderSn: string;
     giftStatus: number;

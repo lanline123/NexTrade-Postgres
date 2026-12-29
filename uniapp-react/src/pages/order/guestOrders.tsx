@@ -4,11 +4,13 @@ import Taro, { useDidShow, useDidHide } from "@tarojs/taro";
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import FormatPrice from "@/components/format-price/FormatPrice";
 import { guestGrant, saveGrant } from "@/utils/guest";
-import request from "@/utils/request";
+import request, { baseUrl } from "@/utils/request";
 import { usePageGuards } from "@/utils/pageMixin";
+import { DigitalPanel, type DigitalAccess } from "./src/DigitalGift";
 import "./guestOrders.scss";
 
 interface Row {
+    digitalAccess?: DigitalAccess;
     orderId: number;
     rootId: number;
     orderSn: string;
@@ -23,6 +25,8 @@ interface Row {
         productName: string;
         quantity: number;
         virtualSample?: string;
+        upstream?: { contents: string[]; resultText: string; fulfillUrl: string };
+        deliveryFiles?: { fileName: string; url?: string }[];
         eCard?: Array<{ linkUrl?: string; cardNumber?: string; cardPassword?: string; cardPwd?: string }>;
     }>;
 }
@@ -190,10 +194,20 @@ export default function GuestOrders() {
                 {row.items.map((item, i) => <View key={i} className="go-goods">
                     <View className="go-line"><Text>{item.productName}</Text><Text>×{item.quantity}</Text></View>
                     {!!item.virtualSample && <Text selectable>{item.virtualSample}</Text>}
+                    {item.upstream?.contents.map((value, j) => <View key={j}><Text selectable>{value}</Text></View>)}
+                    {item.upstream?.resultText && <Text selectable>{item.upstream.resultText}</Text>}
+                    {item.upstream?.fulfillUrl && <View className="dg-toggle" onClick={() => Taro.navigateTo({
+                        url: "/pages/fulfill/index?token=" + encodeURIComponent(item.upstream!.fulfillUrl.split("/fulfill/").pop()!)
+                    })}>填写履约信息</View>}
+                    {item.deliveryFiles?.map(file => file.url && <View key={file.url} className="dg-toggle" onClick={() => {
+                        if (process.env.TARO_ENV === "h5") window.location.assign(baseUrl + file.url);
+                        else Taro.setClipboardData({ data: baseUrl + file.url });
+                    }}>下载 {file.fileName}</View>)}
                     {item.eCard?.map((card, j) => <View key={j}><Text selectable>
                         {card.linkUrl || [card.cardNumber, card.cardPassword || card.cardPwd].filter(Boolean).join("  ")}
                     </Text></View>)}
                 </View>)}
+                <DigitalPanel access={row.digitalAccess} orderId={row.orderId} grant={grant} refresh={() => void run("orders")} />
                 {!!row.trackingNo && <View className="go-meta"><Text selectable>{row.logisticsName} {row.trackingNo}</Text></View>}
                 <View className="go-line go-total"><Text>订单金额</Text><FormatPrice priceData={row.totalAmount} /></View>
                 <View className="go-actions">

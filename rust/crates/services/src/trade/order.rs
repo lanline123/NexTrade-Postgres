@@ -737,7 +737,8 @@ impl OrderService {
         // 送礼物模式刻意不取买家地址：订单先落空快照，领取时由领取人
         // 地址覆盖（运费按无地区口径计算，与未选地址的普通单一致）。
         let effective_shipping_method = dto.shipping_method.or(dto.delivery_type).unwrap_or(1);
-        let addr = match if gift_mode {
+        let digital = !items.is_empty() && items.iter().all(|it| matches!(it.product_type, 2 | 3));
+        let addr = match if gift_mode || digital {
             None
         } else {
             dto.address_id.filter(|id| *id > 0)
@@ -751,7 +752,7 @@ impl OrderService {
             }
             None => None,
         };
-        if guest.is_some() && !gift_mode && effective_shipping_method != 2 && addr.is_none()
+        if guest.is_some() && !gift_mode && !digital && effective_shipping_method != 2 && addr.is_none()
             && lines.iter().any(|line| !super::check::CheckService::guest_no_shipping(products.get(&line.product_id)))
         {
             return Err(Error::biz_msg("请选择收货地址"));
@@ -1108,9 +1109,10 @@ impl OrderService {
             }
         }
 
-        // —— 送礼物模式拦截校验（我方新增）：只接实物普通订单 ——
-        // 活动订单（拼团/秒杀/预售）、礼品卡兑换、虚拟/卡券/付费内容
-        // 商品、满赠赠品行一律不纳入，提交时明确提示而非静默降级。
+        // 自购与下单送礼使用相同的转赠资格，避免绕过活动限制。
+        let digital_eligible = digital && (gift_mode || dto.upstream_forms.is_empty()) && !pos_mode && gift_exchange_card_id.is_none()
+            && groupon_lines.is_empty() && seckill_lines.is_empty() && presale_row.is_none()
+            && !items.iter().any(|it| it.is_gift == 1) && effective_shipping_method == 1;
         let gift_message: String = dto
             .gift_message
             .as_deref()
@@ -1157,10 +1159,10 @@ impl OrderService {
                     "含活动赠品的订单不能使用送礼物模式".to_string(),
                 ));
             }
-            if items.iter().any(|it| it.product_type != 1) {
+            if !digital_eligible && items.iter().any(|it| it.product_type != 1) {
                 return Err(Error::biz(
                     400,
-                    "虚拟/卡券类商品不能使用送礼物模式，仅支持实物商品".to_string(),
+                    "虚拟礼物需单独下单，不能与实物或其他类型商品混送".to_string(),
                 ));
             }
         }
@@ -1335,7 +1337,7 @@ impl OrderService {
                 .iter()
                 .map(|i| (i.product_id, i.sku_id, i.quantity))
                 .collect();
-            upstream_svc.validate_order_items(&pairs, &dto.upstream_forms).await?;
+            upstream_svc.validate_order_items(&pairs, digital && gift_mode, &dto.upstream_forms).await?;
         }
 
         // 「扣库存 + 写订单」同一事务：任一行库存不足或订单写入失败，
@@ -1456,6 +1458,14 @@ impl OrderService {
                     .await;
             }
 
+            if let Ok(id) = &result {
+                if digital_eligible {
+                    sqlx::query("INSERT INTO order_digital_access(order_id,mode) VALUES ($1,$2)")
+                        .bind(*id).bind(if gift_mode { "gift" } else { "sealed" })
+                        .execute(&mut *tx).await.map_err(|e| Error::Database(e.to_string()))?;
+                }
+            }
+
             if let (Ok(id), Some((contact, hash))) = (&result, guest) {
                 sqlx::query("INSERT INTO guest_order_access (order_id, contact, password_hash) VALUES ($1,$2,$3)")
                     .bind(*id).bind(contact).bind(hash).execute(&mut *tx).await
@@ -1564,6 +1574,7 @@ impl OrderService {
                                 &order_sn,
                                 user_id,
                                 &rows,
+                                digital && gift_mode,
                                 &dto.upstream_forms,
                             )
                             .await
@@ -2466,6 +2477,11 @@ child.order_id,
 
     /// 订单详情。
     pub async fn detail(&self, order_id: i32, user_id: Option<i32>) -> Result<(OrderVO, Vec<OrderItem>)> {
+        self.detail_inner(order_id, user_id, false).await
+    }
+
+    // 领取人的交付内容只在礼物凭证验证通过后读取。
+    pub(super) async fn detail_inner(&self, order_id: i32, user_id: Option<i32>, recipient: bool) -> Result<(OrderVO, Vec<OrderItem>)> {
         let order = self
             .repos.trade.order
             .find_by_id(order_id)
@@ -2522,7 +2538,7 @@ child.order_id,
                 vo.is_gift_order = true;
                 vo.gift_status = Some(gift.gift_status);
                 if gift.buyer_user_id == order.user_id {
-                    if let Ok(info) = gift_svc.buyer_info(order_id, order.user_id).await {
+                    if let Ok(info) = gift_svc.buyer_info(gift.order_id, order.user_id).await {
                         vo.gift_info = info;
                     }
                 }
@@ -2677,6 +2693,28 @@ child.order_id,
                     Vec::new()
                 };
             vo.items[idx]["deliveryFiles"] = serde_json::json!(files);
+        }
+        if !recipient && items.iter().any(|it| matches!(it.product_type, 2 | 3)) {
+            let root = order.parent_order_id.filter(|id| *id > 0).unwrap_or(order_id);
+            let mode: Option<String> = sqlx::query_scalar("SELECT mode FROM order_digital_access WHERE order_id=$1")
+                .bind(root).fetch_optional(&self.repos.pool).await.map_err(|e| Error::Database(e.to_string()))?;
+            if let Some(mode) = mode {
+                let paid = order.pay_status == 2 && matches!(order.order_status, 1 | 2 | 5);
+                let ready = paid && mode == "sealed" && (vo.items.iter().any(has_digital_content)
+                    || upstream_svc.delivery_contents(order.user_id, order_id).await?.iter().any(|row|
+                        !row.items.is_empty() || !row.fulfill_url.is_empty() || !row.result_text.is_empty()));
+                vo.digital_access = Some(serde_json::json!({
+                    "rootId": root, "mode": mode, "ready": ready, "paid": paid,
+                    "giftStatus": vo.gift_status
+                }));
+                if mode != "opened" || !paid {
+                    for item in &mut vo.items {
+                        item["eCard"] = serde_json::json!([]);
+                        item["virtualSample"] = serde_json::Value::Null;
+                        item["deliveryFiles"] = serde_json::json!([]);
+                    }
+                }
+            }
         }
         Ok((vo, items))
     }
@@ -4152,6 +4190,11 @@ fn virtual_sample_for(
     }
 }
 
+fn has_digital_content(item: &serde_json::Value) -> bool {
+    item["virtualSample"].as_str().is_some_and(|v| !v.trim().is_empty())
+        || ["eCard", "deliveryFiles"].iter().any(|k| item[*k].as_array().is_some_and(|v| !v.is_empty()))
+}
+
 fn to_vo(o: &Order, items: &[OrderItem], claim: Option<&OfflinePaymentClaim>) -> OrderVO {
     let status_label = client_status_label(o.order_status);
     let item_values: Vec<serde_json::Value> = items
@@ -4320,6 +4363,7 @@ fn to_vo(o: &Order, items: &[OrderItem], claim: Option<&OfflinePaymentClaim>) ->
         is_gift_order: false,
         gift_status: None,
         gift_info: None,
+        digital_access: None,
         // 改约当前自提时间由 list/detail 后置附加（默认无值）
         expect_pickup_time: None,
     }

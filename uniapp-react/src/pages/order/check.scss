@@ -409,14 +409,60 @@
     .tig-button { flex: 1; font-size: 29rpx; }
 }
 
-.guest-checkout {
-    background: white;
-    margin: 18rpx 22rpx;
-    border-radius: 22rpx;
-    padding: 26rpx;
-    font-size: 24rpx;
-    color: #646c78;
-    .guest-heading { font-size: 32rpx; font-weight: 600; color: #20252c; }
-    input, .taro-input-core, taro-input-core { font-size: 28rpx; color: #181d25; }
-    > input, > taro-input-core, > .taro-input { margin: 14rpx 0; height: 80rpx; border-bottom: 1px solid #e6e9ef; }
+.checkout-page .checkout-buyer {
+    margin: 0 0 20rpx;
+    border-radius: 20rpx;
+    overflow: hidden;
+    background: #fff;
+    color: #202124;
+    font-size: 28rpx;
+
+    .buyer-header {
+        position: relative;
+        padding: 26rpx 152rpx 24rpx 26rpx;
+        background: linear-gradient(180deg, var(--ump-coupon-bg, #fff8f1), #fff);
+    }
+    .buyer-heading { font-size: 31rpx; line-height: 44rpx; font-weight: 600; }
+    .buyer-hint { color: #787878; margin-top: 6rpx; font-size: 24rpx; line-height: 34rpx; }
+    .buyer-art { position: absolute; top: 16rpx; right: 26rpx; width: 122rpx; height: 98rpx; }
+    .buyer-fields { padding: 0 24rpx 26rpx; }
+    .buyer-entry + .buyer-entry, .buyer-pickup { margin-top: 18rpx; }
+    .buyer-row, .buyer-pickup {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        height: 98rpx;
+        padding: 0 22rpx;
+        border: 2rpx solid #f4f5f6;
+        background: #f6f7f8;
+        border-radius: 16rpx;
+        transition: border-color .16s, background .16s;
+    }
+    .buyer-row.is-focused { background: #fff; border-color: var(--general); }
+    .buyer-row.is-invalid { background: #fffafa; border-color: #e3756b; }
+    .buyer-error { margin: 8rpx 4rpx 0; font-size: 23rpx; color: #be4033; }
+    .buyer-icon { width: 38rpx; height: 38rpx; display: block; flex: none; }
+    .buyer-control { flex: 1; min-width: 0; margin-left: 18rpx; position: relative; }
+    .buyer-input { display: block; height: 92rpx; width: 100%; font-size: 28rpx; color: #222; }
+    .weui-input { height: 100%; font-size: inherit; }
+    .buyer-label {
+        position: absolute; top: 10rpx; left: 0; color: #787878; font-size: 21rpx;
+        line-height: 28rpx; opacity: 0; pointer-events: none;
+    }
+    .has-label .buyer-input { box-sizing: border-box; padding-top: 28rpx; }
+    .has-label .buyer-label { top: 8rpx; opacity: 1; }
+    // H5 的原生输入框覆盖图标和浮动标签，点按整行即可输入。
+    .buyer-row > .buyer-icon { pointer-events: none; }
+    .buyer-control .weui-input {
+        box-sizing: border-box;
+        width: calc(100% + 78rpx);
+        margin-left: -78rpx;
+        padding-left: 78rpx;
+    }
+    .has-label .weui-input { height: 92rpx; margin-top: -28rpx; padding-top: 28rpx; }
+    .is-focused .buyer-label { color: var(--primary-dark-2, var(--general)); }
+    .buyer-action {
+        flex: none; width: 78rpx; height: 92rpx; margin-right: -20rpx;
+        display: flex; align-items: center; justify-content: center;
+    }
 }

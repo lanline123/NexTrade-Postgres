@@ -1,0 +1,41 @@
+.dg-identity, .dg-receipt {
+    background: #fff; padding: 30rpx 28rpx; color: #20332f; font-size: 26rpx; line-height: 1.55;
+}
+.dg-heading { display: flex; align-items: center; gap: 14rpx; font-size: 32rpx; font-weight: 650; color: #1c302e; }
+.dg-badge { padding: 4rpx 14rpx; border-radius: 10rpx; font-size: 21rpx; color: #11765f; background: #e5f7f1; font-weight: 500; }
+.dg-caption { font-size: 24rpx; line-height: 1.6; color: #697a76; margin-top: 8rpx; }
+.dg-label { font-size: 26rpx; font-weight: 600; margin: 25rpx 0 10rpx; color: #293b38; }
+.dg-field, .dg-note {
+    display: flex; align-items: center; box-sizing: border-box; min-width: 0; width: 100%;
+    padding: 0 22rpx; height: 84rpx; border: 2rpx solid #e8eeec; border-radius: 16rpx;
+    background: #f7f9f9; color: #213834; font-size: 28rpx;
+    input, taro-input-core, .taro-input { min-width: 0; flex: 1; width: 100%; font-size: inherit; }
+    .weui-input { height: 100%; line-height: normal; }
+    &:focus-within { border-color: #40ae91; background: white; }
+}
+.dg-field + .dg-field { margin-top: 14rpx; }
+.dg-toggle { color: #117c67; font-size: 25rpx; padding: 12rpx; white-space: nowrap; }
+.dg-cover {
+    margin: 22rpx; padding: 26rpx; border: 2rpx solid #f4d6c5; border-radius: 24rpx;
+    background: radial-gradient(ellipse at 96% 2%, #ffe0cc, transparent 56%), linear-gradient(125deg, #fff8ed, #fff2e9);
+    color: #895243; font-size: 25rpx; line-height: 1.6; overflow-wrap: anywhere;
+}
+.dg-head { display: flex; align-items: center; gap: 10rpx; }
+.dg-copy { flex: 1; min-width: 0; }
+.dg-title { font-size: 35rpx; font-weight: 700; color: #7e3125; margin-bottom: 6rpx; }
+.dg-art { width: 170rpx; height: 154rpx; flex-shrink: 0; }
+.dg-note { background: #ffffffdc; border-color: #f1d8ca; margin-top: 18rpx; }
+.dg-fine { font-size: 23rpx; margin-top: 14rpx; }
+.dg-receipt { margin: 22rpx; border-radius: 24rpx; overflow-wrap: anywhere; }
+.dg-receipt .dg-identity { padding: 32rpx 0 12rpx; }
+.dg-actions { display: flex; gap: 16rpx; }
+.dg-action {
+    flex: 1; text-align: center; padding: 19rpx 8rpx; margin-top: 20rpx;
+    font-size: 27rpx; font-weight: 600; border-radius: 40rpx; color: #fff; background: #ba4835;
+    &.light { color: #933d2e; background: #fff; border: 2rpx solid #f1c7b0; }
+}
+.dg-qr { display: flex; justify-content: center; padding: 24rpx; margin: 20rpx 0; background: white; border-radius: 18rpx; }
+.dg-url { display: block; font-size: 22rpx; word-break: break-all; }
+.dg-content { padding-bottom: 18rpx; user-select: text; }
+.dg-error { color: #aa3024; margin-top: 14rpx; }
+.go-order .dg-cover { margin: 20rpx 0; }

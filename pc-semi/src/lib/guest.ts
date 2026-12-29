@@ -52,10 +52,17 @@ export async function shopFetch(url: string, options: RequestInit = {}, retry = 
 }
 
 export interface GuestCredentials { contact: string; password: string }
+export interface DigitalAccess {
+  mode: 'sealed' | 'opened' | 'gift';
+  paid: boolean;
+  ready: boolean;
+  giftStatus?: number;
+}
 export interface GuestOrder {
+  digitalAccess?: DigitalAccess;
   orderId: number; rootId: number; orderSn: string; orderStatusName: string; payStatusName: string;
   totalAmount: string; addTime: string; trackingNo: string; logisticsName: string; toPay: boolean;
-  items: Array<{ productName: string; quantity: number; virtualSample?: string; eCard?: Array<{linkUrl?: string; cardNumber?: string; cardPassword?: string; cardPwd?: string}> }>;
+  items: Array<{ productName: string; quantity: number; virtualSample?: string; deliveryFiles?: {fileName: string; url?: string}[]; upstream?: {contents: string[]; resultText: string; fulfillUrl: string}; eCard?: Array<{linkUrl?: string; cardNumber?: string; cardPassword?: string; cardPwd?: string}> }>;
 }
 export async function guestAction(path: 'orders' | 'claim' | 'password', body: object) {
   if (path === 'orders' && !('before' in body && body.before)) sessionStorage.removeItem(grantKey);

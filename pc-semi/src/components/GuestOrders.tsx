@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { guestAction, guestGrant, type GuestCredentials, type GuestOrder } from '@/lib/guest';
+import DigitalGiftPanel from './DigitalGiftPanel';
 import './guest.css';
 
 export function GuestFields({ value, change, lookup = false }: {
   value: GuestCredentials; change: (v: GuestCredentials) => void; lookup?: boolean;
 }) {
   return <section className="nt-guest-panel">
-    {!lookup && <h3>游客购买</h3>}
+    {!lookup && <h3>购买者信息 <small>游客购买</small></h3>}
     <div className="nt-guest-inputs">
       <label>手机号或邮箱<input required autoComplete="off" maxLength={128} placeholder="用于查找订单"
         value={value.contact} onChange={e => change({ ...value, contact: e.target.value })} /></label>
@@ -69,10 +70,15 @@ export default function GuestOrders() {
       <p>{row.addTime}</p>
       {row.items.map((item, i) => <div key={i}>{item.productName} × {item.quantity}
         {item.virtualSample && <p>{item.virtualSample}</p>}
+        {item.upstream?.contents.map((content,j) => <p key={j}>{content}</p>)}
+        {item.upstream?.resultText && <p>{item.upstream.resultText}</p>}
+        {item.upstream?.fulfillUrl && <a href={item.upstream.fulfillUrl}>填写履约信息</a>}
+        {item.deliveryFiles?.map(file => file.url && <a key={file.url} href={file.url}>{file.fileName}</a>)}
         {item.eCard?.map((card, j) => <p key={j} style={{overflowWrap: 'anywhere'}}>
           {card.linkUrl || [card.cardNumber, card.cardPassword || card.cardPwd].filter(Boolean).join('　')}
         </p>)}
       </div>)}
+      <DigitalGiftPanel guest access={row.digitalAccess} orderId={row.orderId} refresh={() => void run("orders")} />
       {row.trackingNo && <p>{row.logisticsName}　{row.trackingNo}</p>}
       <footer><strong>¥{Number(row.totalAmount).toFixed(2)}</strong>
         <button className="minor" onClick={() => { setEditing(row.rootId); setPassword(''); }}>修改本单密码</button>

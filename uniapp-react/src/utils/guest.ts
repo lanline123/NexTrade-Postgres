@@ -28,7 +28,7 @@ export function guestRoute(url: string) {
 }
 
 export function guestPage(path: string) {
-    if (path === guestOrdersPage) return true;
+    if (path === guestOrdersPage || path === "/pages/order/giftClaim" || path === "/pages/fulfill/index") return true;
     if (["/pages/order/check", "/pages/address/list", "/pages/address/editRegion"].includes(path)) return !!guestCart();
     if (["/pages/order/pay", "/pages/order/cashier", "/pages/order/payStatus", "/pages/order/openPay", "/pages/order/offlinePayment"].includes(path)) return !!guestGrant();
     return false;

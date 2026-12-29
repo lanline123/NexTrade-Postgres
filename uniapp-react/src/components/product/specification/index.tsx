@@ -1461,11 +1461,12 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         !isPresale && !(isGroupon && grouponEnable) && productType !== 5 && productType !== 6;
     const physical = sheet && quickPurchase && productType === 1 && !memberRestricted && !upstreamSpecs.length;
     const deliveryOptions = s.current.deliveryOptions;
-    const canGift = physical && deliveryOptions.includes(1);
+    const digital = sheet && quickPurchase && [2, 3].includes(Number(productType)) && !memberRestricted && !isSeckill;
+    const canGift = digital || (physical && deliveryOptions.includes(1));
     const delivery = s.current.delivery || deliveryOptions[0];
     const deliveryLabels: Record<number, string> = { 1: t("商城配送"), 3: t("门店闪送"), 2: t("到店自取") };
     const gifting = canGift && s.current.gift;
-    const addressGift = Boolean(isDiscount || isSeckill);
+    const addressGift = !digital && Boolean(isDiscount || isSeckill);
     const purchaseQuery = gifting ? "&giftMode=gift"
         : delivery && (s.current.delivery || delivery !== 1) ? `&deliveryType=${delivery}` : "";
     const bindingFor = (id?: number) => upstreamSpecs.find(spec => Number(spec.skuId) === Number(id || 0))
@@ -1900,7 +1901,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     {sheet && (gifting || deliveryHint) && (
                         <View className="purchase-notice purchase-address">
                             <View className="purchase-pin" />
-                            {gifting ? addressGift ? t("活动商品需由你填写收礼地址") : t("好友领取时填写地址，也可由你填写") : deliveryHint}
+                            {gifting ? digital ? t("好友通过专属链接领取，无需收货地址") : addressGift ? t("活动商品需由你填写收礼地址") : t("好友领取时填写地址，也可由你填写") : deliveryHint}
                         </View>
                     )}
                     {tabIndex !== 1 && (

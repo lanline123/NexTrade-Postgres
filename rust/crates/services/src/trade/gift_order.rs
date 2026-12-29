@@ -61,7 +61,7 @@ pub struct GiftRow {
 }
 
 pub struct GiftOrderService {
-    repos: Arc<Repositories>,
+    pub(super) repos: Arc<Repositories>,
 }
 
 impl GiftOrderService {
@@ -417,13 +417,16 @@ impl GiftOrderService {
         let token = utils::random_hex(48);
         let hash = utils::sha256_hex(&token);
         let now = utils::now_seconds() as i32;
-        sqlx::query("UPDATE order_gift SET token_hash = $1, update_time = $2 WHERE gift_id = $3")
+        let changed = sqlx::query("UPDATE order_gift SET token_hash = $1, update_time = $2 WHERE gift_id = $3 AND gift_status IN (0,1) AND (expire_time=0 OR expire_time >= $2)")
             .bind(hash)
             .bind(now)
             .bind(gift.gift_id)
             .execute(&self.repos.pool)
             .await
             .map_err(|e| Error::Database(e.to_string()))?;
+        if changed.rows_affected() != 1 {
+            return Err(Error::Conflict("礼物已领取或已失效".into()));
+        }
         Ok(GiftShareTokenVO {
             claim_path: format!("/gift/claim?token={token}"),
             token,
@@ -469,7 +472,7 @@ impl GiftOrderService {
     // ————————————————— 领取 —————————————————
 
     /// 履约单元解析：有效子单（拆单后）或根单自身。
-    async fn fulfillment_units(&self, root_order_id: i32) -> Result<Vec<i32>> {
+    pub(super) async fn fulfillment_units(&self, root_order_id: i32) -> Result<Vec<i32>> {
         let rows = sqlx::query(
             "SELECT order_id FROM \"order\" WHERE parent_order_id = $1 AND is_valid = 1 \
              ORDER BY order_id",
@@ -542,14 +545,17 @@ impl GiftOrderService {
         }
         let units = self.fulfillment_units(gift.order_id).await?;
         let items = self.unit_items(&units).await?;
-        let claimed_units = if gift.gift_status == gift_status::CLAIMED {
+        let digital = self.is_digital_gift(gift.order_id).await?;
+        let claimed_units = if gift.gift_status == gift_status::CLAIMED && viewer_user_id == Some(gift.claim_user_id) {
             self.received_units(&units).await?
         } else {
             Vec::new()
         };
         let can_claim = gift.gift_status == gift_status::PENDING_CLAIM
-            && viewer_user_id.is_some_and(|uid| uid != gift.buyer_user_id);
+            && (gift.expire_time == 0 || now <= gift.expire_time)
+            && viewer_user_id.map_or(digital, |uid| uid != gift.buyer_user_id);
         Ok(GiftClaimPreviewVO {
+            digital,
             gift_status: gift.gift_status,
             gift_status_name: gift_status_name(gift.gift_status).to_string(),
             gift_message: gift.gift_message.clone(),
@@ -588,6 +594,9 @@ impl GiftOrderService {
                 .await;
             return Err(Error::Conflict("领取已过期，款项将原路退回送礼人".into()));
         }
+        if self.is_digital_gift(gift.order_id).await? {
+            return Err(Error::biz_msg("请通过虚拟礼物页面领取"));
+        }
         // 地址必须属于领取人本人（防越权用他人地址簿条目）
         let address = self
             .repos
@@ -602,11 +611,12 @@ impl GiftOrderService {
         // 状态抢占：先把礼物行置已领取（条件更新防并发双领），再落地址
         let claimed = sqlx::query(
             "UPDATE order_gift SET gift_status = 2, claim_user_id = $1, claim_time = $2, \
-             update_time = $2 WHERE gift_id = $3 AND gift_status = 1",
+             update_time = $2 WHERE gift_id = $3 AND gift_status = 1 AND token_hash = $4",
         )
         .bind(user_id)
         .bind(now)
         .bind(gift.gift_id)
+        .bind(utils::sha256_hex(token))
         .execute(&self.repos.pool)
         .await
         .map_err(|e| Error::Database(e.to_string()))?;
@@ -696,6 +706,7 @@ impl GiftOrderService {
             let units = self.fulfillment_units(gift.order_id).await?;
             let unit_vos = self.received_units(&units).await?;
             out.push(GiftReceivedVO {
+                digital: self.is_digital_gift(gift.order_id).await?,
                 order_id: gift.order_id,
                 order_sn: gift.order_sn.clone(),
                 gift_status: gift.gift_status,

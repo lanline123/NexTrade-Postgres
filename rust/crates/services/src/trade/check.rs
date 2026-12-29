@@ -254,7 +254,7 @@ impl CheckService {
     }
 
     pub(super) fn guest_no_shipping(product: Option<&Product>) -> bool {
-        product.is_some_and(|p| p.product_type == Some(3)
+        product.is_some_and(|p| matches!(p.product_type, Some(2 | 3))
             || (p.no_shipping == Some(1) && p.product_type != Some(1)))
     }
 
@@ -758,8 +758,11 @@ impl CheckService {
                 } else {
                     format!("店铺 {shop_id}")
                 },
-                no_shipping: i32::from(param.guest_checkout && lines.iter().all(|line|
-                    Self::guest_no_shipping(products.get(&line.product_id)))),
+                no_shipping: i32::from(lines.iter().all(|line| {
+                    let product = products.get(&line.product_id);
+                    product.is_some_and(|p| matches!(p.product_type, Some(2 | 3)))
+                        || (param.guest_checkout && Self::guest_no_shipping(product))
+                })),
                 min_order_amount_diff: min_order_shortfalls
                     .get(shop_id)
                     .map(|diff| diff.to_string())
@@ -2174,7 +2177,7 @@ pub(crate) async fn calculate_shipping(
         let mut missing_volume: BTreeMap<i32, String> = BTreeMap::new();
         for cart in &lines {
             let product = products.get(&cart.product_id);
-            let free_shipping = product.map(|p| p.free_shipping == 1).unwrap_or(false);
+            let free_shipping = product.map(|p| p.free_shipping == 1 || matches!(p.product_type, Some(2 | 3))).unwrap_or(false);
             if free_shipping {
                 continue;
             }

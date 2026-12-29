@@ -141,6 +141,12 @@ async fn session(State(s): State<PublicState>, headers: HeaderMap) -> ApiResult<
     ok(token)
 }
 
+pub(crate) async fn session_owner(s: &PublicState, token: Option<&str>) -> CoreResult<Option<i32>> {
+    let Some(token) = token.filter(|v|v.len()==64) else {return Ok(None)};
+    sqlx::query_scalar("SELECT user_id FROM guest_cart_session WHERE token_hash=$1 AND expires_at>extract(epoch from now())::bigint")
+        .bind(digest(token)).fetch_optional(&s.repos.pool).await.map_err(db)
+}
+
 fn guest(uid: i32) -> AuthUser {
     AuthUser::new(uid, "游客".into(), None, Some("guest".into()), None)
 }
@@ -170,7 +176,7 @@ async fn cart_auth(
 }
 
 #[derive(Deserialize)]
-struct Credentials {
+pub(crate) struct Credentials {
     contact: String,
     password: String,
 }
@@ -222,7 +228,7 @@ async fn derive(contact: String, password: String) -> CoreResult<Vec<u8>> {
     .map_err(|_| Error::biz_msg("查询密码处理失败"))?
 }
 
-async fn credentials(
+pub(crate) async fn credentials(
     s: &PublicState,
     headers: &HeaderMap,
     c: Credentials,
@@ -342,10 +348,31 @@ async fn orders(
     let mut records = Vec::new();
     for (id, uid, root) in rows.into_iter().take(20) {
         let (order, _) = s.trade.order.detail(id, Some(uid)).await?;
+        let mut items = order.items;
+        if order.pay_status == 2 && matches!(order.order_status, 1 | 2 | 5)
+            && order.digital_access.as_ref().is_none_or(|d| d["mode"] == "opened")
+            && items.iter().any(|it| matches!(it["productType"].as_i64(), Some(2 | 3))) {
+            let rows = s.catalog.upstream_source.delivery_for_order(uid,id).await?;
+            for item in &mut items {
+                if let Some(row) = rows.iter().find(|r| item["itemId"] == r.order_item_id) {
+                    item["upstream"] = json!({"contents":row.items,"resultText":row.result_text,"fulfillUrl":row.fulfill_url});
+                }
+                for file in item["deliveryFiles"].as_array_mut().into_iter().flatten() {
+                    let Some(fid) = file["fileId"].as_i64() else {continue};
+                    let dto = nextrade_core::models::catalog::product_delivery::RequestDownloadDTO {
+                        order_id: Some(id), file_id: fid as i32, ..Default::default()
+                    };
+                    if let Ok(grant) = s.catalog.product_delivery.request_download(uid,&dto).await {
+                        file["url"] = json!(grant.download_url);
+                    }
+                }
+            }
+        }
         records.push(json!({"orderId":id,"rootId":root,"orderSn":order.order_sn,
             "orderStatusName":order.order_status_name,"payStatusName":order.pay_status_name,
-            "totalAmount":order.total_amount,"addTime":order.add_time,"items":order.items,
+            "totalAmount":order.total_amount,"addTime":order.add_time,"items":items,
             "trackingNo":order.tracking_no,"logisticsName":order.logistics_name,
+            "digitalAccess":order.digital_access,"giftInfo":order.gift_info,
             "toPay":order.available_actions["toPay"]}));
     }
     ok(json!({"records":records,"more":more,"guestGrant":token}))
@@ -397,7 +424,7 @@ async fn offline_submit(
     ok(s.trade.order.offline_claim_submit(uid, q).await?)
 }
 
-async fn authorized_order(
+pub(crate) async fn authorized_order(
     s: &PublicState,
     headers: &HeaderMap,
     id: Option<i32>,
@@ -506,6 +533,8 @@ pub(super) async fn claim_verified(s: &PublicState, uid: i32, token: &str) -> Co
     .fetch_all(&mut *tx)
     .await
     .map_err(db)?;
+    sqlx::query("UPDATE order_gift SET buyer_user_id=$1 WHERE order_id=ANY($2)")
+        .bind(uid).bind(&roots).execute(&mut *tx).await.map_err(db)?;
     sqlx::query("UPDATE order_item SET user_id=$1 WHERE order_id=ANY($2)")
         .bind(uid)
         .bind(&ids)

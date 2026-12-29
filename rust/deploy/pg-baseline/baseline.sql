@@ -16139,6 +16139,17 @@ CREATE TABLE IF NOT EXISTS guest_request_limit (
     hits integer NOT NULL
 );
 
+-- 来源：rust/migrations/100_digital_gifts.sql
+-- 自用查看和送礼按根订单互斥。
+CREATE TABLE IF NOT EXISTS order_digital_access (
+    order_id integer PRIMARY KEY REFERENCES "order"(order_id),
+    mode text NOT NULL CHECK (mode IN ('sealed', 'opened', 'gift')),
+    recipient_contact text,
+    recipient_hash bytea,
+    CHECK ((recipient_contact IS NULL) = (recipient_hash IS NULL)),
+    CHECK (recipient_contact IS NULL OR mode = 'gift')
+);
+
 -- 来源：rust/migrations/2026-11-18_product_feed_tables.sql
 -- 003_product_feed_tables.sql
 -- 商品对接 API（Product Feed）供货侧表，与 rust/deploy/pg/2026-11-18_product_feed.sql 同一份 DDL。
