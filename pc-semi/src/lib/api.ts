@@ -1,3 +1,4 @@
+import type { UpstreamSpec } from './upstream';
 import type { HomeDecorateResponse } from '@/decorate/types';
 import type { HeaderBootstrapCurrency, HeaderBootstrapLocale, PcHeaderBootstrap } from '@/lib/header-bootstrap';
 import {
@@ -489,6 +490,22 @@ export async function loadProductBySlug(sn: string): Promise<ProductDetailRespon
   const bySn = await getProductDetailBySn(sn).catch(() => null);
   if (bySn?.item) return bySn;
   return null;
+}
+
+/** 与优惠券并行加载，首屏直接显示规格，避免购买按钮在用户点击时移位。 */
+export async function getProductSpecs(productId: number): Promise<UpstreamSpec[] | null> {
+  if (!productId) return null;
+  try {
+    const response = await fetch(`${SERVER_API_BASE}/api/product/upstream/specs?productId=${productId}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(1500),
+    });
+    const rows = await readData<UpstreamSpec[]>(response);
+    return Array.isArray(rows) ? rows : null;
+  } catch {
+    // 超时或接口失败时由客户端重试。
+    return null;
+  }
 }
 
 /**

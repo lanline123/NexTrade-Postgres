@@ -1,4 +1,13 @@
 {
+  "增加数量": "Increase quantity",
+  "减少数量": "Decrease quantity",
+  "付款后自动交付": "Automatic delivery after payment",
+  "付款后在订单中填写": "Fill in the order details after payment",
+  "付款后凭履约链接填写": "Complete the form via a link after payment",
+  "下单时需填写履约表单": "Complete the form at checkout",
+  "已失效": "Unavailable",
+  "售罄": "Sold out",
+  "缺货": "Out of stock",
   "上传失败": "Upload failed",
   "凭证上传中，请稍后再提交": "Vouchers are still uploading. Please submit later.",
   "存在上传失败的凭证，请删除后重新上传": "Some vouchers failed to upload. Please remove them and upload again.",

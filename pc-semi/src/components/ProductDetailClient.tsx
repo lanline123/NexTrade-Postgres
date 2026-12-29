@@ -5,7 +5,7 @@ import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, InputNumber, Modal, Tag, Toast } from '@douyinfe/semi-ui';
-import { IconCart, IconCreditCard } from '@douyinfe/semi-icons';
+import { IconCartStroked, IconMinusStroked, IconPlusStroked, IconShoppingBagStroked } from '@douyinfe/semi-icons';
 import type { ProductDetailResponse } from '@/lib/api';
 import { addToCart } from '@/lib/api';
 import { apiGet, apiPost } from '@/lib/client-api';
@@ -20,6 +20,7 @@ import DeliveryFileRows from '@/components/DeliveryFileRows';
 import ShopLabelChips from '@/components/ShopLabelChips';
 import RawImageDownloadButton from '@/components/RawImageDownloadButton';
 import ProductJoiningClient from '@/components/ProductJoiningClient';
+import ProductSpecGroup from '@/components/product/ProductSpecGroup';
 import ProductCard, { type ProductCardItem } from '@/components/product/ProductCard';
 import { useProductColumns } from '@/components/product/use-product-columns';
 import '@/components/product/product-card.scss';
@@ -57,7 +58,7 @@ interface SkuValue {
   stock: number;
   /** 规格原图（attrPic）：切到 624px 主图位时用，避免 200px 缩略图被拉伸发糊 */
   pic?: string;
-  /** 规格缩略图（attrPicThumb）：仅用于 80px 规格按钮 */
+  /** 规格缩略图（attrPicThumb）：用于规格选项 */
   picThumb?: string;
 }
 
@@ -199,6 +200,7 @@ export default function ProductDetailClient({
   detail: initialDetail,
   uiStyle = 'overseas',
   initialCoupons = null,
+  initialUpstreamSpecs = null,
 }: {
   detail: ProductDetailResponse;
   /** 1=经典(old) / 2=新版(new) / 3=跨境(overseas)，源码 ?uiStyle= 可预览 */
@@ -206,6 +208,7 @@ export default function ProductDetailClient({
   /** 服务端注水的优惠券原始行（getCoupon 无登录态结果）；null = 注水失败，
    *  客户端回落挂载后请求。登录态 isReceive 由客户端带 token 刷新校正。 */
   initialCoupons?: unknown[] | null;
+  initialUpstreamSpecs?: UpstreamSpec[] | null;
 }) {
   const { t } = useTranslation();
   /**
@@ -248,7 +251,7 @@ export default function ProductDetailClient({
   const [skuId, setSkuId] = useState<number | undefined>(undefined);
   const [adding, setAdding] = useState(false);
   /** 上游货源规格（我方新增）：非空时规格区改用上游规格渲染，价格/库存以绑定为准 */
-  const [upstreamSpecs, setUpstreamSpecs] = useState<UpstreamSpec[]>([]);
+  const [upstreamSpecs, setUpstreamSpecs] = useState<UpstreamSpec[]>(initialUpstreamSpecs ?? []);
 
   /**
    * SKU 实时可用性（价格 / 库存 / 划线价）。
@@ -396,7 +399,7 @@ export default function ProductDetailClient({
   const minQuantity = minBuy >= 2 ? minBuy : 1;
   // 上限取限购与库存的较小者：此前限购 > 库存时按限购放行、可超库存下单（2026-11-22 体检修复）
   const maxQuantity = limit > 0 ? (stock > 0 ? Math.min(limit, stock) : limit) : stock > 0 ? stock : 1;
-  const outOfStock = stock <= 0;
+  const outOfStock = stock <= 0 || selectedUpstreamSpec?.status === 2;
   const skuDisabled = selectedSku?.isEnabled === 0 || selectedUpstreamSpec?.status === 3;
   const price = selectedUpstreamSpec
     ? selectedUpstreamSpec.salePrice
@@ -508,7 +511,7 @@ export default function ProductDetailClient({
 
   /** 上游货源规格拉取（我方新增）：非空时规格选择区改用上游规格渲染 */
   useEffect(() => {
-    if (!productId) return undefined;
+    if (!productId || (initialUpstreamSpecs !== null && !hasAccessToken())) return;
     let alive = true;
     fetchUpstreamSpecs(productId)
       .then((rows) => {
@@ -520,7 +523,7 @@ export default function ProductDetailClient({
     return () => {
       alive = false;
     };
-  }, [productId]);
+  }, [productId, initialUpstreamSpecs]);
 
   /** 选中上游规格：同步规格组选中态（skuData 匹配）+ skuId，与现有 SKU 逻辑共存 */
   const selectUpstreamSpec = (spec: UpstreamSpec) => {
@@ -547,8 +550,8 @@ export default function ProductDetailClient({
   /** 上游规格到达且尚无选择时，默认选中第一个有货规格 */
   useEffect(() => {
     if (!upstreamSpecs.length || skuId || selectedSku) return;
-    const first = selectableSpecs.find((spec) => spec.status === 1 && Number(spec.stock) > 0) || selectableSpecs[0];
-    if (first && Number(first.stock) > 0 && first.status !== 3) selectUpstreamSpec(first);
+    const first = selectableSpecs.find((spec) => spec.status === 1 && Number(spec.stock) > 0);
+    if (first) selectUpstreamSpec(first);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [upstreamSpecs]);
 
@@ -1464,7 +1467,7 @@ export default function ProductDetailClient({
         </div>
       </div>
     ) : uiStyle === 'overseas' ? (
-      <div className="basic">
+      <div className="basic" aria-live="polite">
         <div className="item main-price-box">
           {selectedInquiry ? (
             /* 询价态：价格位同位显示「询价」，不露任何价格/划线价/折扣 */
@@ -1685,133 +1688,89 @@ export default function ProductDetailClient({
     </div>
   ) : null;
 
-  /**
-   * 源码 components/product/ProductSku.vue（老 UI 分支）：`.product-sku-info > .sku-item
-   * > .sku-header(.tit + .attrWidth) + .flex.flex-wrap > .sku-tag(.checked/.disabled)`
-   */
-  const sku = skuGroups.length ? (
-    // 源码 components/product/ProductSku.vue 跨境分支：
-    // .product-sku-info-overseas > .sku-item.flex.align-start > .tit + .sku-tag.flex-wrap > .tag
-    // 注意 .sku-tag 是「容器」，.tag 才是「按钮」；旧实现把两者用反了，
-    // 导致 core-pages.scss 的 .sku-tag .tag{border/80px 图} 全部不命中，
-    // 带图规格散成「一排图 + 一排字」。
-    <div className="mp-product-sku">
-      <div className="product-sku-info product-sku-info-overseas">
-        {skuGroups.map((group) => (
-          <div key={group.name} className="sku-item flex align-start">
-            <div className="tit">{group.name}：</div>
-            <div className="sku-tag flex-wrap">
-              {group.values.map((value) => {
-                const active = selected[group.name] === value.value;
-                const soldOut = value.stock === 0;
-                return (
-                  <div
-                    key={`${group.name}-${value.value}-${value.attributesId}`}
-                    className={`tag${active ? ' checked' : ''}${soldOut ? ' disabled outstock' : ''}`}
-                    onClick={() => { if (!soldOut) toggleSpec(group, value); }}
-                  >
-                    {value.pic ? (
-                      <div className="sku-tag__pic">
-                        <img src={value.picThumb || value.pic} alt="" />
-                        <p className="attrWidth">{value.value}</p>
-                      </div>
-                    ) : (
-                      <div><p>{value.value}</p></div>
-                    )}
-                    {active ? <i className="iconfont-pc icon-gou" /> : null}
-                    {soldOut ? <span className="outstock">{t('缺货')}</span> : null}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  ) : skuList.length > 1 ? (
-    <div className="mp-product-sku">
-      <div className="product-sku-info product-sku-info-overseas">
-        <div className="sku-item flex align-start">
-          <div className="tit">{t('规格')}：</div>
-          <div className="sku-tag flex-wrap">
-            {skuList.map((skuRow) => {
-              const active = Number(skuRow.skuId) === Number(skuId);
-              const soldOut = Number(skuRow.skuStock ?? 0) <= 0 || skuRow.isEnabled === 0;
-              return (
-                <div
-                  key={skuRow.skuId}
-                  className={`tag${active ? ' checked' : ''}${soldOut ? ' disabled outstock' : ''}`}
-                onClick={() => {
-                  if (soldOut) return;
-                  const nextSkuId = Number(skuRow.skuId);
-                  setSkuId(nextSkuId);
-                  setQuantity(1);
-                  setSkuPic(skuRow.picUrl || skuRow.picThumb || '');
-                  if (typeof window !== 'undefined') {
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('skuId', String(nextSkuId));
-                    window.history.replaceState({ ...window.history.state }, '', url.href);
-                  }
-                }}
-              >
-                {(skuRow.skuData || []).map((entry) => `${entry.name || ''}：${entry.value || ''}`).join(' / ') || t('规格 {id}', { id: skuRow.skuId })}
-                {active ? <i className="iconfont-pc icon-gou" /> : null}
-              </div>
-            );
-          })}
+  const overseas = uiStyle === 'overseas';
+  const showUpstreamOptions = upstreamSpecs.length > 0 && (!skuList.length || skuList.every(row =>
+    upstreamSpecs.some(spec => Number(spec.skuId) === Number(row.skuId))));
+  const delivery = selectedUpstreamSpec?.fulfillmentType === 'buff'
+    ? selectedUpstreamSpec.fulfillmentMode === 'link'
+      ? parseFormSchema(selectedUpstreamSpec.formSchema)?.timing === 'after'
+        ? t('付款后在订单中填写')
+        : t('付款后凭履约链接填写')
+      : t('下单时需填写履约表单')
+    : t('付款后自动交付');
+
+  const specGroups = showUpstreamOptions ? (
+    <>
+      <ProductSpecGroup
+        overseas={overseas}
+        name={t('规格')}
+        delivery={selectedUpstreamSpec?.status === 1 && stock > 0 ? delivery : undefined}
+        options={selectableSpecs.map(spec => {
+          const selected = selectedUpstreamSpec?.bindingId === spec.bindingId;
+          const row = skuList.find(sku => Number(sku.skuId) === Number(spec.skuId));
+          const hidePrice = priceGated || selectedInquiry || skuIsInquiry(row, productIsInquiry);
+          return {
+            id: spec.bindingId,
+            label: spec.displayName,
+            selected,
+            price: hidePrice ? undefined : formatPrice(spec.salePrice),
+            stock: `${t('库存')} ${Number(spec.stock)}`,
+            unavailable: spec.status === 3 ? t('已失效') : spec.status !== 1 || Number(spec.stock) <= 0 ? t('售罄') : undefined,
+            onSelect: () => { if (!selected) selectUpstreamSpec(spec); },
+          };
+        })}
+      />
+      {!overseas && selectedUpstreamSpec ? (
+        <div style={{ fontSize: 13, color: '#666', marginTop: 6 }}>
+          {t('库存')} {Number(selectedUpstreamSpec.stock)} {t('件')} · {delivery}
         </div>
-      </div>
-      </div>
-    </div>
+      ) : null}
+    </>
+  ) : skuGroups.length ? (
+    skuGroups.map(group => (
+      <ProductSpecGroup
+        key={group.name}
+        overseas={overseas}
+        name={group.name}
+        options={group.values.map(value => ({
+          id: `${value.value}-${value.attributesId}`,
+          label: value.value,
+          image: value.picThumb || value.pic,
+          selected: selected[group.name] === value.value,
+          unavailable: value.stock === 0 ? t('缺货') : undefined,
+          onSelect: () => toggleSpec(group, value),
+        }))}
+      />
+    ))
+  ) : skuList.length > 1 ? (
+    <ProductSpecGroup
+      overseas={overseas}
+      name={t('规格')}
+      options={skuList.map(row => ({
+        id: Number(row.skuId),
+        label: (row.skuData || []).map(entry => `${entry.name || ''}：${entry.value || ''}`).join(' / ')
+          || row.skuValue?.replace(/\|/g, ' / ') || t('规格 {id}', { id: row.skuId }),
+        selected: Number(row.skuId) === Number(skuId),
+        unavailable: Number(row.skuStock ?? 0) <= 0 || row.isEnabled === 0 ? t('缺货') : undefined,
+        onSelect: () => {
+          const nextSkuId = Number(row.skuId);
+          if (nextSkuId === skuId) return;
+          setSkuId(nextSkuId);
+          setQuantity(1);
+          setSkuPic(row.picUrl || row.picThumb || '');
+          const url = new URL(window.location.href);
+          url.searchParams.set('skuId', String(nextSkuId));
+          window.history.replaceState({ ...window.history.state }, '', url.href);
+        },
+      }))}
+    />
   ) : null;
 
-  /**
-   * 上游货源规格选择区（我方新增）：该商品有上游规格时替代现有 SKU 选择区。
-   * 库存显示精确数字（上游实时 stock）；0 或状态无货/失效时置灰标售罄不可选。
-   */
-  const upstreamSkuBlock = upstreamSpecs.length ? (
+  const sku = specGroups && (
     <div className="mp-product-sku">
-      <div className="product-sku-info product-sku-info-overseas">
-        <div className="sku-item flex align-start">
-          <div className="tit">{t('规格')}：</div>
-          <div className="sku-tag flex-wrap">
-            {selectableSpecs.map((spec) => {
-              const active = selectedUpstreamSpec?.bindingId === spec.bindingId;
-              const soldOut = Number(spec.stock) <= 0 || spec.status !== 1;
-              return (
-                <div
-                  key={spec.bindingId}
-                  className={`tag${active ? ' checked' : ''}${soldOut ? ' disabled outstock' : ''}`}
-                  onClick={() => {
-                    if (!soldOut) selectUpstreamSpec(spec);
-                  }}
-                >
-                  <div>
-                    <p>{spec.displayName}</p>
-                    <p style={{ fontSize: 12, color: '#999' }}>
-                      {formatPrice(spec.salePrice)} · {t('库存')} {Number(spec.stock)}
-                    </p>
-                  </div>
-                  {active ? <i className="iconfont-pc icon-gou" /> : null}
-                  {soldOut ? <span className="outstock">{spec.status === 3 ? t('已失效') : t('售罄')}</span> : null}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        {selectedUpstreamSpec ? (
-          <div style={{ fontSize: 13, color: '#666', marginTop: 6 }}>
-            {t('库存')} {Number(selectedUpstreamSpec.stock)} {t('件')}
-            {selectedUpstreamSpec.fulfillmentType === 'buff'
-              ? selectedUpstreamSpec.fulfillmentMode === 'link'
-                ? ` · ${parseFormSchema(selectedUpstreamSpec.formSchema)?.timing === 'after' ? t('付款后在订单中填写') : t('付款后凭履约链接填写')}`
-                : ` · ${t('下单时需填写履约表单')}`
-              : ` · ${t('付款后自动交付')}`}
-          </div>
-        ) : null}
-      </div>
+      {overseas ? specGroups : <div className="product-sku-info product-sku-info-overseas">{specGroups}</div>}
     </div>
-  ) : null;
+  );
 
   /**
    * 源码 components/product/B2bSku.vue（第 2–23 行，老 UI 分支）：
@@ -1848,23 +1807,45 @@ export default function ProductDetailClient({
     </div>
   ) : null;
 
-  /** 源码 ProductInfo.vue 284–320 老 UI 分支：`.number-box > .title + .con`（标题带冒号，输入框后跟库存） */
+  const quantityInput = (
+    <InputNumber
+      aria-label={t('数量')}
+      hideButtons={overseas}
+      min={minQuantity}
+      max={maxQuantity}
+      value={quantity}
+      disabled={outOfStock}
+      onChange={(value) => changeQuantity(Math.max(minQuantity, Math.min(maxQuantity, Number(value) || minQuantity)))}
+    />
+  );
   const qty = (
     <div className="number-box">
-      <div className="title">{t('数量')}：</div>
+      <div className="title">{t('数量')}{overseas ? '' : '：'}</div>
       <div className="con">
-        <InputNumber
-          min={minQuantity}
-          max={maxQuantity}
-          value={quantity}
-          disabled={outOfStock}
-          onChange={(value) => changeQuantity(Math.max(minQuantity, Math.min(maxQuantity, Number(value) || minQuantity)))}
-        />
-        <span className="stock-text">
-          {t('件')}
-          {limit > 0 ? `（${t('限购')} ${limit} ${t('件')}）` : ''}
-          {minBuy >= 2 ? `（${t('起售')} ${minBuy} ${t('件')}）` : ''}
-        </span>
+        {overseas ? (
+          <div className="pds-os__stepper">
+            <button
+              type="button"
+              aria-label={t('减少数量')}
+              disabled={outOfStock || quantity <= minQuantity}
+              onClick={() => changeQuantity(quantity - 1)}
+            ><IconMinusStroked aria-hidden="true" /></button>
+            {quantityInput}
+            <button
+              type="button"
+              aria-label={t('增加数量')}
+              disabled={outOfStock || quantity >= maxQuantity}
+              onClick={() => changeQuantity(quantity + 1)}
+            ><IconPlusStroked aria-hidden="true" /></button>
+          </div>
+        ) : quantityInput}
+        {!overseas || limit > 0 || minBuy >= 2 ? (
+          <span className="stock-text">
+            {overseas ? '' : t('件')}
+            {limit > 0 ? `（${t('限购')} ${limit} ${t('件')}）` : ''}
+            {minBuy >= 2 ? `（${t('起售')} ${minBuy} ${t('件')}）` : ''}
+          </span>
+        ) : null}
       </div>
     </div>
   );
@@ -1915,6 +1896,7 @@ export default function ProductDetailClient({
             onClick={() => { if (!outOfStock && !skuDisabled && !requireSku) void add(); }}
           >
             <button type="button" className="buy-btn" disabled={outOfStock || skuDisabled || requireSku}>
+              {overseas ? <IconCartStroked aria-hidden="true" /> : null}
               {adding ? t('加入中…') : t('加入购物车')}
             </button>
           </div>
@@ -1937,6 +1919,7 @@ export default function ProductDetailClient({
               onClick={() => { if (!outOfStock && !skuDisabled && !requireSku) void add(); }}
             >
               <button type="button" className="buy-btn" disabled={outOfStock || skuDisabled || requireSku}>
+                {overseas ? <IconCartStroked aria-hidden="true" /> : null}
                 {adding ? t('加入中…') : t('加入购物车')}
               </button>
             </div>
@@ -1946,6 +1929,7 @@ export default function ProductDetailClient({
             onClick={() => { if (!outOfStock && !skuDisabled && !requireSku) void add('buy'); }}
           >
             <button type="button" className="buy-btn buynow" disabled={outOfStock || skuDisabled || requireSku}>
+              {overseas ? <IconShoppingBagStroked aria-hidden="true" /> : null}
               {isReservation ? t('立即预约') : t('立即购买')}
             </button>
           </div>
@@ -2388,8 +2372,7 @@ export default function ProductDetailClient({
     attrs,
     b2bTab,
     extraAttrBlock,
-    sku: upstreamSpecs.length && (!skuList.length || skuList.every(row =>
-      upstreamSpecs.some(spec => Number(spec.skuId) === Number(row.skuId)))) ? upstreamSkuBlock : sku,
+    sku,
     wholesale,
     qty: qtyBlock,
     actions,
