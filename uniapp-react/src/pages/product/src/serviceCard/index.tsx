@@ -1,10 +1,8 @@
-import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useState } from "react";
-import { Image, ScrollView, Text, View } from "@tarojs/components";
-import TigPopup from "@/components/tig/tig-popup/TigPopup";
+import { ScrollView, Text, View } from "@tarojs/components";
+import { TigBottomSheet, TIG_POPUP_Z_INDEX } from "@/components/tig/tig-popup/TigPopup";
 
 import type { ServiceList } from "@/types/product/product";
-import { staticResource } from "@/utils";
 import { t } from "@/utils/i18n";
 
 import "./index.scss";
@@ -15,13 +13,9 @@ interface Props {
     compact?: boolean;
 }
 
-/**
- * 服务保障卡片（自旧 pages/product/src/serviceCard.vue 移植）
- * - 列表展示商品服务名，点击弹窗展示服务详情
- * - 旧 tig-popup → TigPopup 共享座位（bottom + 10px 圆角）
- */
 export default function ServiceCard({ serviceList = [], separated = false, compact }: Props) {
     const [show, setShow] = useState(false);
+    const close = () => setShow(false);
 
     return (
         <>
@@ -46,40 +40,33 @@ export default function ServiceCard({ serviceList = [], separated = false, compa
                 </View>
             </View>}
 
-            {/* 旧 <tig-popup v-model:show="show" :show-close="false" background-color="#fff"> → NutUI Popup（bottom + 10px 圆角） */}
-            <TigPopup
+            <TigBottomSheet
+                className="product-service-sheet"
                 visible={show}
-                position="bottom"
                 closeable={false}
-                onClose={() => {
-                    setShow(false);
-                }}
-                style={{ background: "#fff", borderRadius: convertInlineRpx("12rpx 12rpx 0 0") }}
+                zIndex={TIG_POPUP_Z_INDEX.high}
+                safeAreaInsetBottom
+                onClose={close}
             >
-                <View className="service-popup">
-                    <View className="popup-title-box">
-                        <View className="product-service-card-title">{t("服务保障")}</View>
-                        <View
-                            className="close-icon"
-                            onClick={() => {
-                                setShow(false);
-                            }}
-                        >
-                            <Image className="close-icon-img" src={staticResource("order/close.png")} />
-                        </View>
+                <View className="product-service-header">
+                    {t("服务说明")}
+                    <View className="product-service-close" aria-label={t("关闭")} onClick={close}>
+                        <View className="product-service-cross" />
                     </View>
-
-                    {/* 旧 <scroll-view scroll-y class="product-service-card-popup-content"> → ScrollView */}
-                    <ScrollView className="product-service-card-popup-content" scrollY>
+                </View>
+                <ScrollView className="product-service-scroll" scrollY>
+                    <View className="product-service-list">
                         {serviceList.map((item) => (
-                            <View key={item.productServiceId} className="content-item">
-                                <View className="item-title">{item.productServiceName}</View>
-                                {item.productServiceDesc ? <View className="item-content">{item.productServiceDesc}</View> : null}
+                            <View key={item.productServiceId} className="product-service-item">
+                                <View className="product-service-name">{item.productServiceName}</View>
+                                {item.productServiceDesc?.trim() && (
+                                    <View className="product-service-desc">{item.productServiceDesc}</View>
+                                )}
                             </View>
                         ))}
-                    </ScrollView>
-                </View>
-            </TigPopup>
+                    </View>
+                </ScrollView>
+            </TigBottomSheet>
         </>
     );
 }
