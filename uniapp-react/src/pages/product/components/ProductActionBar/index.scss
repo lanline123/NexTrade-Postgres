@@ -113,13 +113,13 @@
         }
 
         .product-action-cart {
-            background: var(--vice-bg, #ff9500);
+            background: var(--product-cart-bg, var(--vice-bg, #ff9500));
             border-radius: 100rpx 0 0 100rpx;
             color: var(--vice-text);
         }
 
         .product-action-buy {
-            background: var(--general, #f44);
+            background: var(--product-buy-bg, var(--general, #f44));
             border-radius: 0 100rpx 100rpx 0;
             color: var(--main-text);
         }
@@ -159,15 +159,15 @@
 
         .product-action-cart {
             box-sizing: border-box;
-            color: var(--general);
-            background: #fff;
-            border: 3rpx solid var(--general);
+            color: var(--product-cart-text, var(--general));
+            background: var(--product-cart-bg, #fff);
+            border: var(--product-cart-border, 3rpx solid var(--general));
         }
 
         .product-action-buy,
         .other-products-btn {
             color: var(--main-text);
-            background: var(--general);
+            background: var(--product-buy-bg, var(--general));
         }
     }
 }
@@ -184,14 +184,14 @@
     .product-action-row {
         .product-action-cart {
             color: var(--vice-text);
-            background: var(--vice-bg);
+            background: var(--product-cart-bg, var(--vice-bg));
             border: 0;
         }
 
         .product-action-buy,
         .other-products-btn {
             color: var(--main-text);
-            background: var(--general);
+            background: var(--product-buy-bg, var(--general));
         }
     }
 }
@@ -236,14 +236,14 @@
         }
 
         .product-action-cart {
-            color: #1a1a1a;
-            background: transparent;
-            border: 4rpx solid #505259;
+            color: var(--product-cart-text, #1a1a1a);
+            background: var(--product-cart-bg, transparent);
+            border: var(--product-cart-border, 4rpx solid #505259);
         }
 
         .product-action-buy {
             color: var(--main-text);
-            background: var(--general);
+            background: var(--product-buy-bg, var(--general));
         }
     }
 }
@@ -253,13 +253,13 @@
     .product-action-row {
         .product-action-cart {
             color: var(--vice-text);
-            background: var(--vice-bg);
+            background: var(--product-cart-bg, var(--vice-bg));
             border: 0;
         }
 
         .product-action-buy {
             color: var(--main-text);
-            background: var(--general);
+            background: var(--product-buy-bg, var(--general));
         }
     }
 }

@@ -1,10 +1,14 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Button, ColorPicker, Modal, Spin, TextArea, Toast } from '@douyinfe/semi-ui';
-import { IconCart, IconChevronLeft, IconChevronRight, IconCopy, IconRefresh, IconTick, IconUpload, IconHome, IconClose } from '@douyinfe/semi-icons';
+import {
+  IconCart, IconChevronLeft, IconChevronRight, IconCopy, IconRefresh, IconTick, IconUpload,
+  IconHome, IconClose, IconShoppingBag, IconGridView, IconCreditCard,
+} from '@douyinfe/semi-icons';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import { toColorPickerValue } from '../utils/colorValue';
 import { THEME_PALETTES } from './themePalettes';
+import productImage from '../../../shared/star-picks/example.webp';
 import './ThemeStyle.css';
 
 type ThemeVars = Record<string, string>;
@@ -48,7 +52,7 @@ function buildCustomVars(main: string, vice: string): ThemeVars {
 }
 
 type Scheme = { id: number; vars: ThemeVars };
-const names = ['晴空蓝', '暖阳红', '活力橙', '樱花粉', '炭灰红', '曜石黄', '薄荷青', '松柏绿', '春芽绿', '香槟金', '墨岩黑', '鸢尾紫', '朱砂红'];
+const names = ['晴空蓝', '暖阳红', '活力橙', '樱花粉', '炭灰红', '曜石黄', '薄荷青', '松柏绿', '春芽绿', '香槟金', '墨岩黑', '鸢尾紫', '朱砂红', '橙光流金'];
 const schemes = THEME_PALETTES.map(item => ({ id: item.themeId, vars: paletteVars(item) }));
 const keyOf = (s: Scheme) => JSON.stringify([s.id, Object.entries(s.vars).sort()]);
 const serialize = (s: Scheme) => JSON.stringify({ ...s.vars, themeId: s.id });
@@ -93,9 +97,13 @@ function ColorControl({ label, value, change }: { label: string; value: string; 
   </div>;
 }
 
-const scenes = ['商品详情', '选择规格', '订单结算'];
+const scenes = [
+  { name: '商品详情', icon: IconShoppingBag },
+  { name: '选择规格', icon: IconGridView },
+  { name: '订单结算', icon: IconCreditCard },
+];
 const finishes = ['冰川蓝', '星云紫', '青柠绿', '日落橙', '深海蓝'];
-function StorePreview({ vars }: { vars: ThemeVars }) {
+function StorePreview({ vars, comparing }: { vars: ThemeVars; comparing: boolean }) {
   const { t } = useI18n();
   const [scene, setScene] = useState(0);
   const [color, setColor] = useState(0);
@@ -103,55 +111,75 @@ function StorePreview({ vars }: { vars: ThemeVars }) {
   const price = capacity === 256 ? 3299 : 3799;
   const title = t('轻薄影像手机') + ' 5G';
   const sku = t(finishes[color]) + ' · ' + capacity + ' GB';
-  const image = <div className="ts-product" style={{ backgroundPosition: color * 25 + '% center' }} />;
+  const image = <div className="ts-product" style={{ backgroundImage: `url(${productImage})`, backgroundPosition: color * 25 + '% center' }} />;
   const style = {
     '--ts-main': vars['--main-bg'], '--ts-text': vars['--main-text'], '--ts-price': vars['--price'],
     '--ts-vice': vars['--vice-bg'], '--ts-secondary': vars['--vice-text'],
+    '--ts-cart': vars['--product-cart-bg'], '--ts-buy': vars['--product-buy-bg'],
     '--ts-tag': vars['--tag-bg'], '--ts-label': vars['--tag-text'],
   } as CSSProperties;
-  return <div className="ts-stage" style={style}>
-    <div className="ts-scenes">{scenes.map((name, i) =>
-      <button key={name} aria-pressed={scene === i} onClick={() => setScene(i)}>{t(name)}</button>)}</div>
-    <div className="ts-device" title="Xiaomi 18 · 6.4″ · 1120 × 2436">
-    <div className="ts-phone">
-      <div className="ts-status"><b>9:41</b><i/><svg width="36" height="11" viewBox="0 0 36 11" fill="currentColor" aria-hidden="true">
-        <path d="M0 9V7h1.6v2zm2.5 0V5h1.6v4zM5 9V3h1.6v6zm2.5 0V1h1.6v8zM11 3q5-4 10 0l-5 6z"/>
-        <rect x="23" y="2" width="12" height="7" rx="2" fill="none" stroke="currentColor"/><rect x="24.5" y="3.5" width="8" height="4" rx="1"/>
-      </svg></div>
-      <div className="ts-nav">
-        {scene > 0 && <button aria-label={t('返回')} onClick={() => setScene(scene - 1)}><IconChevronLeft /></button>}
-        {t(scenes[scene])}
+  return <div className="ts-view" style={style}>
+    <div className="ts-preview-heading">
+      <h3>{t('实时预览')}</h3>
+      <div className="ts-scenes" role="group" aria-label={t('预览场景')}>
+        {scenes.map(({ name, icon: Icon }, i) =>
+          <button key={name} aria-label={t(name)} title={t(name)} aria-pressed={scene === i} onClick={() => setScene(i)}>
+            <Icon /><span>{t(name)}</span>
+          </button>)}
       </div>
-      {scene !== 2 ? <>
-        <div className="ts-hero">{image}<div>{finishes.map((name, i) =>
-          <button key={name} aria-label={t(name)} aria-pressed={color === i} onClick={() => setColor(i)} />)}</div></div>
-        <div className="ts-details">
-          <strong>¥{price}</strong> <s>¥{price + 400}</s>
-          <h4><em>{t('自营')}</em>{title}</h4>
-          <div className="ts-tags"><span>{t('满千减百')}</span><span>{t('免运费')}</span></div>
-        </div>
-        <button className="ts-selection" onClick={() => setScene(1)}>{t('已选')}<b>{sku}</b><IconChevronRight /></button>
-        <div className="ts-buy"><IconHome /><IconCart />
-          <button onClick={() => setScene(1)}>{t('加入购物车')}</button><button onClick={() => setScene(1)}>{t('立即购买')}</button>
-        </div>
-        {scene === 1 && <div className="ts-shade"><div className="ts-sheet">
-          <button className="ts-close" aria-label={t('关闭')} onClick={() => setScene(0)}><IconClose /></button>
-          <div className="ts-mini">{image}<div><strong>¥{price}</strong><br/>{sku}</div></div>
-          <h4>{t('颜色分类')}</h4>
-          {finishes.map((name, i) => <button className="ts-option" key={name} aria-pressed={color === i} onClick={() => setColor(i)}>{t(name)}</button>)}
-          <h4>{t('存储容量')}</h4>
-          {[256,512].map(n => <button className="ts-option" key={n} aria-pressed={n === capacity} onClick={() => setCapacity(n)}>{n} GB</button>)}
-          <button className="ts-next" onClick={() => setScene(2)}>{t('确认规格')}</button>
-        </div></div>}
-      </> : <div className="ts-checkout">
-        <section><b>{t('林女士')}　138 **** 0888</b><p>{t('上海市浦东新区世纪大道 88 号')}</p></section>
-        <section><b>{t('自营商城')}</b><div className="ts-mini">{image}<div>{title}<p>{sku}</p><strong>¥{price}</strong></div></div>
-          <div>{t('配送方式')}<span>{t('普通快递')}</span></div>
-          <div>{t('运费')}<span>{t('免运费')}</span></div></section>
-        <section><div>{t('商品金额')}<span>¥{price}</span></div><div>{t('优惠券')}<strong>− ¥100</strong></div></section>
-        <footer>{t('合计')} <strong>¥{price - 100}</strong><span>{t('提交订单')}</span></footer>
-      </div>}
     </div>
+    <div className="ts-stage">
+      {comparing && <div className="ts-comparing" role="status">{t('正在预览已保存配色')}</div>}
+      <div className="ts-device">
+        <div className="ts-phone">
+          <div className="ts-status"><b>9:41</b><i/><svg width="48" height="15" viewBox="0 0 36 11" fill="currentColor" aria-hidden="true">
+            <path d="M0 9V7h1.6v2zm2.5 0V5h1.6v4zM5 9V3h1.6v6zm2.5 0V1h1.6v8zM11 3q5-4 10 0l-5 6z"/>
+            <rect x="23" y="2" width="12" height="7" rx="2" fill="none" stroke="currentColor"/><rect x="24.5" y="3.5" width="8" height="4" rx="1"/>
+          </svg></div>
+          <div className="ts-nav">
+            {scene > 0 && <button aria-label={t('返回')} onClick={() => setScene(scene - 1)}><IconChevronLeft /></button>}
+            {t(scenes[scene].name)}
+          </div>
+          {scene !== 2 ? <>
+            <div className="ts-scroll">
+              <div className="ts-hero">{image}<div>{finishes.map((name, i) =>
+                <button key={name} aria-label={t(name)} aria-pressed={color === i} onClick={() => setColor(i)} />)}</div></div>
+              <div className="ts-details">
+                <strong><small>¥</small>{price}</strong> <s>¥{price + 400}</s>
+                <h4><em>{t('自营')}</em>{title}</h4>
+                <div className="ts-tags"><span>{t('满千减百')}</span><span>{t('免运费')}</span></div>
+              </div>
+              <div className="ts-info">
+                <button className="ts-selection" onClick={() => setScene(1)}>{t('已选')}<b>{sku}</b><IconChevronRight /></button>
+                <div>{t('配送')}<b>{t('普通快递')} · {t('免运费')}</b></div>
+                <div>{t('服务')}<b>{t('正品保障')} · {t('七天无理由退货')}</b></div>
+              </div>
+            </div>
+            <div className="ts-buy">
+              <span><IconHome />{t('首页')}</span><span><IconCart />{t('购物车')}</span>
+              <button onClick={() => setScene(1)}>{t('加入购物车')}</button><button onClick={() => setScene(1)}>{t('立即购买')}</button>
+            </div>
+            {scene === 1 && <div className="ts-shade"><div className="ts-sheet">
+              <button className="ts-close" aria-label={t('关闭')} onClick={() => setScene(0)}><IconClose /></button>
+              <div className="ts-mini">{image}<div><strong>¥{price}</strong><br/>{sku}</div></div>
+              <h4>{t('颜色分类')}</h4>
+              {finishes.map((name, i) => <button className="ts-option" key={name} aria-pressed={color === i} onClick={() => setColor(i)}>{t(name)}</button>)}
+              <h4>{t('存储容量')}</h4>
+              {[256,512].map(n => <button className="ts-option" key={n} aria-pressed={n === capacity} onClick={() => setCapacity(n)}>{n} GB</button>)}
+              <button className="ts-next" onClick={() => setScene(2)}>{t('确认规格')}</button>
+            </div></div>}
+          </> : <div className="ts-checkout">
+            <div className="ts-scroll">
+              <section><b>{t('林女士')}　138 **** 0888</b><p>{t('上海市浦东新区世纪大道 88 号')}</p></section>
+              <section><b>{t('自营商城')}</b><div className="ts-mini">{image}<div>{title}<p>{sku}</p><strong>¥{price}</strong></div></div>
+                <div>{t('配送方式')}<span>{t('普通快递')}</span></div>
+                <div>{t('运费')}<span>{t('免运费')}</span></div></section>
+              <section><div>{t('商品金额')}<span>¥{price}</span></div><div>{t('优惠券')}<strong>− ¥100</strong></div></section>
+            </div>
+            <footer>{t('合计')} <strong>¥{price - 100}</strong><span>{t('提交订单')}</span></footer>
+          </div>}
+        </div>
+      </div>
     </div>
   </div>;
 }
@@ -198,7 +226,10 @@ export function ThemeStyle() {
     } finally { setSaving(false); }
   }
   function customize(a: string, b: string) {
-    select({ id: 0, vars: { ...draft.vars, ...buildCustomVars(a,b) } });
+    const vars = { ...draft.vars, ...buildCustomVars(a,b) };
+    // 微调后按钮跟随新的主辅色，不能继续覆盖为预设的渐变。
+    for (const key of ['--product-cart-bg', '--product-buy-bg', '--product-cart-text', '--product-cart-border']) delete vars[key];
+    select({ id: 0, vars });
   }
   function applyCode() {
     try {
@@ -218,7 +249,6 @@ export function ThemeStyle() {
   const title = (s: Scheme) => t(names[s.id - 1] || '自定义配色');
   return <div className="theme-studio">
     <div className="ts-toolbar">
-      <h2>{t('主题风格')}</h2>
       <span role="status" className={dirty ? 'ts-pending' : ''}>{t(!saved ? '待设置' : dirty ? '未保存' : '已保存')}</span>
       <div>
         <Button theme="borderless" type="tertiary" icon={<IconUpload />} onClick={() => { setCode(''); setInvalid(false); }}>{t('导入配色码')}</Button>
@@ -229,12 +259,25 @@ export function ThemeStyle() {
     </div>
     <div className="ts-layout">
       <div className="ts-controls">
-        <div className="ts-heading"><h3>{t('配色方案')}</h3><span>{t('当前选择')} · {title(draft)}</span></div>
+        <div className="ts-heading">
+          <h3>{t('配色方案')}</h3>
+          {saved && dirty && <button aria-pressed={compare} onClick={() => setCompare(!compare)}>{t(compare ? '返回新配色' : '查看已保存配色')}</button>}
+          <span><i style={{ background: main }} />{t('当前选择')} · {title(draft)}</span>
+        </div>
         <div className="ts-grid">
-          {schemes.map(s => <button key={s.id} aria-pressed={draft.id === s.id} onClick={() => select(s)}>
-            <div><i style={{background:s.vars['--main-bg']}}/><i style={{background:s.vars['--vice-bg']}}/><i style={{background:s.vars['--tag-bg']}}/></div>
-            <span>{title(s)}{draft.id === s.id && <IconTick />}</span>
-          </button>)}
+          {schemes.map(s => {
+            const primary = s.vars['--main-bg'], secondary = s.vars['--vice-bg'], tag = s.vars['--tag-bg'];
+            return <button key={s.id} aria-pressed={draft.id === s.id} onClick={() => select(s)}
+              title={`${title(s)} · ${primary} / ${secondary} / ${tag}`}>
+              <span className="ts-swatches" aria-hidden="true">
+                <span style={{ background: s.vars['--product-buy-bg'] || primary }} />
+                <span style={{ background: s.vars['--product-cart-bg'] || secondary }} />
+                <span style={{ backgroundColor: tag }} />
+              </span>
+              <span className="ts-name">{title(s)}{draft.id === s.id && <IconTick />}</span>
+              <span className="ts-codes"><span>{primary}</span><span>{secondary.replace(/^(#.{6})ff$/i, '$1')}</span></span>
+            </button>;
+          })}
           <ColorPicker usePopover alpha={false} defaultFormat="hex" value={toColorPickerValue(main)} onChange={c => customize(c.hex, vice)}>
             <button className="ts-custom" aria-pressed={!draft.id}>
               <i />{t('自定义配色')}{!draft.id && <IconTick />}
@@ -248,13 +291,7 @@ export function ThemeStyle() {
           <p>{t('修改颜色会生成自定义配色，系统方案保持不变。')}</p>
         </div>
       </div>
-      <div className="ts-view">
-        <div className="ts-heading"><h3>{t('实时预览')}</h3>
-          {saved && dirty && <button aria-pressed={compare} onClick={() => setCompare(!compare)}>{t(compare ? '返回新配色' : '查看已保存配色')}</button>}
-          <span><i style={{ background: shown.vars['--main-bg'] }}/>{title(shown)}</span>
-        </div>
-        <StorePreview vars={shown.vars} />
-      </div>
+      <StorePreview vars={shown.vars} comparing={compare} />
     </div>
     <Modal visible={code !== null} title={t('导入配色码')} okText={t('应用到预览')} okButtonProps={{ disabled: !code?.trim() }}
       onOk={applyCode} onCancel={() => setCode(null)}>
