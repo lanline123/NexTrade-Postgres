@@ -25,6 +25,8 @@ const inflight = new Map<number, Promise<void>>();
 function normalizeCouponInfo(row: Record<string, any>): CouponInfo {
     return {
         couponName: row.couponName,
+        isShow: row.isShow,
+        enabledClickGet: row.enabledClickGet,
         couponType: row.couponType !== undefined && row.couponType !== null ? Number(row.couponType) : undefined,
         couponMoney: row.couponMoney,
         couponDiscount: row.couponDiscount,
@@ -52,8 +54,10 @@ export function useCouponInfoMap() {
     const fetchCouponInfo = useCallback(async (ids: number[]) => {
         const wanted = Array.from(new Set((ids || []).map((id) => Number(id)).filter((id) => id > 0)));
         const jobs = wanted
-            .filter((id) => !infoCache.has(id) && !inflight.has(id))
+            .filter((id) => !infoCache.has(id))
             .map((id) => {
+                const pending = inflight.get(id);
+                if (pending) return pending;
                 const job = (async () => {
                     try {
                         const detail = await apiGet<any>("/promotion/coupon/detail", { id });
@@ -65,13 +69,16 @@ export function useCouponInfoMap() {
                         // 拉取失败不写缓存，后续打开可重试；消费方按「信息缺失」口径展示
                     } finally {
                         inflight.delete(id);
-                        if (aliveRef.current) setTick((t) => t + 1);
                     }
                 })();
                 inflight.set(id, job);
                 return job;
             });
-        await Promise.all(jobs);
+        if (jobs.length) {
+            await Promise.all(jobs);
+            // 设置面板和画布可能同时请求同一张券，两个订阅方都须刷新。
+            if (aliveRef.current) setTick((t) => t + 1);
+        }
     }, []);
 
     const removeCouponInfo = useCallback((id: number) => {

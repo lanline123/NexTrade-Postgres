@@ -12,7 +12,7 @@ import EditorEmptyShell from "./EditorEmptyShell";
 import "./DecorateModules.scss";
 
 /** 与 shopModules.tsx 的 SHOP_ID_MODULE_TYPES 保持一致（原版店铺页分发口径：这些模块带 shopId） */
-const SHOP_ID_MODULE_TYPES = new Set(["coupon", "product", "product2", "productA2", "limitedSpecial", "productSlide", "productCarousel", "comboSuggestions", "countdown", "groupSliding", "mixedProductDisplay", "newcomerCombo", "productGrouping", "specialOffer", "storeOrderCard", "shopInfo", "storeNav"]);
+const SHOP_ID_MODULE_TYPES = new Set(["coupon", "product", "product2", "productA2", "limitedSpecial", "productSlide", "productCarousel", "comboSuggestions", "countdown", "groupSliding", "mixedProductDisplay", "newcomerCombo", "newcomerBenefits", "productGrouping", "specialOffer", "storeOrderCard", "shopInfo", "storeNav"]);
 
 interface CatNavData {
     id: number;
@@ -386,7 +386,7 @@ const ModuleSlot = memo(function ModuleSlot({
         if (mod.type === "userInfo3" || mod.type === "user-info3") {
             props.immersive = immersive;
         }
-        if (moduleEmptyPlaceholder && ["storeNav", "goodsShowcase", "starPicks", "promoTrio"].includes(mod.type)) props.editorPreview = true;
+        if (moduleEmptyPlaceholder && ["storeNav", "goodsShowcase", "starPicks", "promoTrio", "newcomerBenefits"].includes(mod.type)) props.editorPreview = true;
         if (mod.type === "commonTitle") {
             props.standaloneTitle = true;
             if (moduleErrorPlaceholder) props.editorPreview = true;

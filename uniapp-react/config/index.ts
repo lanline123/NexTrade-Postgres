@@ -36,6 +36,7 @@ export default defineConfig(async (merge) => {
                 { from: "../shared/star-picks/example.webp", to: "dist/static/mini/images/star-picks.webp" },
                 { from: "../shared/star-picks/new.png", to: "dist/static/mini/images/star-picks-new.png" },
                 { from: "../shared/star-picks/hot.png", to: "dist/static/mini/images/star-picks-hot.png" },
+                { from: "../shared/newcomer-benefits/example.webp", to: "dist/static/mini/images/newcomer-benefits.webp" },
                 { from: "../shared/promo-trio/example.webp", to: "dist/static/mini/images/promo-trio.webp" }
             ],
             options: {}
@@ -46,7 +47,7 @@ export default defineConfig(async (merge) => {
             enable: false
         },
         mini: {
-            compile: { include: [path.resolve(__dirname, "../../shared/splash-ad"), path.resolve(__dirname, "../../shared/product-a2"), path.resolve(__dirname, "../../shared/goods-showcase"), path.resolve(__dirname, "../../shared/star-picks"), path.resolve(__dirname, "../../shared/promo-trio"), path.resolve(__dirname, "../../shared/aurora-header"), path.resolve(__dirname, "../../shared/search-page"), path.resolve(__dirname, "../../shared/memberServices.ts")] },
+            compile: { include: [path.resolve(__dirname, "../../shared/splash-ad"), path.resolve(__dirname, "../../shared/product-a2"), path.resolve(__dirname, "../../shared/goods-showcase"), path.resolve(__dirname, "../../shared/star-picks"), path.resolve(__dirname, "../../shared/promo-trio"), path.resolve(__dirname, "../../shared/newcomer-benefits"), path.resolve(__dirname, "../../shared/aurora-header"), path.resolve(__dirname, "../../shared/search-page"), path.resolve(__dirname, "../../shared/memberServices.ts")] },
             postcss: {
                 pxtransform: {
                     enable: true,
@@ -62,7 +63,7 @@ export default defineConfig(async (merge) => {
             }
         },
         h5: {
-            compile: { include: [path.resolve(__dirname, "../../shared/splash-ad"), path.resolve(__dirname, "../../shared/product-a2"), path.resolve(__dirname, "../../shared/goods-showcase"), path.resolve(__dirname, "../../shared/star-picks"), path.resolve(__dirname, "../../shared/promo-trio"), path.resolve(__dirname, "../../shared/aurora-header"), path.resolve(__dirname, "../../shared/search-page"), path.resolve(__dirname, "../../shared/memberServices.ts")] },
+            compile: { include: [path.resolve(__dirname, "../../shared/splash-ad"), path.resolve(__dirname, "../../shared/product-a2"), path.resolve(__dirname, "../../shared/goods-showcase"), path.resolve(__dirname, "../../shared/star-picks"), path.resolve(__dirname, "../../shared/promo-trio"), path.resolve(__dirname, "../../shared/newcomer-benefits"), path.resolve(__dirname, "../../shared/aurora-header"), path.resolve(__dirname, "../../shared/search-page"), path.resolve(__dirname, "../../shared/memberServices.ts")] },
             // 部署形态：同源子路径 /mobile（shop.recy.cc/mobile，用户既定入口）。
             // 此前 publicPath:'/' 且无 router base，是按独立站点根路径构建的，
             // 塞进 /mobile/ 子目录必然资源/路由错位（见迁移报告 /mobile 调查）。

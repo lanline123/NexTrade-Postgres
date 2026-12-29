@@ -32,6 +32,7 @@ const SHOP_MODULE_TYPES = [
     "shopInfo",
     "product",
     "productA2",
+    "newcomerBenefits",
     "limitedSpecial",
     "productSlide",
     "categoryNav",
@@ -66,7 +67,7 @@ const SHOP_MODULE_TYPES = [
 const SHOP_MODULE_TYPE_SET = new Set(SHOP_MODULE_TYPES);
 
 /** 旧模板里带 :shop-id="props.shopInfo.shopId" 的模块 */
-const SHOP_ID_MODULE_TYPES = new Set(["searchBar", "catNav", "coupon", "product", "product2", "productA2", "limitedSpecial", "productSlide", "productCarousel", "shopInfo", "storeNav", "storeOrderCard", "seckill", "newcomerCombo", "comboSuggestions", "specialOffer", "mixedProductDisplay", "countdown", "groupSliding", "productGrouping", "groupon"]);
+const SHOP_ID_MODULE_TYPES = new Set(["searchBar", "catNav", "coupon", "product", "product2", "productA2", "limitedSpecial", "productSlide", "productCarousel", "shopInfo", "storeNav", "storeOrderCard", "seckill", "newcomerCombo", "newcomerBenefits", "comboSuggestions", "specialOffer", "mixedProductDisplay", "countdown", "groupSliding", "productGrouping", "groupon"]);
 
 interface Props {
     modules: any[];
@@ -106,6 +107,7 @@ export default function ShopModules({ modules, shopInfo, scrollTop = 0, onRefres
                 if (SHOP_ID_MODULE_TYPES.has(mod.type)) {
                     props.shopId = shopInfo?.shopId;
                 }
+                if (mod.type === "newcomerBenefits" && moduleErrorPlaceholder) props.editorPreview = true;
                 if (mod.type === "shopInfo") {
                     props.shopInfo = shopInfo;
                     props.onRefreshShopDetail = onRefreshShopDetail;

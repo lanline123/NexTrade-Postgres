@@ -125,6 +125,7 @@ export const MODULE_ICONPARK: Record<string, IconParkIcon> = {
     shopTips: MessageOne,
     limitedSpecial: Percentage,
     specialOffer: Fire,
+    newcomerBenefits: Gift,
     newcomerCombo: Gift,
     adImage: Ad,
     account: User,

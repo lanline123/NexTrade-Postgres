@@ -1,0 +1,118 @@
+.newcomer-benefits {
+    container-type: inline-size;
+    margin: 0 2.8%;
+    padding: 1.35% 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.25;
+}
+.newcomer-benefits .nb-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 2.35cqw;
+    border-radius: 3.5cqw;
+    overflow: hidden;
+}
+.newcomer-benefits .nb-head,
+.newcomer-benefits .nb-products,
+.newcomer-benefits .nb-tickets {
+    display: flex;
+    align-items: stretch;
+    gap: 1.3cqw;
+    min-width: 0;
+}
+.newcomer-benefits .nb-head {
+    align-items: center;
+    gap: 2.4cqw;
+    margin: .25cqw 1.2cqw 2.45cqw;
+    min-height: 5.55cqw;
+}
+.newcomer-benefits .nb-line {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.newcomer-benefits .nb-title {
+    color: #201b19;
+    font-weight: 700;
+    font-size: 4.25cqw;
+    letter-spacing: .12cqw;
+}
+.newcomer-benefits .nb-more {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    font-size: 3.45cqw;
+    font-weight: 600;
+}
+.newcomer-benefits .nb-more::after {
+    content: "";
+    flex: none;
+    width: .35em;
+    height: .35em;
+    margin-left: .2em;
+    border: solid currentColor;
+    border-width: .095em .095em 0 0;
+    transform: rotate(45deg);
+}
+.newcomer-benefits .nb-product,
+.newcomer-benefits .nb-ticket {
+    flex: 1 1 0;
+    min-width: 0;
+    box-sizing: border-box;
+    text-align: center;
+    overflow: hidden;
+    border-radius: 2.25cqw;
+}
+.newcomer-benefits .nb-product {
+    background: #fff;
+    padding: .85cqw .45cqw 1.6cqw;
+}
+.newcomer-benefits .nb-photo {
+    display: block;
+    width: 13.8cqw;
+    height: 13.8cqw;
+    margin: 0 auto .65cqw;
+    object-fit: contain;
+    background: no-repeat 0 0 / 200% 200%;
+}
+.newcomer-benefits .nb-photo-1 { background-position: 100% 0; }
+.newcomer-benefits .nb-photo-2 { background-position: 0 100%; }
+.newcomer-benefits .nb-photo-3 { background-position: 100% 100%; }
+.newcomer-benefits .nb-name { color: #171514; font-size: 3cqw; font-weight: 500; line-height: 4cqw; }
+.newcomer-benefits .nb-offer { font-size: 2.93cqw; line-height: 3.85cqw; }
+.newcomer-benefits .nb-products + .nb-tickets { margin-top: 1.75cqw; }
+.newcomer-benefits .nb-ticket {
+    border-radius: 2cqw;
+    background: linear-gradient(#fff 57%, rgba(255,255,255,.72) 58%);
+    /* 两侧的半圆缺口透出外层渐变。 */
+    -webkit-mask: radial-gradient(circle at left 53%, transparent .56cqw, #000 .65cqw) left / 51% 100% no-repeat,
+        radial-gradient(circle at right 53%, transparent .56cqw, #000 .65cqw) right / 51% 100% no-repeat;
+    mask: radial-gradient(circle at left 53%, transparent .56cqw, #000 .65cqw) left / 51% 100% no-repeat,
+        radial-gradient(circle at right 53%, transparent .56cqw, #000 .65cqw) right / 51% 100% no-repeat;
+}
+.newcomer-benefits .nb-wide { flex-grow: 1.85; }
+.newcomer-benefits .nb-amount {
+    line-height: 9cqw;
+    padding: 0 .6cqw;
+    font-size: 4.5cqw;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.newcomer-benefits .nb-caption {
+    font-size: 2.85cqw;
+    line-height: 5.5cqw;
+    color: #847e7c;
+    padding: 0 .45cqw;
+}
+.newcomer-benefits .nb-claim {
+    margin-top: 2.3cqw;
+    padding: 0 2cqw;
+    border-radius: 3cqw;
+    color: white;
+    text-align: center;
+    font-size: 4.1cqw;
+    font-weight: 500;
+    line-height: 10cqw;
+}
+.newcomer-benefits .nb-claim[aria-disabled="true"] { opacity: .72; }
