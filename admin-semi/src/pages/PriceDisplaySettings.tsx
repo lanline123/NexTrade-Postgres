@@ -1,22 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Button,
-  Card,
+  Popconfirm,
   Input,
   InputNumber,
   Select,
-  Space,
   Spin,
   Switch,
   Toast,
-  Typography,
 } from '@douyinfe/semi-ui';
 import { IconPlus } from '@douyinfe/semi-icons';
+import { Eye, SlidersHorizontal, Coins, ArrowRight, Check, RotateCcw } from 'lucide-react';
 import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
-
-const { Text } = Typography;
+import './PriceDisplaySettings.css';
 
 /**
  * 全站价格显示（设置 → 商城设置 → 价格显示）。
@@ -148,7 +146,7 @@ function previewFormat(cfg: PriceDisplayConfig, code: string, amount: number): s
   const ladder = rules === undefined ? WESTERN : rules;
   let rule: PriceUnitRule | null = null;
   for (const r of ladder) {
-    if (amount >= r.at && (!rule || r.at > rule.at)) rule = r;
+    if (r.at > 0 && r.div > 0 && amount >= r.at && (!rule || r.at > rule.at)) rule = r;
   }
   if (!rule) return `${symbol}${amount.toFixed(2)}`;
   let text = (amount / rule.div).toFixed(cfg.decimals);
@@ -168,27 +166,24 @@ export default function PriceDisplaySettings() {
     trimZeros: true,
     currencies: {},
   });
-  const [newCurrency, setNewCurrency] = useState<string>('');
+  const [saved, setSaved] = useState<PriceDisplayConfig>();
+  const [selected, setSelected] = useState('CNY');
+  const [amount, setAmount] = useState<number | string>(1234567);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const data = await apiGet<PriceDisplayConfig>('/setting/config/priceDisplaySettings');
-        if (data && typeof data === 'object') {
-          setCfg({
-            enabled: data.enabled !== false,
-            decimals: Number.isFinite(Number(data.decimals)) ? Number(data.decimals) : 2,
-            trimZeros: data.trimZeros !== false,
-            currencies: data.currencies && typeof data.currencies === 'object' ? data.currencies : {},
-          });
-        }
-      } catch {
-        Toast.error(t('加载价格显示失败'));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [t]);
+    let cancelled = false;
+    setLoading(true);
+    apiGet<PriceDisplayConfig>('/setting/config/priceDisplaySettings')
+      .then((data) => {
+        if (cancelled || !data?.currencies) return;
+        setCfg(data);
+        setSaved(data);
+      })
+      .catch(() => { if (!cancelled) setSaved(undefined); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [retry]);
 
   const currencyCodes = useMemo(
     () => Object.keys(cfg.currencies).sort((a, b) => a.localeCompare(b)),
@@ -242,30 +237,30 @@ export default function PriceDisplaySettings() {
     });
   };
 
-  const addCurrency = () => {
-    if (!newCurrency) return;
-    const ladder = (DEFAULT_LADDERS[newCurrency] || WESTERN).map((r) => ({ ...r }));
-    setCfg((prev) => ({ ...prev, currencies: { ...prev.currencies, [newCurrency]: ladder } }));
-    setNewCurrency('');
+  const addCurrency = (code: string) => {
+    const ladder = DEFAULT_LADDERS[code] || WESTERN;
+    setCfg((prev) => ({ ...prev, currencies: { ...prev.currencies, [code]: ladder } }));
+    setSelected(code);
   };
 
+  const invalid = (r: PriceUnitRule) =>
+    !Number.isFinite(r.at) || !Number.isFinite(r.div) || r.at <= 0 || r.div <= 0;
+
   const save = async () => {
-    // 保存前按门槛升序整理每条阶梯，和前台消费口径一致
-    const currencies: Record<string, PriceUnitRule[]> = {};
-    for (const [code, rules] of Object.entries(cfg.currencies)) {
-      currencies[code] = [...rules]
-        .filter((r) => Number(r.at) > 0 && Number(r.div) > 0)
-        .sort((a, b) => a.at - b.at);
+    const problem = currencyCodes.find((key) => cfg.currencies[key].some(invalid));
+    if (problem) {
+      setSelected(problem);
+      Toast.error(t('门槛和除数必须大于 0'));
+      return;
     }
+    const currencies = Object.fromEntries(currencyCodes.map((key) =>
+      [key, [...cfg.currencies[key]].sort((a, b) => a.at - b.at)]));
+    const next = { ...cfg, currencies };
     setSaving(true);
     try {
-      await apiPost('/setting/config/savePriceDisplay', {
-        enabled: cfg.enabled,
-        decimals: cfg.decimals,
-        trimZeros: cfg.trimZeros,
-        currencies,
-      });
-      setCfg((prev) => ({ ...prev, currencies }));
+      await apiPost('/setting/config/savePriceDisplay', next);
+      setSaved(next);
+      setCfg((current) => current === cfg ? next : current);
       Toast.success(t('保存成功'));
     } catch {
       Toast.error(t('保存失败'));
@@ -274,143 +269,125 @@ export default function PriceDisplaySettings() {
     }
   };
 
-  if (loading) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
+  if (loading) return <div className="pd-state"><Spin size="large" /></div>;
+  if (!saved) return (
+    <div className="pd-state">
+      {t('加载价格显示失败')}
+      <Button onClick={() => setRetry(retry + 1)}>{t('重试')}</Button>
+    </div>
+  );
+
+  const dirty = JSON.stringify(cfg) !== JSON.stringify(saved);
+  const code = currencyCodes.includes(selected) ? selected : currencyCodes[0];
+  const rules = cfg.currencies[code] || [];
+  const meta = metaOf(code);
+  const preview = (value: number) => rules.some(invalid) ? '—' : previewFormat(cfg, code, value);
 
   return (
-    <Card className="auto-config-card" shadows="hover">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-      </div>
-
-      <div className="auto-config-section">
-        <Space vertical align="start" spacing={12} style={{ width: '100%' }}>
-          <div className="auto-config-field">
-            <label>{t('启用大额价格缩写')}</label>
-            <div className="auto-config-control">
-              <Switch checked={cfg.enabled} onChange={(v) => setCfg((p) => ({ ...p, enabled: v }))} />
-              <p className="auto-config-field-help">
-                {t('仅商品展示价生效（首页/分类/搜索/详情/推荐等）；购物车、结算、订单金额始终精确显示')}
-              </p>
-            </div>
+    <div className="pd-settings">
+      <section className="pd-panel pd-global">
+        <div className="pd-row">
+          <div>
+            <h3><SlidersHorizontal size={18} />{t('大额价格缩写')}</h3>
+            <p>{t('用于商品列表和详情页，购物车、结算和订单保留准确金额。')}</p>
           </div>
-          <div className="auto-config-field">
-            <label>{t('缩写小数位')}</label>
-            <div className="auto-config-control">
-              <Space align="center" spacing={12}>
-                <InputNumber
-                  min={0}
-                  max={4}
-                  precision={0}
-                  style={{ width: 90 }}
-                  value={cfg.decimals}
-                  onChange={(v) => setCfg((p) => ({ ...p, decimals: Number(v ?? 2) }))}
-                />
-                <Text>{t('自动去掉小数尾零')}</Text>
-                <Switch
-                  checked={cfg.trimZeros}
-                  onChange={(v) => setCfg((p) => ({ ...p, trimZeros: v }))}
-                />
-              </Space>
-              <p className="auto-config-field-help">{t('如 100.00万 显示为 100万')}</p>
-            </div>
+          <Switch aria-label={t('启用大额价格缩写')} checked={cfg.enabled}
+            onChange={(enabled) => setCfg({ ...cfg, enabled })} />
+        </div>
+        <div className="pd-format">
+          <span>{t('缩写小数位')}</span>
+          <div className="pd-segments" role="group" aria-label={t('缩写小数位')}>
+            {[0, 1, 2, 3, 4].map((decimals) => (
+              <button key={decimals} aria-pressed={cfg.decimals === decimals}
+                onClick={() => setCfg({ ...cfg, decimals })}>{decimals}</button>
+            ))}
           </div>
-          <Text type="tertiary">
-            {t(
-              '规则说明：金额达到「门槛」时按「除数」换算并带上「后缀」。例：人民币 1000000，配 ÷10000 后缀「万」显示 ¥100万；配 ÷1000000 后缀「百万」显示 ¥1百万。未配置的货币默认用 K/M/B，规则为空则该货币不缩写。',
-            )}
-          </Text>
-        </Space>
-      </div>
+          <span>{t('去掉小数末尾的零')}</span>
+          <Switch size="small" aria-label={t('去掉小数末尾的零')} checked={cfg.trimZeros}
+            onChange={(trimZeros) => setCfg({ ...cfg, trimZeros })} />
+          <small>100.00万 → 100万</small>
+        </div>
+      </section>
 
-      {currencyCodes.map((code) => {
-        const meta = metaOf(code);
-        const rules = cfg.currencies[code] || [];
-        return (
-          <div key={code} className="auto-config-section">
-            <h4>{`${meta.name} ${code}`}</h4>
-            <div style={{ marginBottom: 8 }}>
-              <Button type="danger" theme="borderless" size="small" onClick={() => removeCurrency(code)}>
-                {t('删除币种')}
-              </Button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {rules.map((rule, index) => (
-                <Space key={index} align="center" spacing={8}>
-                  <Text>{t('金额 ≥')}</Text>
-                  <InputNumber
-                    min={1}
-                    style={{ width: 150 }}
-                    value={rule.at}
-                    onChange={(v) => updateRule(code, index, { at: Number(v ?? 0) })}
-                  />
-                  <Text>{t('时，除以')}</Text>
-                  <InputNumber
-                    min={1}
-                    style={{ width: 150 }}
-                    value={rule.div}
-                    onChange={(v) => updateRule(code, index, { div: Number(v ?? 0) })}
-                  />
-                  <Text>{t('后缀')}</Text>
-                  <Input
-                    style={{ width: 110 }}
-                    value={rule.suffix}
-                    maxLength={8}
-                    onChange={(v) => updateRule(code, index, { suffix: v })}
-                    placeholder={t('如 万 / K')}
-                  />
-                  <Button
-                    type="danger"
-                    theme="borderless"
-                    aria-label={t('删除规则')}
-                    icon={<DeleteIcon />}
-                    onClick={() => removeRule(code, index)}
-                  />
-                </Space>
+      <div className="pd-layout">
+        <section className="pd-panel">
+          <div className="pd-row">
+            <h3><Coins size={19} />{t('币种规则')}</h3>
+            <Select filter value={undefined} disabled={!addableCurrencies.length || currencyCodes.length >= 64}
+              placeholder={t('添加币种')} prefix={<IconPlus />} style={{ width: 152 }}
+              onChange={(value) => { if (value) addCurrency(String(value)); }}
+              optionList={addableCurrencies.map((c) => ({
+                value: c.code, label: `${t(c.name)} ${c.code}`,
+              }))} />
+          </div>
+          <p>{t('未配置的币种默认使用 K / M / B。添加币种后可修改预填规则。')}</p>
+          {code ? <>
+            <div className="pd-tabs">
+              {currencyCodes.map((key) => (
+                <button key={key} aria-pressed={key === code} onClick={() => setSelected(key)}>
+                  {key}
+                </button>
               ))}
-              <div>
-                <Button theme="borderless" icon={<IconPlus />} onClick={() => addRule(code)}>
-                  {t('添加规则')}
-                </Button>
-              </div>
-              <Text type="tertiary">
-                {t('预览')}：
-                {SAMPLE_AMOUNTS.map((amt) => `${amt.toLocaleString('en-US')} → ${previewFormat(cfg, code, amt)}`).join('；')}
-              </Text>
             </div>
+            <div className="pd-row">
+              <strong>{meta.symbol} {t(meta.name)}</strong>
+              <Popconfirm title={`${t('删除币种')} ${code}？`}
+                content={t('删除后将使用默认的 K / M / B 规则。')} onConfirm={() => removeCurrency(code)}>
+                <Button theme="borderless" type="tertiary" size="small" icon={<DeleteIcon />}>
+                  {t('删除币种')}
+                </Button>
+              </Popconfirm>
+            </div>
+            <p>{t('达到门槛后，用金额除以除数，再加上后缀。多个门槛同时满足时取最高值。')}</p>
+            {rules.length ? (
+              <div className="pd-grid" key={code}>
+                <span>{t('金额门槛')} ≥</span><span>{t('除数')} ÷</span><span>{t('后缀')}</span><span />
+                {rules.map((rule, index) => (
+                  <div className="pd-rule" key={index}>
+                    {(['at', 'div'] as const).map((field) => (
+                      <InputNumber key={field} hideButtons min={0} style={{ width: '100%' }}
+                        aria-label={`${t(field === 'at' ? '金额门槛' : '除数')} ${index + 1}`}
+                        validateStatus={rule[field] > 0 ? 'default' : 'error'}
+                        value={rule[field] || ''} onChange={(v) => updateRule(code, index, { [field]: Number(v) })} />
+                    ))}
+                    <Input aria-label={`${t('后缀')} ${index + 1}`} value={rule.suffix} maxLength={8}
+                      onChange={(suffix) => updateRule(code, index, { suffix })} placeholder={t('如 万 / K')} />
+                    <Button type="tertiary" theme="borderless" aria-label={t('删除规则')}
+                      icon={<DeleteIcon />} onClick={() => removeRule(code, index)} />
+                  </div>
+                ))}
+              </div>
+            ) : <div className="pd-state">{t('没有规则，该币种将显示完整金额。')}</div>}
+            {rules.some(invalid) && <p role="alert">{t('门槛和除数必须大于 0')}</p>}
+            <Button block theme="borderless" className="pd-add" disabled={rules.length >= 6}
+              icon={<IconPlus />} onClick={() => addRule(code)}>
+              {rules.length >= 6 ? t('每个币种最多 6 条规则') : t('添加规则')}
+            </Button>
+          </> : <div className="pd-state">{t('添加币种以自定义价格缩写')}</div>}
+        </section>
+        {code && <section className="pd-panel pd-preview">
+          <h3><Eye size={19} />{t('实时预览')}<small>{code}</small></h3>
+          <div className="pd-result">
+            <span>{cfg.enabled ? t('商品展示价') : t('缩写已关闭')}</span>
+            <output>{amount === '' ? '—' : preview(Number(amount))}</output>
+            <InputNumber aria-label={t('试算金额')} min={0} precision={2} hideButtons
+              prefix={meta.symbol} style={{ width: '100%' }} value={amount}
+              placeholder={t('输入试算金额')} onChange={setAmount} />
           </div>
-        );
-      })}
-
-      <div className="auto-config-section">
-        <h4>{t('添加币种')}</h4>
-        <Space align="center" spacing={12}>
-          <Select
-            style={{ width: 240 }}
-            placeholder={t('选择货币')}
-            value={newCurrency || undefined}
-            onChange={(v) => setNewCurrency(String(v || ''))}
-            optionList={addableCurrencies.map((c) => ({
-              value: c.code,
-              label: `${c.name} ${c.code}（${c.symbol}）`,
-            }))}
-          />
-          <Button type="primary" disabled={!newCurrency} onClick={addCurrency}>
-            {t('添加')}
-          </Button>
-          <Text type="tertiary">{t('添加后按该货币的本地习惯预填规则，可再修改')}</Text>
-        </Space>
+          <p>{t('点击示例金额试算')}</p>
+          {SAMPLE_AMOUNTS.map((value) => (
+            <button key={value} className="pd-sample" onClick={() => setAmount(value)}>
+              {value.toLocaleString('en-US')}<ArrowRight size={14} /><b>{preview(value)}</b>
+            </button>
+          ))}
+        </section>}
       </div>
-
-      <div className="auto-config-actions">
-        <Button type="primary" theme="solid" loading={saving} onClick={save}>
-          {t('保存')}
-        </Button>
-      </div>
-    </Card>
+      <footer className="pd-panel pd-actions">
+        <span role="status">{dirty ? t('有未保存的更改') : <><Check size={16} />{t('已保存')}</>}</span>
+        <Button theme="borderless" type="tertiary" disabled={!dirty || saving}
+          icon={<RotateCcw size={15} />} onClick={() => setCfg(saved)}>{t('撤销更改')}</Button>
+        <Button theme="solid" disabled={!dirty} loading={saving} onClick={save}>{t('保存设置')}</Button>
+      </footer>
+    </div>
   );
 }

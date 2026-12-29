@@ -1,0 +1,102 @@
+.pd-settings {
+  --pd-line: var(--semi-color-border);
+  --pd-muted: var(--semi-color-text-2);
+  --pd-blue: var(--semi-color-primary);
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--semi-color-text-0);
+  font-size: 14px;
+  container-type: inline-size;
+}
+.pd-panel {
+  min-width: 0;
+  border: 1px solid var(--pd-line);
+  border-radius: 14px;
+  padding: 22px 24px;
+  background: var(--semi-color-bg-1);
+  box-shadow: 0 2px 6px #142e5205;
+}
+.pd-row, .pd-format, .pd-settings h3, .pd-actions, .pd-actions span, .pd-state {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pd-row { justify-content: space-between; }
+.pd-settings h3 { font-size: 16px; font-weight: 600; margin: 0; gap: 9px; }
+.pd-settings h3 svg { color: var(--pd-blue); }
+.pd-settings p { margin: 6px 0 0; font-size: 13px; line-height: 1.65; color: var(--pd-muted); }
+.pd-settings p[role="alert"] { color: var(--semi-color-danger); }
+.pd-format { flex-wrap: wrap; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--pd-line); }
+.pd-settings small { font-size: 13px; font-weight: 400; color: var(--pd-muted); }
+.pd-segments, .pd-tabs { display: flex; gap: 4px; }
+.pd-segments { padding: 3px; border-radius: 9px; background: var(--semi-color-fill-0); margin-right: 20px; }
+.pd-tabs { flex-wrap: wrap; margin: 18px 0; padding-bottom: 16px; border-bottom: 1px solid var(--pd-line); }
+.pd-settings button:not(.semi-button) {
+  color: var(--semi-color-text-1);
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  padding: 7px 13px;
+  font: inherit;
+  font-weight: 500;
+  border-radius: 7px;
+  transition: background .16s, color .16s;
+}
+.pd-settings button:not(.semi-button):hover { background: var(--semi-color-fill-0); color: var(--pd-blue); }
+.pd-settings .pd-tabs button[aria-pressed="true"] { background: var(--semi-color-primary-light-default); color: var(--pd-blue); }
+.pd-settings .pd-segments button[aria-pressed="true"] { background: var(--semi-color-bg-1); color: var(--pd-blue); box-shadow: 0 1px 4px #172a5021; }
+.pd-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(305px, 32%); }
+.pd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .62fr) 32px;
+  gap: 12px;
+  margin-top: 22px;
+  font-size: 13px;
+  color: var(--pd-muted);
+}
+.pd-rule { display: contents; }
+.pd-grid .semi-input-wrapper, .pd-grid .semi-input-number { min-width: 0; }
+.pd-grid .semi-button:hover { color: var(--semi-color-danger); }
+.pd-settings .pd-add { margin-top: 16px; border: 1px dashed var(--pd-line); height: 38px; }
+.pd-preview { font-variant-numeric: tabular-nums; }
+.pd-preview small { margin-left: auto; }
+.pd-result {
+  margin: 20px 0;
+  padding: 20px;
+  background: linear-gradient(120deg, var(--semi-color-primary-light-default), var(--semi-color-fill-0));
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--pd-muted);
+}
+.pd-result output { display: block; font-size: 30px; font-weight: 650; color: var(--pd-blue); margin: 6px 0 16px; overflow-wrap: anywhere; }
+.pd-result .semi-input-wrapper { background: var(--semi-color-bg-1); }
+.pd-settings button.pd-sample {
+  display: grid;
+  grid-template-columns: 1fr 16px 1fr;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 12px 4px;
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pd-sample svg { color: var(--pd-muted); }
+.pd-sample b { text-align: right; font-weight: 600; }
+.pd-actions { position: sticky; bottom: 0; padding: 14px 22px; z-index: 2; box-shadow: 0 -3px 12px #142e5206; }
+.pd-actions span[role="status"] { margin-right: auto; gap: 5px; font-size: 13px; color: var(--pd-muted); }
+.pd-actions svg { flex-shrink: 0; }
+.pd-state { padding: 36px 10px; justify-content: center; color: var(--semi-color-text-2); }
+@container (max-width: 820px) {
+  .pd-layout { grid-template-columns: minmax(0, 1fr); }
+  .pd-format small { display: none; }
+}
+@container (max-width: 540px) {
+  .pd-panel { padding: 16px 12px; }
+  .pd-format { display: grid; grid-template-columns: auto 1fr; }
+  .pd-segments { width: fit-content; margin: 0; }
+  .pd-settings .pd-segments button:not(.semi-button) { padding: 6px 9px; }
+  .pd-grid, .pd-actions { gap: 5px; }
+  .pd-actions { flex-wrap: wrap; justify-content: flex-end; }
+}
