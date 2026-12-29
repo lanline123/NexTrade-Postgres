@@ -58,6 +58,7 @@ interface EditorState {
      * 不属于装修数据——不进 getSaveData、不置 isDirty。0 = 默认样例。
      */
     previewProductId: number;
+    previewProductName: string;
 }
 
 let state: EditorState = {
@@ -79,7 +80,7 @@ let state: EditorState = {
     parentId: 0,
     isDefault: true,
     shopId: 0,
-    previewProductId: 0
+    previewProductName: "", previewProductId: 0
 };
 
 const listeners = new Set<() => void>();
@@ -394,8 +395,8 @@ export const editorStore = {
     },
 
     /** 设置预览样例商品（瞬态视图状态：不置 isDirty、不进保存数据） */
-    setPreviewProductId(id: number) {
-        set({ previewProductId: id > 0 ? Math.floor(id) : 0 });
+    setPreviewProductId(id: number, name = "") {
+        set({ previewProductName: name, previewProductId: id > 0 ? Math.floor(id) : 0 });
     },
 
     /** 初始化装修数据（详情加载 / 从其他页面复制 / 模板导入共用），内置 url 回填 + 固定模块注入 */
@@ -434,7 +435,7 @@ export const editorStore = {
             parentId: data.parentId ?? 0,
             isDefault: data.isDefault ?? true,
             shopId: data.shopId ?? 0,
-            previewProductId: 0,
+            previewProductName: "", previewProductId: 0,
             activeModuleIndex: data.pageType === 10 ? 0 : null,
             editMode: data.pageType === 10 ? "module" : null,
             isDirty: false,
@@ -869,7 +870,7 @@ export const editorStore = {
             parentId: 0,
             isDefault: true,
             shopId: 0,
-            previewProductId: 0
+            previewProductName: "", previewProductId: 0
         });
         resetHistoryBaseline();
     }

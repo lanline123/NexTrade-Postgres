@@ -52,10 +52,7 @@ import "./index.scss";
  *   商品列表响应在 api 层按 id 回填价格后再交给各模块渲染；价格表到达
  *   或变化时整树重挂一次，让各模块重新取数。真实店面不加载本页、注册
  *   表恒为空，店面门控不受影响；旧编辑器不下发该字段时行为不变。
- * - 预览样例商品可选【我方新增】（2026-11-21 方案二）：商品详情整页分支的
- *   样例商品此前固定取第一条在售商品，活动态（秒杀/团购）与价格门控无从
- *   验版。编辑器可随 decorate-data 下发 previewProductId 指定样例商品，
- *   本页透传给 ProductConfigPreview；不下发/为 0 时保持原口径不变。
+ * - 商品详情默认展示完整示例，previewProductId 为正数时加载对应真实商品。
  * - 主题变量注入【我方补齐】（2026-11-21）：真实页面由 TigLayout 根节点注入
  *   themeStyle 的 CSS 变量（--general/--ump-*），本页不走 TigLayout、此前未注入，
  *   各模块 var(--general) 在编辑器里无定义（秒杀价格/购买按钮颜色不跟随主题色
@@ -118,7 +115,7 @@ export default function DecoratePreview() {
     }, [received]);
     /** 编辑器下发的页面类型（整页配置型分支判定用；旧编辑器不下发时为 0，恒走通用分发） */
     const [pageType, setPageType] = useState(0);
-    /** 编辑器指定的预览样例商品 id（商品详情分支用；0 = 默认第一条在售商品） */
+    /** 编辑器指定的预览样例商品 id（商品详情分支用；0 = 内置完美商品） */
     const [previewProductId, setPreviewProductId] = useState(0);
     /** 编辑器下发真实价格表的版本：变化时仅价格类模块槽位重挂重新取数，其余模块不动 */
     const [priceDataVersion, setPriceDataVersion] = useState(0);
