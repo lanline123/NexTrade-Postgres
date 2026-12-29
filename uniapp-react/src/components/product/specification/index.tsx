@@ -61,6 +61,7 @@ export interface SpecificationSendValuePayload {
         restrictTip: string;
     };
     promotionList: SkuPromotion[];
+    allPromotions?: SkuPromotion[];
     isDiscount: number;
     discountValue: {
         discountEndTime: string;
@@ -1134,9 +1135,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
 
     // 营销活动管理
     const promotionManage = (promotion: SkuPromotion[]) => {
-        // 排除秒杀 & 限时折扣 & 拼团
-        // 商品详情优惠入口只展示可参与的商品促销；抽奖活动(type=8)不属于优惠券/促销标签。
-        s.current.promotionList = promotion.filter((item: any) => ![1, 6, 7, 8].includes(Number(item.type)));
+        s.current.promotionList = promotion;
 
         const seckillData: any = promotion.find((item: any) => item.type === 1);
         const discountData: any = promotion.find((item: any) => item.type === 6);
@@ -1200,7 +1199,9 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
             skuStr: s.current.skuStr,
             isSeckill: s.current.isSeckill,
             seckillValue: s.current.seckillValue,
-            promotionList: s.current.promotionList,
+            // 保留原有入口标签的筛选规则，活动说明可查看当前规格的完整促销信息。
+            promotionList: s.current.promotionList.filter(item => ![1, 6, 7, 8].includes(Number(item.type))),
+            allPromotions: s.current.promotionList,
             isDiscount: s.current.isDiscount,
             discountValue: s.current.discountValue,
             grouponValue: s.current.grouponInfo,
@@ -1920,7 +1921,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                                             key={String(value.attributesId ?? subIdx)}
                                                             className={`tag ${value.checked ? "checked" : ""} ${
                                                                 soldOut || !value.checked && (Number(value.skuStock) === 0 || value.subCardDisabled || value.notInGroupon) ? "disabled" : ""
-                                                            } ${Boolean(value.attrPicThumb) ? "tag--image" : ""}`}
+                                                            } ${value.attrPicThumb ? "tag--image" : ""}`}
                                                             onClick={() => !soldOut && handleChecked(index, Number(subIdx))}
                                                         >
                                                             {value.attrPicThumb && (

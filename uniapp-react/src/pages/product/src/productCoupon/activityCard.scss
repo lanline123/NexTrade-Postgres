@@ -1,0 +1,119 @@
+.pd-activity-card {
+    box-sizing: border-box;
+    margin: 16rpx 18rpx;
+    padding: 25rpx 22rpx;
+    border-radius: 18rpx;
+    background: var(--product-content-bg, #fff);
+    color: #141414;
+    font-size: 25rpx;
+    line-height: 32rpx;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.pd-cards .pd-activity-card { margin: 0; }
+.pd-activity-main, .pd-activity-line, .pd-activity-tags, .pd-trade-in {
+    display: flex;
+    align-items: flex-start;
+}
+
+.pd-activity-main { gap: 18rpx; padding-right: 4rpx; }
+.pd-activity-caption { flex: none; color: #808080; }
+.pd-activity-list, .pd-activity-title, .pd-trade-copy { flex: 1; min-width: 0; }
+.pd-activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18rpx;
+}
+
+.pd-activity-line, .pd-activity-tags { gap: 12rpx; }
+.pd-activity-tags { flex-wrap: wrap; }
+.pd-activity-badge {
+    box-sizing: border-box;
+    flex: none;
+    max-width: 100%;
+    padding: 0 6rpx;
+    border: 1rpx solid currentColor;
+    border-radius: 5rpx;
+    color: #ed7135;
+    font-size: 21rpx;
+    line-height: 28rpx;
+}
+
+.pd-activity-line .pd-activity-badge { max-width: 46%; }
+.pd-activity-title, .pd-trade-title, .pd-trade-note {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.pd-activity-arrow {
+    flex: none;
+    width: 13rpx;
+    height: 13rpx;
+    margin: 7rpx 0 0;
+    border-top: 3rpx solid #393939;
+    border-right: 3rpx solid #393939;
+    transform: rotate(45deg);
+}
+
+.pd-trade-in {
+    align-items: center;
+    gap: 26rpx;
+    min-height: 110rpx;
+    box-sizing: border-box;
+    margin-bottom: 20rpx;
+    padding: 15rpx 18rpx 15rpx 24rpx;
+    background: #f8f8f8;
+    border-radius: 12rpx;
+    font-size: 21rpx;
+    line-height: 30rpx;
+}
+
+.pd-trade-brand {
+    flex: none;
+    max-width: 26%;
+    color: #ed783d;
+    text-align: center;
+}
+
+.pd-trade-name {
+    font-size: 30rpx;
+    font-weight: 900;
+    line-height: 38rpx;
+    font-style: italic;
+    -webkit-text-stroke: 1rpx;
+}
+
+.pd-trade-service {
+    display: inline-block;
+    margin-top: 4rpx;
+    padding: 0 6rpx;
+    border: 2rpx solid;
+    border-radius: 4rpx;
+    font-size: 19rpx;
+    line-height: 23rpx;
+}
+
+.pd-trade-title { font-weight: 600; }
+.pd-trade-note { margin-top: 10rpx; color: #808080; }
+.pd-trade-button {
+    flex: none;
+    max-width: 26%;
+    padding: 5rpx 10rpx;
+    border: 2rpx solid #f1c8b1;
+    border-radius: 36rpx;
+    color: #e96a2d;
+    font-weight: 600;
+    text-align: center;
+}
+
+@media (max-width: 374px) {
+    .pd-trade-in { gap: 2vw; padding-inline: 2vw; font-size: 3vw; }
+    .pd-trade-name { font-size: 4vw; }
+    .pd-trade-service { font-size: 2.5vw; }
+    .pd-activity-card { font-size: 3.5vw; }
+    .pd-activity-main { gap: 2vw; }
+    .pd-activity-badge { font-size: 2.9vw; }
+}

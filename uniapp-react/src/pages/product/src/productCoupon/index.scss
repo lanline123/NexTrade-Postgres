@@ -1,361 +1,428 @@
-/* 自旧 productCoupon.vue <style lang="scss" scoped> 原样拷出（去 scoped） */
-/* 底栏改为布局流内固定于弹层底部（flex 列末项），不再 fixed 覆盖列表，
-   优惠券再多滚到底最后一张也完整可见 */
-.coupon-fixed-placeholder {
-    flex-shrink: 0;
-    width: 100%;
-    box-sizing: border-box;
-    padding-bottom: var(--safe-bottom);
+.tig-popup.pd-offer-sheet {
+    min-height: 0;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 25rpx 25rpx 0 0;
 }
 
-.product-product-coupon-btn-box {
-    padding: 25rpx;
-}
 .product-coupon-popup-content {
-    height: 60vh;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-
-    .public-title {
-        font-size: 23rpx;
-        padding-bottom: 20rpx;
-    }
-
-    .coupon-title {
-        flex-shrink: 0;
-        height: 84rpx;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 28rpx;
-    }
-    .promotion-box {
-        flex: 1;
-        min-height: 0;
-
-        .promotion-content {
-            padding: 0 28rpx;
-        }
-    }
-    .discount-box {
-        font-size: 23rpx;
-        border-bottom: 2rpx solid #ebedf0;
-        margin-bottom: 20rpx;
-        .discount-title {
-            margin-bottom: 20rpx;
-            .icon-xiajiantou1-copy {
-                display: inline-block;
-                transform: translate(-7rpx, 6rpx);
-                transition: all 0.3s;
-
-                &.rotate {
-                    transform: translate(-7rpx, 6rpx) rotate(180deg);
-                }
-            }
-        }
-
-        .discount-content {
-            font-size: 23rpx;
-            padding-bottom: 20rpx;
-
-            .discount-item {
-                display: flex;
-                justify-content: space-between;
-                margin-bottom: 12rpx;
-
-                .discount-item-label {
-                    color: #969799;
-                }
-            }
-        }
-    }
-
-    .product-product-coupon-activity-box {
-        padding-bottom: 20rpx;
-        .activity-item {
-            min-height: 145rpx;
-            background-color: var(--tag-bg);
-            width: 100%;
-            display: flex;
-            align-items: center;
-            overflow: hidden;
-            border-radius: 16rpx;
-            margin-bottom: 20rpx;
-            .activity-item-label {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                width: 200rpx;
-                color: var(--tag-text);
-                font-size: 24rpx;
-                white-space: nowrap;
-                padding: 0 20rpx;
-            }
-
-            .activity-item-value {
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: start;
-
-                .activity-item-name {
-                    font-size: 24rpx;
-                    margin-bottom: 20rpx;
-                }
-                .activity-item-time {
-                    font-size: 20rpx;
-                    color: #969799;
-                }
-            }
-
-            .activity-product {
-                font-size: 24rpx;
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: start;
-                width: calc(100% - 180rpx);
-                .activity-name {
-                    padding: 15rpx 0;
-                }
-
-                .scroll-x {
-                    width: 100%;
-                    display: flex;
-                    align-items: center;
-                    height: 105rpx;
-                    padding-bottom: 20rpx;
-                    .activity-product-item {
-                        max-width: 105rpx;
-                        max-height: 105rpx;
-                        width: 14.933vw;
-                        height: 14.933vw;
-                        border-radius: 8rpx;
-                        overflow: hidden;
-                        position: relative;
-                        /* 原 .gift-img 直接作用在 tig-image 元素上 → 外层包装 View */
-                        .gift-img {
-                            height: 100%;
-                            width: 100%;
-                        }
-
-                        .gift-price {
-                            position: absolute;
-                            bottom: 0;
-                            left: 0;
-                            width: 100%;
-                            height: 28rpx;
-                            background-color: rgba(0, 0, 0, 0.24);
-                            color: #fff;
-                            display: flex;
-                            justify-content: center;
-                            align-items: center;
-                            font-weight: bold;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    height: 70.7vh;
+    color: #1a1a1a;
+    font-size: 27.5rpx;
+    line-height: 36rpx;
+    text-align: left;
 }
 
-.product-product-coupon-coupon-box {
-    .coupon-item {
-        border-radius: 10rpx;
-        box-sizing: border-box;
-        background-color: var(--tag-bg);
-        color: var(--tag-text);
-        position: relative;
-        overflow: hidden;
-        display: flex;
-        justify-content: space-between;
-        margin-bottom: 20rpx;
+.pd-offer-header {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    flex: none;
+    height: 94rpx;
+}
 
-        .left {
-            padding: 30rpx;
-            display: flex;
-            flex-direction: column;
-            width: 60%;
-            box-sizing: border-box;
-            min-width: 0;
+.pd-offer-tab {
+    position: relative;
+    width: 35%;
+    color: #808080;
+    text-align: center;
+    font-size: 31rpx;
+    line-height: 96rpx;
 
-            .col-1 {
-                display: flex;
-                gap: 16rpx;
-                align-items: center;
-                width: 100%;
-                margin-bottom: 10rpx;
+    &.is-active {
+        color: #1a1a1a;
+        font-weight: 600;
 
-                .tag {
-                    background-color: var(--general);
-                    color: white;
-                    font-size: 18rpx;
-                    border-radius: 5rpx;
-                    padding: 2rpx 6rpx;
-                    min-width: 70rpx;
-                }
-
-                .product-product-coupon-title {
-                    font-weight: bold;
-                    font-size: 28rpx;
-                    overflow: hidden; /* 隐藏超出 div 元素的内容 */
-                    white-space: nowrap; /* 防止文本在 div 內换行 */
-                    text-overflow: ellipsis; /* 当内容超出 div 元素时显示省略号 */
-                }
-            }
-
-            .col-2 {
-                font-size: 24rpx;
-                color: #333;
-                margin-bottom: 20rpx;
-            }
-
-            .col-3 {
-                font-size: 22rpx;
-                color: #969799;
-
-                &.special-col {
-                    margin-top: 30rpx;
-                }
-            }
-        }
-
-        .right {
-            padding: 30rpx;
-            display: flex;
-            flex-direction: column;
-            width: 40%;
-            box-sizing: border-box;
-            min-width: 0;
-            gap: 18rpx;
-            justify-content: center;
-            position: relative;
-
-            .right-1 {
-                color: var(--tag-text);
-                display: flex;
-                flex-direction: row;
-                font-weight: bold;
-                justify-content: center;
-                align-items: flex-end;
-
-                .zhekou {
-                    font-size: 48rpx;
-                    line-height: 1; /* 添加这行 */
-                }
-                .zhe {
-                    margin-left: 8rpx;
-                    font-size: 24rpx;
-                    self-align: end; /* 添加这行 */
-                }
-            }
-            .right-2 {
-                display: flex;
-                justify-content: center;
-                align-items: center;
-                width: 100%;
-                /* 领取按钮贴合文字宽度，不随右栏 flex 拉伸（原版 tig-button
-                   up-button normal 口径：padding 撑宽、非整栏宽） */
-                .coupon-claim-btn {
-                    width: fit-content;
-                    min-width: 140rpx;
-                    max-width: 100%;
-                    white-space: nowrap;
-                    flex-shrink: 0;
-                    box-sizing: border-box;
-                }
-                .coupon-btn-con {
-                    font-size: 22rpx;
-                    padding: 10rpx 25rpx;
-                    border-radius: 40rpx;
-
-                    color: #fff;
-                    background-image: -webkit-linear-gradient(left, #609dde 20%, #6781da);
-                    &:active {
-                        opacity: 0.7;
-                    }
-                    &.disabled {
-                        background-image: -webkit-linear-gradient(left, #aaa 20%, #aaa);
-                    }
-                }
-            }
-
-            .already-received-box {
-                position: absolute;
-                top: -10rpx;
-                right: -10rpx;
-                width: 80rpx;
-                height: 80rpx;
-                font-size: 20rpx;
-
-                .already-received-content {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 100%;
-                    height: 100%;
-                    border-radius: 50%;
-                    border: 1rpx solid;
-                    border-color: var(--ump-icon);
-                    opacity: 0.5;
-
-                    .already-received-text {
-                        display: flex;
-                        justify-content: center;
-                        align-items: center;
-                        width: 68rpx;
-                        height: 68rpx;
-                        border-radius: 50%;
-                        background-color: var(--ump-icon);
-                        color: #fff;
-                        text-align: center;
-                        white-space: nowrap;
-                        transform: rotate(12deg);
-
-                        &.is-multiline {
-                            box-sizing: border-box;
-                            padding: 0 14rpx;
-                            line-height: 24rpx;
-                            white-space: normal;
-                            word-break: break-all;
-                        }
-                    }
-                }
-            }
-        }
-
-        .dotted-line {
+        &::after {
             position: absolute;
-            top: 20rpx;
-            bottom: 20rpx;
-            left: 60%;
-            border-left: 2rpx dashed #ddd; /* 设置为虚线 */
+            bottom: 13rpx;
+            left: 50%;
+            width: 42rpx;
+            height: 6rpx;
+            background: #eb7130;
+            border-radius: 6rpx;
+            content: "";
             transform: translateX(-50%);
         }
     }
+}
 
-    .coupon-item::before {
-        content: "";
+.pd-offer-close {
+    position: absolute;
+    top: 16rpx;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 76rpx;
+    height: 76rpx;
+}
+
+.pd-offer-cross {
+    position: relative;
+    width: 42rpx;
+    height: 42rpx;
+    background: #f6f6f6;
+    border-radius: 50%;
+
+    &::before, &::after {
         position: absolute;
-        top: 0; /* 将圆形定位到元素顶部的60%位置 */
-        left: 60%; /* 将圆形定位到元素左侧的50%位置 */
-        transform: translate(-50%, -50%); /* 保证圆形正好在这个位置上 */
-        width: 30rpx; /* 圆形的宽度，可以根据需要调整 */
-        height: 30rpx; /* 圆形的高度，可以根据需要调整 */
-        background-color: #fff; /* 圆形的颜色，可以根据需要调整 */
-        border-radius: 50%; /* 使元素成为完美的圆形 */
+        top: 20rpx;
+        left: 12rpx;
+        width: 18rpx;
+        height: 2rpx;
+        background: #999;
+        border-radius: 2rpx;
+        content: "";
+        transform: rotate(45deg);
     }
 
-    .coupon-item::after {
-        content: "";
+    &::after { transform: rotate(-45deg); }
+}
+
+.pd-offer-scroll {
+    flex: 1;
+    min-height: 0;
+    height: 0;
+    overscroll-behavior: contain;
+}
+
+.pd-offer-body {
+    padding: 0 33rpx calc(48rpx + var(--safe-bottom, 0px));
+    word-break: break-word;
+}
+
+.pd-offer-empty {
+    padding: 64rpx 0;
+    color: #888;
+    font-size: 25rpx;
+    text-align: center;
+}
+
+.pd-offer-block + .pd-offer-block, .pd-ticket + .pd-ticket {
+    margin-top: 44rpx;
+}
+
+.pd-offer-heading {
+    margin-bottom: 14rpx;
+    color: #000;
+    font-size: 31rpx;
+    font-weight: 600;
+    line-height: 42rpx;
+}
+
+.pd-offer-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.pd-offer-subsidy {
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    min-height: 152rpx;
+    padding: 20rpx 33rpx;
+    background: #edf6ef;
+    border-radius: 16rpx;
+}
+
+.pd-offer-note {
+    margin-top: 6rpx;
+    color: #777f79;
+    font-size: 21rpx;
+    line-height: 28rpx;
+}
+
+.pd-offer-buy {
+    margin-left: 16rpx;
+    padding: 0 18rpx;
+    color: #fff;
+    background: #5ba169;
+    border-radius: 60rpx;
+    font-weight: 600;
+    line-height: 54rpx;
+}
+
+.pd-offer-points {
+    display: flex;
+    align-items: flex-start;
+
+    &:first-child { padding-top: 12rpx; }
+    .pd-offer-copy { max-width: 540rpx; }
+}
+
+.pd-offer-points-tag, .pd-ticket--member .pd-ticket-badge {
+    display: flex;
+    align-items: center;
+    background: linear-gradient(100deg, #382309, #624326);
+    color: #ffe1a4;
+    font-size: 21rpx;
+}
+
+.pd-offer-points-tag {
+    margin-right: 8rpx;
+    padding: 0 12rpx;
+    line-height: 30rpx;
+    border-radius: 4rpx;
+}
+
+.pd-offer-mark {
+    position: relative;
+    flex: none;
+    width: 14rpx;
+    height: 14rpx;
+    margin: 0 9rpx 0 2rpx;
+    background: linear-gradient(135deg, #ffedab 50%, #db9c4b 50%);
+    border-radius: 3rpx;
+    transform: rotate(45deg);
+
+    &::after {
         position: absolute;
-        bottom: -30rpx; /* 将圆形定位到元素底部的40%位置 */
-        left: 60%; /* 将圆形定位到元素左侧的50%位置 */
-        transform: translate(-50%, -50%); /* 保证圆形正好在这个位置上 */
-        width: 30rpx; /* 圆形的宽度，可以根据需要调整 */
-        height: 30rpx; /* 圆形的高度，可以根据需要调整 */
-        background-color: #fff; /* 圆形的颜色，可以根据需要调整 */
-        border-radius: 50%; /* 使元素成为完美的圆形 */
+        inset: 4rpx;
+        background: #805323;
+        border-radius: 1rpx;
+        content: "";
     }
+}
+
+.pd-ticket {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(100deg, #fbf1ed, #fbe6e6);
+    color: #d45854;
+    border-radius: 13rpx;
+    font-size: 26rpx;
+
+    &--member {
+        background: linear-gradient(100deg, #fcf0d6, #f3d6b7);
+        color: #854b1c;
+    }
+}
+
+.pd-ticket-badge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    max-width: 86%;
+    padding: 0 11rpx;
+    border-radius: 0 0 13rpx 0;
+    background: linear-gradient(#efa39a, #e8867c);
+    color: #fff;
+    font-size: 21rpx;
+    line-height: 33rpx;
+
+    .pd-ticket--member & {
+        padding: 0 15rpx 0 18rpx;
+        .pd-offer-mark { margin-right: 11rpx; }
+    }
+}
+
+.pd-ticket-issuer {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pd-ticket-main {
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    min-height: 174rpx;
+    padding: 45rpx 33rpx 22rpx 0;
+}
+
+.pd-ticket-value {
+    flex: 0 0 221rpx;
+    min-width: 0;
+    text-align: center;
+}
+
+.pd-ticket-amount {
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+
+    .price-content .util { padding: 0; }
+}
+
+.pd-ticket-unit { font-size: 0.44em; }
+
+.pd-ticket-condition {
+    margin-top: 8rpx;
+    line-height: 34rpx;
+}
+
+.pd-ticket-info {
+    flex: 1;
+    min-width: 0;
+    margin-right: 18rpx;
+}
+
+.pd-ticket-name {
+    display: -webkit-box;
+    overflow: hidden;
+    color: #211914;
+    font-size: 27rpx;
+    font-weight: 600;
+    line-height: 36rpx;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.pd-ticket-validity {
+    margin-top: 8rpx;
+    font-size: 20rpx;
+    line-height: 27rpx;
+}
+
+.pd-ticket-claim {
+    flex: 0 0 156rpx;
+    margin-bottom: 12rpx;
+    color: #fff;
+    background: linear-gradient(105deg, #efa398, #e77d74);
+    border-radius: 60rpx;
+    font-size: 27rpx;
+    line-height: 54rpx;
+    font-weight: 600;
+    text-align: center;
+
+    .pd-ticket--member & { background: linear-gradient(105deg, #b57d50, #81451f); }
+    &.is-disabled { opacity: 0.55; }
+}
+
+.pd-ticket-rule {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    box-sizing: border-box;
+    min-height: 74rpx;
+    padding: 23rpx 33rpx 18rpx;
+    font-size: 21rpx;
+    line-height: 28rpx;
+
+    &::before {
+        position: absolute;
+        top: 0;
+        right: 20rpx;
+        left: 20rpx;
+        height: 1.5rpx;
+        background: repeating-linear-gradient(90deg, currentColor 0, currentColor 8rpx, transparent 8rpx, transparent 19rpx);
+        opacity: 0.22;
+        content: "";
+    }
+
+    &::after {
+        position: absolute;
+        top: -5rpx;
+        left: 0;
+        width: 100%;
+        height: 10rpx;
+        background: radial-gradient(circle at left, #fff 5rpx, transparent 5rpx),
+            radial-gradient(circle at right, #fff 5rpx, transparent 5rpx);
+        content: "";
+    }
+}
+
+.pd-ticket-description {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: #82512a;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .pd-ticket-rule.is-open & { white-space: pre-line; }
+}
+
+.pd-ticket-toggle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 29rpx;
+    height: 29rpx;
+    margin: 2rpx 0 0 10rpx;
+    background: #f9dadd;
+    border-radius: 50%;
+    color: #e59496;
+
+    .pd-ticket--member & { background: #efc69d; color: #a76c32; }
+
+    &::after {
+        width: 8rpx;
+        height: 8rpx;
+        margin-top: -4rpx;
+        border-right: 2rpx solid;
+        border-bottom: 2rpx solid;
+        content: "";
+        transform: rotate(45deg);
+    }
+
+    .pd-ticket-rule.is-open &::after { margin-top: 4rpx; transform: rotate(225deg); }
+}
+
+.pd-offer-activities { padding-top: 43rpx; }
+.pd-offer-activity {
+    display: flex;
+    align-items: flex-start;
+    padding-bottom: 44rpx;
+    line-height: 36rpx;
+}
+
+.pd-offer-label {
+    flex: none;
+    box-sizing: border-box;
+    margin: 2rpx 9rpx 0 0;
+    padding: 0 6rpx;
+    border: 1rpx solid #cd8055;
+    border-radius: 4rpx;
+    color: #dd7037;
+    font-size: 20rpx;
+    line-height: 29rpx;
+}
+
+.pd-offer-summary {
+    margin-top: 13rpx;
+    color: #808080;
+}
+
+.pd-offer-chevron {
+    width: 12rpx;
+    height: 12rpx;
+    margin: 11rpx 9rpx 0 16rpx;
+    border-top: 2rpx solid #b5b5b5;
+    border-right: 2rpx solid #b5b5b5;
+    transform: rotate(45deg);
+}
+
+.pd-offer-gift {
+    display: flex;
+    align-items: center;
+    margin: -24rpx 0 44rpx 64rpx;
+    font-size: 24rpx;
+}
+
+.pd-offer-gift-image {
+    width: 88rpx;
+    height: 88rpx;
+    margin-right: 14rpx;
+    overflow: hidden;
+    border-radius: 8rpx;
+}
+
+/* H5 在窄屏会限制根字号，券面三列改按可用宽度分配。 */
+@media (max-width: 374px) {
+    .pd-ticket-main {
+        padding-right: 4.4vw;
+        font-size: 3.47vw;
+    }
+
+    .pd-ticket-value { flex-basis: 34%; }
+    .pd-ticket-info { margin-right: 2%; }
+    .pd-ticket-name { font-size: 3.45vw; line-height: 4.8vw; }
+    .pd-ticket-validity { font-size: 2.7vw; line-height: 3.6vw; }
+    .pd-ticket-claim { flex-basis: 24%; font-size: 3.6vw; }
 }

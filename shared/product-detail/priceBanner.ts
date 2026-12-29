@@ -21,6 +21,7 @@ export interface BannerStyle {
     button: string;
     label: string;
     note: string;
+    tradeService?: string;
     fontSize: number;
     showOriginal: boolean;
     showTimer: boolean;

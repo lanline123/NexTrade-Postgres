@@ -1,4 +1,4 @@
-import { Text, View } from "@tarojs/components";
+import { View } from "@tarojs/components";
 import { t } from "@/utils/i18n";
 import "./index.scss";
 
@@ -21,8 +21,8 @@ export default function ProductCouponEntry({ title, onClick, variant = "inline" 
         <View className={`pd-coupon-entry pd-coupon-entry--${variant}`} onClick={onClick}>
             <View className="pd-coupon-entry-title line1">{title}</View>
             <View className="pd-coupon-entry-more">
-                {t("更多优惠券")}
-                <Text className="iconfont-h5 icon-a-gengduo20" />
+                {t("查看优惠")}
+                <View className="pd-coupon-entry-arrow" />
             </View>
         </View>
     );

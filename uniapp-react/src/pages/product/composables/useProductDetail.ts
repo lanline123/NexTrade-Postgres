@@ -4,6 +4,7 @@ import { createRawImageContext, type RawImageContext } from "@/utils/productRawI
 import { normalizeProductQuery } from "@/utils/productQuery";
 import { isProductOfflineError } from "@/utils/productSale";
 import { getProductDetail as fetchProductDetail } from "@/api/product/product";
+import type { ProductActivityNote } from "@/types/product/product";
 import { getExchangeDetail } from "@/api/exchange/exchange";
 import { getActiveStyle } from "@/api/product/productStyle";
 import { getShopDetail } from "@/api/shop/shop";
@@ -63,6 +64,7 @@ export function useProductDetail(options: UseProductDetailOptions = {}) {
     const [skuList, setSkuList] = useState<SkuList[]>([]);
     const [descArr, setDescArr] = useState<DescArr[]>([]);
     const [serviceList, setServiceList] = useState<ServiceList[]>([]);
+    const [activityNotes, setActivityNotes] = useState<ProductActivityNote[]>([]);
     const [rankDetail, setRankDetail] = useState<RankDetail>({});
     const [checkedValue, setCheckedValue] = useState<string[]>([]);
 
@@ -199,6 +201,7 @@ export function useProductDetail(options: UseProductDetailOptions = {}) {
                 }
                 setDescArr(result.descArr);
                 setServiceList(result.serviceList);
+                setActivityNotes(Array.isArray(result.activityNotes) ? result.activityNotes : []);
                 Taro.setNavigationBarTitle({
                     title: result.item.productName
                 });
@@ -320,6 +323,7 @@ export function useProductDetail(options: UseProductDetailOptions = {}) {
         descArr,
         setDescArr,
         serviceList,
+        activityNotes,
         setServiceList,
         rankDetail,
         setRankDetail,

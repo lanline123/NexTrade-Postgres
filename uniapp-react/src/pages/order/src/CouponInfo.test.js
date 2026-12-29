@@ -17,8 +17,8 @@ it.each([true, false])("keeps the product popup height off the checkout coupon r
         <div class="coupon-info"><div class="coupon"><div class="coupon-content">-￥2.00</div></div></div>
         <div class="coupon-container"></div>`;
     const css = (selector) => getComputedStyle(document.querySelector(selector));
-    expect(css(".coupon-content").height).not.toBe("60vh");
+    expect(css(".coupon-content").height).not.toBe("70.7vh");
     expect(css(".coupon-content").flexDirection).not.toBe("column");
-    expect(css(".product-coupon-popup-content").height).toBe("60vh");
+    expect(css(".product-coupon-popup-content").height).toBe("70.7vh");
     expect(css(".coupon-container").height).toBe("76vh");
 });

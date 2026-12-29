@@ -26,8 +26,12 @@
         font-size: 24rpx;
         color: #888b94;
 
-        .iconfont-h5 {
-            font-size: 22rpx;
+        .pd-coupon-entry-arrow {
+            width: 0;
+            height: 0;
+            border-top: 6rpx solid transparent;
+            border-bottom: 6rpx solid transparent;
+            border-left: 7rpx solid currentColor;
         }
     }
 
@@ -60,10 +64,7 @@
             margin-left: 10rpx;
             color: #333;
 
-            .iconfont-h5 {
-                color: #888b94;
-                font-size: 16rpx;
-            }
+            .pd-coupon-entry-arrow { color: #888b94; }
         }
     }
 

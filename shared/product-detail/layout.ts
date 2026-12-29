@@ -1,7 +1,7 @@
 /** One ordered list for the editor, live preview and storefront. Missing = legacy, [] = intentionally empty. */
 export const detailLabels = {
     image: "商品主图", price: "商品价格", title: "商品标题", brief: "商品卖点", detail: "图文详情",
-    coupon: "领券优惠", activity: "拼团活动", sku: "规格选择", spec: "规格参数", delivery: "配送信息",
+    coupon: "领券优惠", activity: "商品活动", sku: "规格选择", spec: "规格参数", delivery: "配送信息",
     service: "服务保障", shop: "店铺信息", review: "商品评价", questions: "商品问答",
     afterSale: "售后服务", related: "商品推荐", recommend: "猜你喜欢", buy: "底部购买栏"
 };

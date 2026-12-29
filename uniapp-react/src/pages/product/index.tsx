@@ -22,6 +22,7 @@ import MerchantShopInfo from "./src/merchantShopInfo";
 import Specification, { type SpecificationRef, type SpecificationSendValuePayload } from "@/components/product/specification";
 import { isActivityVisible } from "@/components/masonry/ActivityCard";
 import ProductCoupon from "./src/productCoupon";
+import { activityCard } from "./src/productCoupon/ActivityCard";
 import ProductCouponEntry from "./src/productCouponEntry";
 import ProductGrouponMore from "./src/productGrouponMore";
 import ProductContent from "./src/productContent";
@@ -159,7 +160,7 @@ export default function ProductIndex() {
     const layoutRef = useRef<TigLayoutRef | null>(null);
     const actionBarRef = useRef<ProductActionBarRef | null>(null);
     const [showAttrRef, setShowAttrRef] = useState(false);
-    const [showCoupon, setShowCoupon] = useState(false);
+    const [showCoupon, setShowCoupon] = useState<boolean | "activities">(false);
     const [, formTypeRef, setFormTypeBoth] = useStateWithRef(false);
     const [activeModule, setActiveModule] = useState(".product-area");
     const [animationPosition, setAnimationPosition] = useState({
@@ -559,6 +560,7 @@ export default function ProductIndex() {
     };
 
     // ===== SKU 回传状态（number 语义，兼容 productTitleInfo / specification props）=====
+    const [offerPromotions, setOfferPromotions] = useState<SkuPromotion[]>([]);
     const [skuStr, setSkuStr] = useState<string>("");
     const [productOriginPrice, setProductOriginPrice] = useState<string | number | null>(null);
     const [productNumber, setProductNumber] = useState<number>(1);
@@ -599,6 +601,7 @@ export default function ProductIndex() {
         // 规格组件回传的库存可能是 string/undefined，这里统一转 number，保证后续判断稳定
         setProductStock(Number((val as any)?.productStock ?? 0));
         setPromotionList(val.promotionList);
+        setOfferPromotions(val.allPromotions ?? val.promotionList);
         setProductPrice(String(val.productPrice));
         setProductOriginPrice((val as any).cycleInfo?.originalPrice || val.productOriginPrice);
         setProduct((prev) => ({ ...prev, marketPrice: (val.marketPrice || val.productOriginPrice || prev.marketPrice) as any }));
@@ -1023,10 +1026,19 @@ export default function ProductIndex() {
                 </View>
             );
     })();
-    // 活动信息（拼团卡片行；规格快捷入口按当前装修方案保留不展示）
+    // 活动卡和弹层共用当前规格的促销信息。
+    const offerBanner = blocks && hasPrice && !priceOverrideText && !isPresale && !isSubCard && !isCycleBuy &&
+        type !== "exchange" && !isGroupon && !isSeckill && !isDiscount && !(low < high && !type)
+        ? bannerKind(decorateConfig.priceBanners, product.productId) : undefined;
     const groupTheme = blocks && bannerKind(decorateConfig.priceBanners, product.productId, "group")
         ? bannerStyle("group", decorateConfig.priceBanners) : undefined;
-    const pdActivityNode = !isWholesaleMode && !!isGroupon && !!totalGroupCount ? (
+    const activityPromotions = isPresale ? promotionList : offerPromotions;
+    const offerBuy = hasBuy && productStock > 0 ? () => onShowSpecification(true) : undefined;
+    const activitySummary = !isWholesaleMode && type !== "exchange" ? activityCard({
+        promotions: activityPromotions, notes: detail.activityNotes, banner: offerBanner,
+        config: decorateConfig.priceBanners, onOpen: () => setShowCoupon("activities"), onBuy: offerBuy
+    }) : null;
+    const groupCard = !isWholesaleMode && !!isGroupon && !!totalGroupCount ? (
             <View className={`group-card-row ${isVortmallStyle ? "group-card-row--vortmall" : ""} ${groupTheme ? "pd-team" : ""}`}
                 style={groupTheme ? {
                     "--pd-team-color": groupTheme.accent,
@@ -1062,6 +1074,7 @@ export default function ProductIndex() {
                 </View>
             </View>
     ) : null;
+    const pdActivityNode = activitySummary && groupCard ? <>{activitySummary}{groupCard}</> : activitySummary || groupCard;
     const pdSpecA2Node = !isOverseasStyle && !isVortmallStyle ? (
             <View className="product-product-card-row">
                 {!selectableSpecs.length && (
@@ -1600,10 +1613,17 @@ export default function ProductIndex() {
 
                         {!isWholesaleMode && (
                             <ProductCoupon
-                                modelValue={showCoupon}
+                                modelValue={!!showCoupon}
+                                openActivities={showCoupon === "activities"}
+                                activityNotes={detail.activityNotes}
+                                shopTitle={shopInfo?.shopTitle}
+                                points={product.giveIntegral}
+                                banner={offerBanner}
+                                config={decorateConfig.priceBanners}
+                                onBuy={offerBuy}
                                 onUpdateModelValue={(val) => setShowCoupon(val)}
                                 productId={Number(productId)}
-                                promotionList={promotionList}
+                                promotionList={activityPromotions}
                                 shopId={shopId}
                             />
                         )}

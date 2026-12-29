@@ -84,7 +84,17 @@ export interface ProductFilterResult {
     message: string;
 }
 
+export interface ProductActivityNote {
+    id: string;
+    label: string;
+    title: string;
+    description: string;
+    color: string;
+    link: string;
+}
+
 export interface ProductData {
+    activityNotes?: ProductActivityNote[];
     item: ProductItem;
     shopId?: number;
     descArr: DescArr[];

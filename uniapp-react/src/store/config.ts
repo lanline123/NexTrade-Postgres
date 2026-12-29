@@ -267,7 +267,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     openUsernameRegister: 0,
     openUsernameLogin: 1,
     pageModules: {},
-    integralName: "",
+    integralName: "积分",
     closeAuth: 0,
     bulkPurchase: 0,
     storeCustomSubmitShippingType: 0,
@@ -522,7 +522,8 @@ function loadBaseConfigData(set: (partial: Partial<ConfigState>) => void, get: (
                 openEmailLogin: res.openEmailLogin ?? 1,
                 openUsernameRegister: res.openUsernameRegister ?? 0,
                 openUsernameLogin: res.openUsernameLogin ?? 1,
-                integralName: res.integralName ?? "",
+                integralName: !res.integralName?.trim() || ["米金", "金币"].includes(res.integralName.trim())
+                    ? t("积分") : res.integralName.trim(),
                 closeAuth: res.closeAuth,
                 bulkPurchase: res.bulkPurchase,
                 storeCustomSubmitShippingType: res.storeCustomSubmitShippingType,
