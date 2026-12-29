@@ -24,6 +24,8 @@ import { IconEyeClosed } from "@douyinfe/semi-icons";
 import { editorStore, useEditorSelector } from "../store/editorStore";
 import type { DecorateModuleBase } from "../contract/types";
 import ModuleOperateBar from "./ModuleOperateBar";
+import DetailOverlay from "../modules/productDetail/shared/DetailOverlay";
+import { readBlocks } from "../../../../../shared/product-detail/layout";
 import {
     EMBED_ORIGIN,
     EMBED_URL,
@@ -189,6 +191,8 @@ export default function IframeCanvas({
                 if (typeof d.seq === "number" && d.seq < latestSeq.current) return;
                 markEmbedLayout(typeof d.seq === "number" ? d.seq : undefined);
                 const next: EmbedLayout = {
+                    detailItems: Array.isArray(d.detailItems) ? d.detailItems.filter((it: any) =>
+                        typeof it?.key === "string" && Number.isFinite(it.top) && Number.isFinite(it.height) && it.height > 0) : undefined,
                     items: d.items
                         .filter((it: any) => typeof it?.index === "number")
                         .map((it: any) => ({ index: it.index, top: Number(it.top) || 0, height: Number(it.height) || 0 })),
@@ -196,6 +200,7 @@ export default function IframeCanvas({
                 };
                 setLayout(prev => {
                     if (!prev || prev.totalHeight !== next.totalHeight || prev.items.length !== next.items.length) return next;
+                    if (JSON.stringify(prev.detailItems) !== JSON.stringify(next.detailItems)) return next;
                     return next.items.every((item, i) => {
                         const old = prev.items[i];
                         return old.index === item.index && old.top === item.top && old.height === item.height;
@@ -278,6 +283,17 @@ export default function IframeCanvas({
             const r = wrap.getBoundingClientRect();
             if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
             const relY = (clientY - r.top) * wrap.offsetHeight / r.height;
+            const state = editorStore.getState();
+            const blocks = state.pageType === 8 && readBlocks(state.moduleList[0]?.module.detailBlocks);
+            if (blocks) {
+                const measured = layoutRef.current?.detailItems ?? [];
+                for (const it of measured) {
+                    const index = blocks.findIndex(b => b.key === it.key);
+                    if (index >= 0 && (it.key === "buy" || relY < it.top + it.height / 2)) return { insertIndex: index, lineY: it.top };
+                }
+                const last = measured[measured.length - 1];
+                return { insertIndex: blocks.length, lineY: last ? last.top + last.height : 0 };
+            }
             const items = layoutRef.current?.items ?? [];
             for (const it of items) {
                 if (relY < it.top + it.height / 2) return { insertIndex: it.index, lineY: it.top };
@@ -404,6 +420,10 @@ export default function IframeCanvas({
         const it = itemByIndex.get(index);
         const isActive = s.activeModuleIndex === index && s.editMode === "module" && !preview;
         const label = t(m.label || m.type);
+        const blocks = s.pageType === 8 && readBlocks(m.module.detailBlocks);
+        if (blocks) {
+            return <DetailOverlay key={m.moduleIndex} blocks={blocks} items={layout?.detailItems ?? []} index={index} />;
+        }
         if (!it) {
             // 无槽位（隐藏模块前台不渲染）：锚定标签供点选与操作，不支持拖拽排序
             return (

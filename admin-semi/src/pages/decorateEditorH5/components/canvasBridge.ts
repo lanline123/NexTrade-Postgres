@@ -28,6 +28,7 @@ export interface EmbedLayoutItem {
 }
 
 export interface EmbedLayout {
+    detailItems?: Array<{ key: string; top: number; height: number }>;
     items: EmbedLayoutItem[];
     totalHeight: number;
 }

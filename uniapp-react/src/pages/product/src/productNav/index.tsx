@@ -13,6 +13,9 @@ import MenuPop from "../menuPop";
 import "./index.scss";
 
 interface Props {
+    anchors?: string[];
+    cards?: boolean;
+    floating?: boolean;
     showDownload?: boolean;
     downloadBusy?: boolean;
     /** 滚动位置（对应旧 v-model:modelValue，Number） */
@@ -47,6 +50,7 @@ interface Props {
  * - v-bind() 已转内联 style（paddingTop/iconInfo 相关），scss 内注释原位置
  */
 export default function ProductNav({
+    anchors, cards, floating,
     showDownload = false,
     downloadBusy = false,
     modelValue = 0,
@@ -67,8 +71,8 @@ export default function ProductNav({
     const configStore = useConfigStore();
 
     // A1 标准风与 A3 跨境风共用贴合式双层导航；A2 门店风保留原悬浮导航。
-    const isDecorateNav = layoutStyle === "A1" || layoutStyle === "A3";
-    const isOverseasNav = layoutStyle === "A3";
+    const isDecorateNav = cards || layoutStyle === "A1" || layoutStyle === "A3";
+    const isOverseasNav = !cards && layoutStyle === "A3";
     const navTop = hasMainHeader ? configStore.commonHeaderHeight : 0;
     // 对应旧 configStore.saveTop（uniapp 版为 safeAreaInsets.top 的 getter，React 版直接取 safeAreaInsets.top）
     const saveTop = configStore.safeAreaInsets.top;
@@ -114,7 +118,7 @@ export default function ProductNav({
     const moduleList = useMemo(() => {
         const list = [
             {
-                label: t("商详"),
+                label: t(cards ? "商品" : "商详"),
                 value: ".product-area"
             }
         ];
@@ -126,10 +130,12 @@ export default function ProductNav({
         }
         list.push({
             label: t("详情"),
-            value: ".product-detail-area"
+            value: cards ? ".pd-detail-tabs" : ".product-detail-area"
         });
-        return list;
-    }, [configStore.productCommentEnabled]);
+        if (!anchors) return list;
+        list.push({ label: t("推荐"), value: ".pd-recommend-area" });
+        return list.filter(item => anchors.includes(item.value)).sort((a, b) => anchors.indexOf(a.value) - anchors.indexOf(b.value));
+    }, [configStore.productCommentEnabled, anchors, cards]);
 
     const contentThresholdValue = 250;
     const iconThresholdValue = contentThresholdValue - 80;
@@ -230,7 +236,7 @@ export default function ProductNav({
             {/* 装修风格：贴合式双层导航（A1 标准风 / A3 跨境风） */}
             {isDecorateNav ? (
                 <View
-                    className={`product-product-nav-product-nav product-nav--decorated ${isOverseasNav ? "product-nav--overseas" : ""}`}
+                    className={`product-product-nav-product-nav product-nav--decorated ${floating ? "pd-floating" : ""} ${isOverseasNav ? "product-nav--overseas" : ""}`}
                     style={decoratedNavStyle as any}
                 >
                     <View className="product-nav-container decorated">
@@ -240,10 +246,10 @@ export default function ProductNav({
                                 handleBack();
                             }}
                         >
-                            <Text className="iconfont-h5 icon-fanhui" />
+                            {cards ? <Text className="pd-back-icon">‹</Text> : <Text className="iconfont-h5 icon-fanhui" />}
                         </View>
                         <View className="product-nav-middle decorated">
-                            {modelValue <= decorateTabThreshold ? (
+                            {!cards && modelValue <= decorateTabThreshold ? (
                                 <View className="middle-title">{t("商品详情")}</View>
                             ) : (
                                 <View className="module-list">
@@ -262,10 +268,11 @@ export default function ProductNav({
                         <View
                             className="nav-collect"
                             onClick={() => {
-                                onCollect?.();
+                                if (cards) handleQuickShare();
+                                else onCollect?.();
                             }}
                         >
-                            <Text className={`iconfont-h5 ${isCollect ? "icon-yishoucang1" : "icon-shoucang2"}`} />
+                            {cards ? <Text className="pd-share-icon">↗</Text> : <Text className={`iconfont-h5 ${isCollect ? "icon-yishoucang1" : "icon-shoucang2"}`} />}
                         </View>
                         <View
                             className="nav-more"
@@ -274,7 +281,7 @@ export default function ProductNav({
                                 setShowQuickMenu((v) => !v);
                             }}
                         >
-                            <Text className="iconfont-h5 icon-gengduo2" />
+                            {cards ? <Text className="pd-more-icon">•••</Text> : <Text className="iconfont-h5 icon-gengduo2" />}
                             <View className={`more-menu-box ${showQuickMenu ? "showMenu" : ""}`}>
                                 <View className="more-menu">
                                     <View
@@ -399,7 +406,7 @@ export default function ProductNav({
                     </View>
                 </View>
             )}
-            {isDecorateNav && !isOverseasNav ? <View className="product-nav-placeholder" /> : null}
+            {isDecorateNav && !isOverseasNav && !cards ? <View className="product-nav-placeholder" /> : null}
             {/* 旧 <menuPop v-model="showMenu"> → modelValue + onUpdateModelValue */}
             <MenuPop modelValue={showMenu} onUpdateModelValue={(val) => setShowMenu(val)} showDownload={showDownload} downloadBusy={downloadBusy} onDownload={handleDownload} />
         </>

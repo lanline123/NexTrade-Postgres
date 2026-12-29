@@ -8,6 +8,7 @@ import "./index.scss";
 interface Props {
     normal?: any[];
     overseas?: boolean;
+    expanded?: boolean;
 }
 
 /**
@@ -15,7 +16,7 @@ interface Props {
  * - 标题栏点击展开/收起
  * - 逐行展示参数名与参数值
  */
-export default function AttrCard({ normal = [], overseas = false }: Props) {
+export default function AttrCard({ normal = [], overseas = false, expanded }: Props) {
     const [showMore, setShowMore] = useState(false);
 
     const getAllAttrValue = (arr: any[]) => {
@@ -30,7 +31,7 @@ export default function AttrCard({ normal = [], overseas = false }: Props) {
                     <Text className={`iconfont-h5 icon-a-gengduo20 ${showMore ? "actvie" : ""}`} />
                 </View>
 
-                {showMore ? (
+                {expanded || showMore ? (
                     <View className="attr-card-content">
                         {normal.map((item, index) => (
                             <View className="attr-card-item" key={index}>

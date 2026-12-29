@@ -15,6 +15,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import type { DetailBlock } from "../../../../../shared/product-detail/layout";
 import type { DecorateData, DecorateModuleBase, EditMode, ModuleValidationResult, PageModule } from "../contract/types";
 import { DecorateType, type DecorateTypeValue } from "../contract/constants";
 import {
@@ -559,13 +560,34 @@ export const editorStore = {
         return newModule.moduleIndex;
     },
 
+    /** Changing a detail layout is one undoable edit, including creation on an empty page. */
+    setDetailLayout(instance: Omit<DecorateModuleBase, "moduleIndex">, blocks?: DetailBlock[], cardLayout?: boolean) {
+        if (state.pageType !== 8 || !PD_STYLE_BY_TYPE[instance.type]) return;
+        const current = state.moduleList[0];
+        if (current && !PD_STYLE_BY_TYPE[current.type]) return;
+        if (current) harvestPdVariants(current.type, current.module);
+        const style = PD_STYLE_BY_TYPE[instance.type];
+        const variants = { ...pdVariantsStash };
+        const data: Record<string, any> = { ...instance.module, ...variants[style], decorateStyle: style };
+        delete variants[style];
+        if (blocks) data.detailBlocks = blocks;
+        if (cardLayout !== undefined) data.cardLayout = cardLayout;
+        if (Object.keys(variants).length) data.styleVariants = variants;
+        pdVariantsStash = null;
+        recordHistory();
+        set({
+            moduleList: [{ ...current, ...instance, type: instance.type, module: data, moduleIndex: current?.moduleIndex ?? Date.now(), isShow: true }, ...state.moduleList.slice(1)],
+            activeModuleIndex: 0, editMode: "module", isDirty: true, ...historyFlags()
+        });
+    },
+
     /** 更新指定模块数据（浅合并）；同模块同字段的高频变更（滑杆/输入/颜色）在窗口内合并为一步 */
     updateModule(index: number, data: Record<string, any>) {
         const list = [...state.moduleList];
         const target = list[index];
         if (target) {
             if (Object.keys(data).every(key => Object.is(data[key], target.module?.[key]))) return;
-            recordHistory(`upd:${index}:${Object.keys(data).sort().join(",")}`);
+            recordHistory("detailBlocks" in data ? undefined : `upd:${index}:${Object.keys(data).sort().join(",")}`);
             list[index] = { ...target, module: { ...target.module, ...data } };
             set({ moduleList: list, isDirty: true, ...historyFlags() });
         }

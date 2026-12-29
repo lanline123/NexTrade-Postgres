@@ -319,8 +319,13 @@ export default function DecoratePreview() {
                 };
             })
             .filter(Boolean);
+        const detailItems = pt === 8 ? Array.from(container.querySelectorAll<HTMLElement>("[data-detail-block]"), el => {
+            const rect = el.getBoundingClientRect();
+            return { key: el.dataset.detailBlock, top: Math.round(rect.top - containerRect.top), height: Math.round(rect.height) };
+        }).filter(item => item.height > 0) : undefined;
         postToParent({
             type: "decorate-layout",
+            detailItems,
             seq: seqRef.current,
             items,
             totalHeight: Math.round(containerRect.height)

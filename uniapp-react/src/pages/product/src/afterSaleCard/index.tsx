@@ -10,6 +10,8 @@ import "./index.scss";
 interface Props {
     id?: string | number;
     overseas?: boolean;
+    expanded?: boolean;
+    onAvailable?: (available: boolean) => void;
 }
 
 /**
@@ -17,10 +19,14 @@ interface Props {
  * - 标题栏点击展开/收起
  * - 富文本渲染售后服务模板
  */
-export default function AfterSaleCard({ id = "", overseas = false }: Props) {
+export default function AfterSaleCard({ id = "", overseas = false, expanded, onAvailable }: Props) {
     const [showMore, setShowMore] = useState(false);
 
     const [formState, setFormState] = useState<any>({});
+
+    useEffect(() => {
+        onAvailable?.(!!formState.showTemplateContent);
+    }, [formState.showTemplateContent, onAvailable]);
 
     const fetchAfterSaleService = async (id: any) => {
         try {
@@ -52,7 +58,7 @@ export default function AfterSaleCard({ id = "", overseas = false }: Props) {
                             <Text className={`iconfont-h5 icon-a-gengduo20 ${showMore ? "actvie" : ""}`} />
                         </View>
                         {/* 原 v-show="showMore" → 常驻渲染 + display 控制 */}
-                        <View className="product-after-sale-card-tab_body" style={{ display: showMore ? "" : "none" }}>
+                        <View className="product-after-sale-card-tab_body" style={{ display: expanded || showMore ? "" : "none" }}>
                             <RichText nodes={formState.templateContent} />
                         </View>
                     </View>

@@ -1,0 +1,96 @@
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Text, View } from "@tarojs/components";
+import Taro from "@tarojs/taro";
+import { getProductConsultationList } from "@/api/product/product";
+import type { ProductConsultationData } from "@/types/product/product";
+import { isActivityVisible } from "@/components/masonry/ActivityCard";
+import Recommend from "@/components/recommend";
+import { useConfigStore } from "@/store/config";
+import { t } from "@/utils/i18n";
+import { isMerchant } from "@/utils";
+import type { DetailBlock, DetailKey } from "../../../../shared/product-detail/layout";
+import type { useProductDetail } from "./composables";
+import MerchantShopInfo from "./src/merchantShopInfo";
+import ProductCouponEntry from "./src/productCouponEntry";
+import EvaluateCard from "./src/evaluateCard";
+import AttrCard from "./src/attrCard";
+import AfterSaleCard from "./src/afterSaleCard";
+import ServiceCard from "./src/serviceCard";
+import DetailCards, { RelatedProducts } from "./DetailCards";
+import "./detailBody.scss";
+
+function Questions({ productId, shopId }: { productId: number; shopId: number }) {
+    const [data, setData] = useState<ProductConsultationData>();
+    useEffect(() => {
+        let active = true;
+        setData(undefined);
+        if (productId > 0 && shopId >= 0) {
+            void getProductConsultationList({ productId, shopId, page: 1, size: 2 })
+                .then(result => { if (active) setData(result); }).catch(() => {});
+        }
+        return () => { active = false; };
+    }, [productId, shopId]);
+    if (!data?.records?.length) return null;
+    return <View className="pd-section pd-questions" onClick={() => Taro.navigateTo({ url: `/pages/product/consult?id=${productId}&shopId=${shopId}` })}>
+        <View className="pd-line"><Text>{t("问大家")}</Text><Text>{t("共")}{data.total}{t("个问答")} ›</Text></View>
+        {data.records.slice(0, 2).map((item, i) => <View className="pd-question line1" key={i}><Text>{t("问")}</Text>{item.content}</View>)}
+    </View>;
+}
+
+interface Props {
+    blocks: DetailBlock[];
+    config: { titleSize?: string; titleMaxLines?: number; titleColor?: string };
+    style: string;
+    data: ReturnType<typeof useProductDetail>;
+    image: ReactNode;
+    price: ReactNode;
+    description: ReactNode;
+    activity?: ReactNode;
+    delivery?: ReactNode;
+    sku?: string;
+    cards?: boolean;
+    preview?: boolean;
+    wholesale?: boolean;
+    exchange?: boolean;
+    onSku?: () => void;
+    onCoupon?: () => void;
+}
+
+/** Layout and data rules shared by the store and the editor's real-product iframe. */
+export default function DetailBody({ blocks, config, style, data, image, price, description, activity, delivery, sku, wholesale, exchange, preview, cards, onSku, onCoupon }: Props) {
+    const { product, attrList, promotionList, serviceList, shopInfo, shopId } = data;
+    const comments = useConfigStore(s => s.productCommentEnabled);
+    const sales = useConfigStore(s => s.showSelledCount);
+    const overseas = style === "A3";
+    const promotion = !wholesale && promotionList.find(item => isActivityVisible(item));
+    const freeShipping = product.fixedShippingType === 1 && Number(product.fixedShippingFee) === 0 &&
+        ![2, 3, 4, 5, 6, 8].includes(Number(product.productType));
+    const titleSize = config.titleSize === "small" ? 15 : config.titleSize === "large" ? 19 : 17;
+    const nodes: Record<DetailKey, ReactNode> = {
+        image, price, activity, detail: description, buy: null,
+        title: <View className="pd-section pd-heading">
+            <View className="pd-name" style={{ fontSize: titleSize + "px", color: config.titleColor, WebkitLineClamp: Number(config.titleMaxLines) || 2 }}>{product.productName}</View>
+            {!!sales && <Text className="pd-sales">{t("已售")}{product.virtualSales || 0}{t("件")}</Text>}
+        </View>,
+        brief: product.productBrief ? <View className="pd-section pd-brief">{product.productBrief}</View> : null,
+        coupon: promotion ? <View className="pd-section pd-offer"><ProductCouponEntry title={promotion.promotionName || t("优惠活动")} onClick={() => onCoupon?.()} /></View> : null,
+        sku: <View className="pd-section pd-line" onClick={onSku}><Text>{t(cards && sku ? "已选" : "规格")}</Text><Text className="line1">{sku || t("选择规格")}</Text><Text>›</Text></View>,
+        spec: attrList.normal?.length ? <AttrCard normal={attrList.normal} overseas={overseas} /> : null,
+        delivery: delivery || (freeShipping ? <View className="pd-section pd-line"><Text>{t("配送")}</Text><Text>{t("包邮")}</Text></View> : null),
+        service: serviceList.length > 0 ? <ServiceCard compact={cards} serviceList={serviceList} /> : null,
+        shop: !exchange && isMerchant() && shopInfo?.shopId > 0 ? <MerchantShopInfo shopInfo={shopInfo}
+            variant={overseas ? "overseas" : style === "A2" ? "o2o" : "vortmall"} onRefreshShopDetail={id => void data.getShopInfo(id)} /> : null,
+        review: comments === 1 ? <View className="evaluate-area"><EvaluateCard gallery={cards} productId={product.productId} overseas={overseas} /></View> : null,
+        questions: <Questions productId={product.productId} shopId={shopId >= 0 ? shopId : product.shopId ?? 0} />,
+        afterSale: <AfterSaleCard id={product.productId} overseas={overseas} />,
+        related: <RelatedProducts id={product.productId} category={product.categoryId} />,
+        recommend: <View className="pd-recommend-area"><Recommend titleBg="#fff" defaultTitle="猜你喜欢" /></View>
+    };
+    if (cards) return <DetailCards keys={blocks.filter(b => b.visible).map(b => b.key)} nodes={nodes} id={product.productId} preview={preview} />;
+    return <>{blocks.map(b => {
+        if (!b.visible || !nodes[b.key]) return null;
+        return preview
+            ? <View key={b.key} data-detail-block={b.key}>{nodes[b.key]}</View>
+            : <Fragment key={b.key}>{nodes[b.key]}</Fragment>;
+    })}</>;
+}

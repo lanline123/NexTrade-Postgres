@@ -16,6 +16,7 @@ import "./index.scss";
 
 /** 底栏装修配置（风格一 透传；其余风格不传，默认保持原样） */
 export interface DecorateBarConfig {
+    showCollect?: boolean;
     /** 购买栏样式：A1 为 1-简约、2-经典；A2/A3 为 1-圆润、2-直角 */
     buyBarStyle?: 1 | 2;
     /** 按钮圆角（直角样式下生效，单位 rpx） */
@@ -36,6 +37,9 @@ export interface ProductActionBarRef {
 }
 
 interface Props {
+    cards?: boolean;
+    collected?: boolean;
+    onCollect?: () => void;
     /** 商品详情 */
     product: ProductItem;
     /** 店铺信息（客服入口用） */
@@ -105,6 +109,7 @@ interface Props {
 const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function ProductActionBar(
     {
         product,
+        cards, collected, onCollect,
         shopInfo,
         productStock = 0,
         type = "",
@@ -148,11 +153,11 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
         Number((product as any)?.giftCardGroupsId || 0) > 0 || product?.productType === 7 || product?.productType === 8;
 
     // A3 与 A2 使用相同语义：1-经典连体，2-简约分离。
-    const isOverseasBar = layoutStyle === "A3";
+    const isOverseasBar = !cards && layoutStyle === "A3";
     const isOverseasClassicBar = isOverseasBar && decorateConfig?.buyBarStyle === 1;
     const isOverseasSimpleBar = isOverseasBar && !isOverseasClassicBar;
-    const isVortmallBar = layoutStyle === "A1";
-    const isO2oSimpleBar = layoutStyle === "A2" && decorateConfig?.buyBarStyle === 2;
+    const isVortmallBar = cards || layoutStyle === "A1";
+    const isO2oSimpleBar = !cards && layoutStyle === "A2" && decorateConfig?.buyBarStyle === 2;
     const isVortmallSimpleBar = isVortmallBar && decorateConfig?.buyBarStyle !== 2;
     const isVortmallClassicBar = isVortmallBar && decorateConfig?.buyBarStyle === 2;
 
@@ -266,6 +271,12 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
                             </View>
                         )}
 
+                        {cards && decorateConfig.showCollect !== false && (
+                            <View className="label" onClick={onCollect}>
+                                <View className={`pd-star ${collected ? "pd-star-on" : ""}`}>{collected ? "★" : "☆"}</View>
+                                <View className="label-text">{t("收藏")}</View>
+                            </View>
+                        )}
                         {!isCycleBuy && !isPresale && decShowCart && (
                             <View
                                 className="label cart-position"

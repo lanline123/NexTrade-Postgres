@@ -1,6 +1,10 @@
+import DetailBody from "@/pages/product/DetailBody";
+import { readBlocks, resolveDetailStyle } from "../../../../../shared/product-detail/layout";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { View, Text } from "@tarojs/components";
 
+import ProductNav from "@/pages/product/src/productNav";
+import { getProductSkuDetail } from "@/api/product/product";
 import { getCategoryProduct } from "@/api/search/search";
 import { useConfigStore } from "@/store/config";
 import { isMerchant } from "@/utils";
@@ -61,12 +65,13 @@ const toDecorateNumber = (val: unknown) => {
 };
 
 export default function ProductConfigPreview({ module, type, previewProductId }: { module: any; type: string; previewProductId?: number }) {
-    const config = (module ?? {}) as Record<string, any>;
+    const config = useMemo<Record<string, any>>(() => resolveDetailStyle(module ?? {}), [module]);
+    const cards = !!config.cardLayout;
     // 接口/编辑器未回 decorateStyle 时按模块 type 回填（同详情页 fetchDecorateConfig）
     const decorateStyle = config.decorateStyle || (type === "productDetailA1" ? "A1" : type === "productDetailA2" ? "A2" : type === "productDetailA3" ? "A3" : undefined);
     const { productStyle, isVortmallStyle, isOverseasStyle } = useProductStyle({ decorateStyle, moduleType: type });
     /** A1 / A3 使用装修版主图，A2 使用全宽主图（同详情页） */
-    const useDecorateImg = isVortmallStyle || isOverseasStyle;
+    const useDecorateImg = cards || isVortmallStyle || isOverseasStyle;
 
     const productCommentEnabled = useConfigStore((s) => s.productCommentEnabled);
     const showSelledCount = useConfigStore((s) => s.showSelledCount);
@@ -119,6 +124,7 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
     }, [sampleId]);
 
     const [descShowMore, setDescShowMore] = useState(false);
+    useEffect(() => { setDescShowMore(!!config.detailBlocks && !!descArr?.length); }, [config.detailBlocks, descArr?.length]);
 
     // 页面底色 / 内容底色 / 标题与价格色变量（同详情页 pageStyle）
     const pageStyle = useMemo<Record<string, string>>(() => {
@@ -143,6 +149,7 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
         () => ({
             buyBarStyle: toDecorateNumber(config.buyBarStyle) as 1 | 2 | undefined,
             buttonRadius: toDecorateNumber(config.buttonRadius),
+            showCollect: toDecorateBool(config.showCollect),
             showHome: toDecorateBool(config.showHome),
             showService: toDecorateBool(config.showService),
             showCart: toDecorateBool(config.showCart)
@@ -161,6 +168,21 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
 
     // ===== 详情区块排序/显隐（moduleSortList；与详情页本体共用 sortBlocks 口径）=====
     // 本预览只有规格/评价/售后三个锚点，在场集合按此三者计（页面自然序）。
+    const blocks = readBlocks(config.detailBlocks);
+    const hasBuy = !blocks || blocks.some(b => b.key === "buy" && b.visible);
+    const showOffers = blocks?.some(b => b.key === "coupon" && b.visible);
+    const { skuId, setPromotionList } = detail;
+    useEffect(() => {
+        let active = true;
+        setPromotionList([]);
+        if (showOffers && detailLoaded && product.productId) {
+            void getProductSkuDetail({ id: product.productId, skuId: skuId || undefined, shopId: shopId >= 0 ? shopId : undefined })
+                .then(res => {
+                    if (active) setPromotionList((res.promotion || []).filter(p => ![1, 6, 7, 8].includes(Number(p.type))));
+                }).catch(() => {});
+        }
+        return () => { active = false; };
+    }, [showOffers, detailLoaded, product.productId, skuId, shopId, setPromotionList]);
     const pdResolution = resolvePdSortBlocks(config.moduleSortList);
     const pdSpecNode =
         (isVortmallStyle || isOverseasStyle) && attrList.normal?.length > 0 ? (
@@ -189,6 +211,9 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
         return idx >= 0 ? pdNodes[pdSorted[idx]] : null;
     };
 
+    if (blocks && !blocks.some(b => b.visible)) {
+        return <View className="decorate-preview__config-note">{t("暂无显示模块，请从左侧模块库添加或在右侧开启显示")}</View>;
+    }
     if (sampleEmpty) {
         return (
             <View className="decorate-preview__config-note">
@@ -211,10 +236,102 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
         );
     }
 
+    const imageNode = (
+        <View className="product-area-wrapper">
+            <View className="product-area">
+                {useDecorateImg ? (
+                    <ProductImgDecorate cards={cards}
+                        videoList={videoList}
+                        picList={picList}
+                        productInfo={product}
+                        productStock={productStock}
+                        detailLoaded={detailLoaded}
+                        imageRatio={config.imageRatio}
+                        imageMargin={config.imageMargin}
+                        imageMode={config.imageMode}
+                        imageRadiusStyle={config.imageRadiusStyle}
+                    />
+                ) : (
+                    <ProductImg
+                        videoList={videoList}
+                        picList={picList}
+                        productInfo={product}
+                        productStock={productStock}
+                        detailLoaded={detailLoaded}
+                        imageRatio={config.imageRatio}
+                        imageMargin={config.imageMargin}
+                        imageMode={config.imageMode}
+                        imageRadiusStyle={config.imageRadiusStyle}
+                    />
+                )}
+            </View>
+        </View>
+    );
+    const titleNode = (
+        <ProductTitleInfo
+            displayMode={blocks ? "price" : "full"}
+            layoutStyle={productStyle}
+            titleColor={config.titleColor || ""}
+            priceColor={config.priceColor || ""}
+            marketPriceColor={config.marketPriceColor || ""}
+            titleSize={config.titleSize || ""}
+            titleMaxLines={config.titleMaxLines || 0}
+            promotionList={promotionList}
+            productInfo={product}
+            productPrice={productPrice}
+            productStock={productStock}
+            activityBgImage={activityBgImage}
+            soldCount={product.virtualSales || 0}
+        />
+    );
+    const descriptionNode = (
+        isOverseasStyle ? (
+            <>
+                {!blocks && pdSlot("afterSale")}
+                {!blocks && <ProductDescription product={product} overseas={true} />}
+                <View className="product-detail-area">
+                    <DescriptionCard
+                        modelValue={cards || descShowMore}
+                        onUpdateModelValue={setDescShowMore}
+                        isBuy={product.isBuy}
+                        paidContent={product.paidContent as any}
+                        productType={product.productType}
+                        descArr={descArr as any}
+                        productId={product.productId}
+                        overseas={true}
+                    />
+                </View>
+            </>
+        ) : cards || isVortmallStyle ? (
+            <View className="product-detail-area">
+                <DescriptionCard
+                    modelValue={cards || descShowMore}
+                    onUpdateModelValue={setDescShowMore}
+                    isBuy={product.isBuy}
+                    paidContent={product.paidContent as any}
+                    productType={product.productType}
+                    descArr={descArr as any}
+                    productId={product.productId}
+                />
+            </View>
+        ) : (
+            <View className="product-detail-area">
+                <ProductContent
+                    isBuy={product.isBuy}
+                    paidContent={product.paidContent as any}
+                    productType={product.productType}
+                    descArr={descArr as any}
+                    productId={product.productId}
+                />
+            </View>
+        )
+    );
+
     return (
-        <View className={`product-detail-page product-detail-page--${productStyle}`} style={pageStyle as any}>
+        <View className={`product-detail-page product-detail-page--${productStyle} ${cards ? "pd-cards" : ""}`} style={pageStyle as any}>
+            {cards && blocks?.find(b => b.visible)?.key === "image" && <ProductNav cards floating layoutStyle={productStyle} />}
             {/* 跨境风格（A3）：标题与已售置于主图上方（同详情页 overseas-head，预览从简：不做展开/预售态） */}
-            {isOverseasStyle && (
+            {!blocks && isOverseasStyle && (
                 <View className="overseas-head">
                     <View className="overseas-head__name">
                         <View className="overseas-head__name-inner">{product.productName}</View>
@@ -229,110 +346,36 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
                 </View>
             )}
 
-            <View className="product-area-wrapper">
-                <View className="product-area">
-                    {useDecorateImg ? (
-                        <ProductImgDecorate
-                            videoList={videoList}
-                            picList={picList}
-                            productInfo={product}
-                            productStock={productStock}
-                            detailLoaded={detailLoaded}
-                            imageRatio={config.imageRatio}
-                            imageMargin={config.imageMargin}
-                            imageMode={config.imageMode}
-                            imageRadiusStyle={config.imageRadiusStyle}
-                        />
-                    ) : (
-                        <ProductImg
-                            videoList={videoList}
-                            picList={picList}
-                            productInfo={product}
-                            productStock={productStock}
-                            detailLoaded={detailLoaded}
-                            imageRatio={config.imageRatio}
-                            imageMargin={config.imageMargin}
-                            imageMode={config.imageMode}
-                            imageRadiusStyle={config.imageRadiusStyle}
+            {!blocks && imageNode}
+            <View className={`productDetail-content ${isVortmallStyle ? "productDetail-content--vortmall" : ""} ${isOverseasStyle ? "productDetail-content--overseas" : ""}`}>
+                {blocks ? (
+                    <DetailBody cards={cards} preview blocks={blocks} config={config} style={productStyle} data={detail}
+                        image={imageNode} price={titleNode} description={descriptionNode} />
+                ) : (<>
+                    {titleNode}
+
+                    {isVortmallStyle && serviceList.length > 0 && <ServiceCard serviceList={serviceList} />}
+
+                    {showMerchantShop && (
+                        <MerchantShopInfo
+                            shopInfo={shopInfo}
+                            variant={isVortmallStyle ? "vortmall" : isOverseasStyle ? "overseas" : "o2o"}
+                            onRefreshShopDetail={(id) => void detail.getShopInfo(id)}
                         />
                     )}
-                </View>
-            </View>
 
-            <View className={`productDetail-content ${isVortmallStyle ? "productDetail-content--vortmall" : ""} ${isOverseasStyle ? "productDetail-content--overseas" : ""}`}>
-                <ProductTitleInfo
-                    layoutStyle={productStyle}
-                    titleColor={config.titleColor || ""}
-                    priceColor={config.priceColor || ""}
-                    marketPriceColor={config.marketPriceColor || ""}
-                    titleSize={config.titleSize || ""}
-                    titleMaxLines={config.titleMaxLines || 0}
-                    promotionList={promotionList}
-                    productInfo={product}
-                    productPrice={productPrice}
-                    productStock={productStock}
-                    activityBgImage={activityBgImage}
-                    soldCount={product.virtualSales || 0}
-                />
+                    {pdSlot("spec")}
 
-                {isVortmallStyle && serviceList.length > 0 && <ServiceCard serviceList={serviceList} />}
+                    {pdSlot("review")}
 
-                {showMerchantShop && (
-                    <MerchantShopInfo
-                        shopInfo={shopInfo}
-                        variant={isVortmallStyle ? "vortmall" : isOverseasStyle ? "overseas" : "o2o"}
-                        onRefreshShopDetail={(id) => void detail.getShopInfo(id)}
-                    />
-                )}
-
-                {pdSlot("spec")}
-
-                {pdSlot("review")}
-
-                {isOverseasStyle ? (
-                    <>
-                        {pdSlot("afterSale")}
-                        <ProductDescription product={product} overseas={true} />
-                        <View className="product-detail-area">
-                            <DescriptionCard
-                                modelValue={descShowMore}
-                                onUpdateModelValue={setDescShowMore}
-                                isBuy={product.isBuy}
-                                paidContent={product.paidContent as any}
-                                productType={product.productType}
-                                descArr={descArr as any}
-                                productId={product.productId}
-                                overseas={true}
-                            />
-                        </View>
-                    </>
-                ) : isVortmallStyle ? (
-                    <View className="product-detail-area">
-                        <DescriptionCard
-                            modelValue={descShowMore}
-                            onUpdateModelValue={setDescShowMore}
-                            isBuy={product.isBuy}
-                            paidContent={product.paidContent as any}
-                            productType={product.productType}
-                            descArr={descArr as any}
-                            productId={product.productId}
-                        />
-                    </View>
-                ) : (
-                    <View className="product-detail-area">
-                        <ProductContent
-                            isBuy={product.isBuy}
-                            paidContent={product.paidContent as any}
-                            productType={product.productType}
-                            descArr={descArr as any}
-                            productId={product.productId}
-                        />
-                    </View>
-                )}
+                    {descriptionNode}
+                </>)}
             </View>
 
             {/* 底部购买栏：fixed 定位在预览 scss 中改回文档流（见 decoratePreview/index.scss） */}
-            <ProductActionBar
+            {hasBuy && <View data-detail-block={blocks ? "buy" : undefined}><ProductActionBar
+                cards={cards}
+                showService={cards}
                 product={product}
                 shopInfo={shopInfo}
                 productStock={productStock}
@@ -346,7 +389,7 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
                 onToHome={() => {}}
                 onToProductList={() => {}}
                 onToCart={() => {}}
-            />
+            /></View>}
         </View>
     );
 }

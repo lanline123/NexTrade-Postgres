@@ -32,6 +32,8 @@ export interface ProductTitleInfoRef {
 }
 
 interface Props {
+    /** The modular page renders name, brief and coupons independently. Keep the share ref mounted without a price. */
+    displayMode?: "full" | "price" | "share";
     productInfo?: ProductItem;
     productPrice?: string | number;
     /** 价格位覆盖文案（询价态「询价」/ 价格门控四态文案）：存在时主价格位渲染该文案而非价格 */
@@ -93,6 +95,7 @@ interface Props {
  */
 const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function ProductTitleInfo(
     {
+        displayMode = "full",
         productInfo = {} as ProductItem,
         productPrice = "0",
         priceOverrideText = "",
@@ -179,6 +182,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
     };
 
     const checkNameOverflow = () => {
+        if (displayMode !== "full") return;
         setIsNameExpandedBoth(true);
         setTimeout(() => doMeasureName(), 150);
     };
@@ -365,12 +369,13 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
 
     return (
         <View
+            style={displayMode === "share" ? { marginTop: 0 } : undefined}
             className={`product-title-info ${isNormalWithActivityBg ? "has-activity-bg" : ""} ${isVortmallLayout ? "is-vortmall-layout" : ""} ${
                 isWholesaleMode ? "is-wholesale-mode" : ""
             }`}
         >
             {/* 批发态：隐藏零售价与营销标题，价格改由详情页外部 WholesalePriceTable 渲染 */}
-            {!isWholesaleMode && (
+            {displayMode !== "share" && !isWholesaleMode && (
                 <>
                     {!!isSeckill && !isPresale && (
                         <ProductSeckillTitle
@@ -449,6 +454,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                             {isVortmallLayout ? (
                                 // 标准风（A1）：标题 → 销量 → 价格，对齐后台预览与 vortmall
                                 <View className="vortmall-hero">
+                                    {displayMode === "full" && <>
                                     <View
                                         className="product-name-text"
                                         style={nameTextStyle as any}
@@ -466,7 +472,8 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                             {t("件")}
                                         </View>
                                     )}
-                                    <View className="vortmall-price">
+                                    </>}
+                                    <View className="vortmall-price" style={displayMode === "price" ? { marginTop: 0, color: priceColor || undefined } : undefined}>
                                         {priceOverrideText ? (
                                             <View className="price-override-text" style={{ fontSize: convertInlineRpx("49rpx"), fontWeight: "600" }}>
                                                 {priceOverrideText}
@@ -500,6 +507,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                             </>
                                         )}
                                     </View>
+                                    {displayMode === "full" && <>
                                     {beforeStoreSwitchSlot}
                                     {/* A1 门店卡与活动/批发态使用同一外层宽度，避免被标题内容的横向内边距挤窄。 */}
                                     <View className="vortmall-store-switch">{storeSwitchSlot}</View>
@@ -511,6 +519,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                         />
                                     )}
                                     {!!productInfo.productBrief && <View className="product-brief-text">{productInfo.productBrief}</View>}
+                                    </>}
                                 </View>
                             ) : (
                                 // 门店风（A2）等：价格在上、标题卡片在下
@@ -545,7 +554,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                         )}
                                     </View>
                                     {/* 跨境风（A3）：优惠券条与价格同处一张白底卡片，样式与标准风（A1）一致 */}
-                                    {isOverseasLayout && visiblePromotionList.length > 0 && (
+                                    {displayMode === "full" && isOverseasLayout && visiblePromotionList.length > 0 && (
                                         <ProductCouponEntry
                                             variant="overseas"
                                             title={visiblePromotionList[0]?.promotionName || t("优惠活动")}
@@ -568,7 +577,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                 onUpdateModelValue={(val) => setShowShare(val)}
             />
             {/* A2 名称卡片；A1 普通商品标题在 hero 中渲染，活动商品名称统一位于活动卡片下方 */}
-            {!isWholesaleMode && (isOverseasLayout ? !!productInfo.productBrief : !isVortmallLayout || isActivityProduct) && (
+            {displayMode === "full" && !isWholesaleMode && (isOverseasLayout ? !!productInfo.productBrief : !isVortmallLayout || isActivityProduct) && (
                 <View
                     className={`product-name-card ${isActivityProduct && !isVortmallLayout ? "has-activity" : ""} ${
                         isActivityProduct && isVortmallLayout ? "product-name-card--vortmall-activity" : ""

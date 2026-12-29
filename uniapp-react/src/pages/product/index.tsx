@@ -1,3 +1,5 @@
+import DetailBody from "@/pages/product/DetailBody";
+import { readBlocks, resolveDetailStyle } from "../../../../shared/product-detail/layout";
 import { rpxToStyleLength } from "@/utils/styleLength";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, ScrollView, Text, View } from "@tarojs/components";
@@ -76,6 +78,10 @@ import "./index.scss";
 
 // ===== 商详装修配置（pageType=8）=====
 interface ProductDecorateConfig {
+    cardLayout?: boolean;
+    cardSettings?: Record<string, unknown>;
+    showCollect?: boolean;
+    detailBlocks?: unknown;
     /** 展示风格：A1-标准 / A2-门店 / A3-跨境 */
     decorateStyle?: ProductStyle;
     /** 主图比例 */
@@ -183,7 +189,8 @@ export default function ProductIndex() {
     });
 
     // A1 / A3 始终使用装修版轮播，配置异步到达时只更新属性，不切换整个组件。
-    const useDecorateImg = isVortmallStyle || isOverseasStyle;
+    const cards = !!decorateConfig.cardLayout;
+    const useDecorateImg = cards || isVortmallStyle || isOverseasStyle;
 
     // 页面底色覆盖模块间距；内容底色控制各内容卡片。旧数据未配置内容底色时保持白色。
     const pageStyle = useMemo<Record<string, string>>(() => {
@@ -222,6 +229,9 @@ export default function ProductIndex() {
     const showStoreSwitch = isO2o() && type !== "exchange";
 
     // 详情五区块排序/显隐解析（moduleSortList；口径见 sortBlocks.ts）
+    const blocks = useMemo(() => readBlocks(decorateConfig.detailBlocks), [decorateConfig.detailBlocks]);
+    const hasBuy = !blocks || blocks.some(b => b.key === "buy" && b.visible);
+    const hasPrice = !blocks || blocks.some(b => b.key === "price" && b.visible);
     const pdResolution = useMemo(() => resolvePdSortBlocks(decorateConfig.moduleSortList), [decorateConfig.moduleSortList]);
 
     // 底栏装修配置
@@ -229,6 +239,7 @@ export default function ProductIndex() {
         () => ({
             buyBarStyle: toDecorateNumber(decorateConfig.buyBarStyle) as 1 | 2 | undefined,
             buttonRadius: toDecorateNumber(decorateConfig.buttonRadius),
+            showCollect: toDecorateBool(decorateConfig.showCollect),
             showHome: toDecorateBool(decorateConfig.showHome),
             showService: toDecorateBool(decorateConfig.showService),
             showCart: toDecorateBool(decorateConfig.showCart)
@@ -258,7 +269,7 @@ export default function ProductIndex() {
                 else if (moduleType === "productDetailA2") moduleData.decorateStyle = "A2";
                 else if (moduleType === "productDetailA3") moduleData.decorateStyle = "A3";
             }
-            setDecorateConfig(moduleData);
+            setDecorateConfig(resolveDetailStyle(moduleData));
         } catch (error) {
             console.error(error);
             setDecorateConfig({});
@@ -461,7 +472,7 @@ export default function ProductIndex() {
     }, [decorateConfig.titleSize, decorateConfig.titleMaxLines, decorateConfig.titleColor, isOverseasNameExpanded]);
 
     const measureOverseasName = (retries = 3) => {
-        if (!isOverseasStyle || !product?.productName) return;
+        if (blocks || !isOverseasStyle || !product?.productName) return;
         const titleSize = overseasTitleSizeMap[decorateConfig.titleSize || "small"] || overseasTitleSizeMap.small;
         const configuredLines = toDecorateNumber(decorateConfig.titleMaxLines);
         const titleMaxLines = configuredLines && configuredLines >= 1 && configuredLines <= 3 ? configuredLines : 2;
@@ -703,6 +714,7 @@ export default function ProductIndex() {
         query.select(module).boundingClientRect();
         query.selectViewport().scrollOffset(() => {});
         query.exec((res: any) => {
+            if (!res?.[0] || !res[1]) return;
             Taro.pageScrollTo({
                 scrollTop: res[0].top + res[1].scrollTop - 50,
                 duration: 0
@@ -710,35 +722,33 @@ export default function ProductIndex() {
         });
     };
 
-    const productObserverRef = useRef<any>(null);
-    const evaluateObserverRef = useRef<any>(null);
-    const productDetailObserverRef = useRef<any>(null);
+    const recommendEnabled = useConfigStore(s => s.isGuestLikeGoods);
+    const anchors = useMemo(() => {
+        const keys = blocks?.filter(b => b.visible).map(b => b.key) ?? ["image", "review", "detail"];
+        const result: string[] = [];
+        for (const key of keys) {
+            if (key === "image") result.push(".product-area");
+            if (key === "review" && configStoreProductCommentEnabled === 1 && (blocks || !pdResolution.hidden.has("review"))) result.push(".evaluate-area");
+            if (key === "detail") result.push(cards ? ".pd-detail-tabs" : ".product-detail-area");
+            if (key === "recommend" && recommendEnabled) result.push(".pd-recommend-area");
+        }
+        return result;
+    }, [blocks, cards, configStoreProductCommentEnabled, pdResolution, recommendEnabled]);
 
-    /**
-     * @description 创建交叉观察器，用于导航栏高亮切换
-     * @param observer 观察器实例
-     * @param module 模块选择器
-     */
-    const getObserver = (observer: any, module: string) => {
-        const windowHeight = Taro.getSystemInfoSync().windowHeight || 667;
-        observer.relativeToViewport({ bottom: -(windowHeight - 200) }).observe(module, (res: any) => {
-            if (res.intersectionRatio > 0) {
-                setActiveModule(module);
-            }
-        });
-    };
-
-    // 对应旧 onReady（uni.createIntersectionObserver(instance) → 页面实例作用域）
     useEffect(() => {
+        if (!decorateLoaded || loadEndStatus || failLoad) return;
         const page = (Taro.getCurrentInstance().page ?? {}) as any;
-        productObserverRef.current = Taro.createIntersectionObserver(page, { observeAll: false });
-        evaluateObserverRef.current = Taro.createIntersectionObserver(page, { observeAll: false });
-        productDetailObserverRef.current = Taro.createIntersectionObserver(page, { observeAll: false });
-        getObserver(productObserverRef.current, ".product-area");
-        getObserver(evaluateObserverRef.current, ".evaluate-area");
-        getObserver(productDetailObserverRef.current, ".product-detail-area");
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+        const windowHeight = Taro.getSystemInfoSync().windowHeight || 667;
+        setActiveModule(anchors[0] ?? "");
+        const observers = anchors.map(selector => {
+            const observer = Taro.createIntersectionObserver(page, { observeAll: false });
+            observer.relativeToViewport({ bottom: -(windowHeight - 200) }).observe(selector, res => {
+                if ((res.intersectionRatio ?? 0) > 0) setActiveModule(selector);
+            });
+            return observer;
+        });
+        return () => observers.forEach(observer => observer.disconnect());
+    }, [anchors, decorateLoaded, loadEndStatus, failLoad]);
 
     useUnload(() => {
         rawImageDownload.onUnload();
@@ -746,13 +756,6 @@ export default function ProductIndex() {
         if (process.env.TARO_ENV === "h5") {
             clearJsonLd();
         }
-        productObserverRef.current?.disconnect();
-        productObserverRef.current = null;
-        evaluateObserverRef.current?.disconnect();
-        evaluateObserverRef.current = null;
-        productDetailObserverRef.current?.disconnect();
-        productDetailObserverRef.current = null;
-
         const pages = Taro.getCurrentPages();
         const index = pages.findIndex((item: any) => item.route === "pages/product/index");
         if (index === -1) {
@@ -1216,15 +1219,175 @@ export default function ProductIndex() {
     // loading 闸 = 详情/规格双闸（loadEndStatus）+ 装修配置落地；失败走 catch 兜底风格，不卡闸
     const pageLoading = loadEndStatus || !decorateLoaded;
 
+    const wholesaleNode = isWholesaleMode && (
+        <View className="wholesale-price-block">
+            {/* 起批规则就绪前不渲染：首档「N件起批」文案依赖 buyRule 的 moq，过早渲染会先闪现「a-b件」区间文案再跳变 */}
+            {wholesaleBuyRuleLoaded && (
+                <WholesalePriceTable
+                    model={wholesaleDisplayModel}
+                    priceList={wholesalePriceList}
+                    currentGradeId={useWholesaleStore.getState().identity.gradeId}
+                    retailMaxPrice={wholesaleRetailMax}
+                    moq={wholesaleMoq}
+                />
+            )}
+            {!blocks && !isOverseasStyle && (
+                <View className="wholesale-product-name">
+                    <View className="wholesale-product-name-inner">{product?.productName}</View>
+                </View>
+            )}
+        </View>
+    );
+    const imageNode = (
+        <View className="product-area-wrapper">
+            {/* A1 使用装修版主图；A2 使用 productV1 全宽主图；A3 按装修比例/圆角决定 */}
+            {useDecorateImg ? (
+                <View className="product-area">
+                    <ProductImgDecorate cards={cards}
+                        isSubCard={isSubCard}
+                        videoList={videoList}
+                        picList={picList}
+                        productInfo={product}
+                        seckillValue={seckillValue}
+                        grouponValue={grouponValue}
+                        productStock={productStock}
+                        detailLoaded={detailLoaded}
+                        imageRatio={decorateConfig.imageRatio}
+                        imageMargin={decorateConfig.imageMargin}
+                        imageMode={decorateConfig.imageMode}
+                        imageRadiusStyle={decorateConfig.imageRadiusStyle}
+                    />
+                </View>
+            ) : (
+                <View className="product-area">
+                    <ProductImg
+                        isSubCard={isSubCard}
+                        videoList={videoList}
+                        picList={picList}
+                        productInfo={product}
+                        seckillValue={seckillValue}
+                        grouponValue={grouponValue}
+                        productStock={productStock}
+                        detailLoaded={detailLoaded}
+                        imageRatio={decorateConfig.imageRatio}
+                        imageMargin={decorateConfig.imageMargin}
+                        imageMode={decorateConfig.imageMode}
+                        imageRadiusStyle={decorateConfig.imageRadiusStyle}
+                    />
+                </View>
+            )}
+        </View>
+    );
+    const titleNode = (
+        <ProductTitleInfo
+            displayMode={!blocks ? "full" : hasPrice ? "price" : "share"}
+            ref={titleInfoRef}
+            layoutStyle={productStyle}
+            titleColor={decorateConfig.titleColor || ""}
+            priceColor={decorateConfig.priceColor || ""}
+            marketPriceColor={decorateConfig.marketPriceColor || ""}
+            titleSize={decorateConfig.titleSize || ""}
+            titleMaxLines={decorateConfig.titleMaxLines || 0}
+            isWholesaleMode={isWholesaleMode}
+            isCycleBuy={isCycleBuy}
+            isSubCard={isSubCard}
+            // 旧 v-model:show-coupon / v-model:is-cycle-buy / v-model:is-sub-card：
+            // React 规格组件为只读 props，showCoupon 走回调回写
+            onUpdateShowCoupon={(val) => setShowCoupon(val)}
+            onCollectChange={setIsCollectState}
+            isSeckill={isSeckill}
+            isGroupon={isGroupon}
+            isPresale={isPresale ? 1 : 0}
+            promotionList={promotionList}
+            productInfo={product}
+            productPrice={productPrice}
+            priceOverrideText={priceOverrideText ?? (low < high && !isWholesaleMode && !isSeckill && !isDiscount && !isPresale && !isGroupon && !type ? (
+                <View className="flex align-center">
+                    <FormatPrice displayPrice priceData={low} /> ～ <FormatPrice displayPrice priceData={high} />
+                </View>
+            ) : undefined)}
+            isDiscount={isDiscount}
+            type={type}
+            exchangeIntegral={exchangeIntegral}
+            productOriginPrice={productOriginPrice as any}
+            grouponValue={grouponValue}
+            productStock={productStock}
+            activityBgImage={activityBgImage}
+            seckillValue={seckillValue}
+            discountValue={discountValue}
+            presaleInfo={productPresale || undefined}
+            presalePaymentTimeText={paymentTimeText}
+            presaleDeliveryTimeText={deliverTimeText}
+            soldCount={product.virtualSales || 0}
+            beforeStoreSwitchSlot={
+                isVortmallStyle && isReservation ? (
+                    renderReserveCard()
+                ) : undefined
+            }
+            storeSwitchSlot={
+                // 同一装修风格下门店卡统一使用 A1 标准样式；活动商品仅调整渲染位置，不改变卡片样式。
+                null
+            }
+        />
+    );
+    const descriptionNode = (
+        isOverseasStyle ? (
+            <>
+                {!blocks && pdSlot("afterSale")}
+                {!blocks && <ProductDescription product={product} overseas={true} />}
+                <View className="product-detail-area">
+                    <DescriptionCard
+                        modelValue={cards || descShowMore}
+                        onUpdateModelValue={setDescShowMore}
+                        isBuy={product.isBuy}
+                        paidContent={product.paidContent as any}
+                        deliveryFiles={(product as any).deliveryFiles}
+                        productType={product.productType}
+                        descArr={descArr as any}
+                        productId={product.productId}
+                        overseas={true}
+                    />
+                </View>
+            </>
+        ) : cards || isVortmallStyle ? (
+            <View className="product-detail-area">
+                <DescriptionCard
+                    modelValue={cards || descShowMore}
+                    onUpdateModelValue={setDescShowMore}
+                    isBuy={product.isBuy}
+                    paidContent={product.paidContent as any}
+                    deliveryFiles={(product as any).deliveryFiles}
+                    productType={product.productType}
+                    descArr={descArr as any}
+                    productId={product.productId}
+                />
+            </View>
+        ) : (
+            <View className="product-detail-area">
+                <ProductContent
+                    isBuy={product.isBuy}
+                    paidContent={product.paidContent as any}
+                    deliveryFiles={(product as any).deliveryFiles}
+                    productType={product.productType}
+                    descArr={descArr as any}
+                    productId={product.productId}
+                />
+            </View>
+        )
+    );
+
     return (
-        <View className={`product-detail-page product-detail-page--${productStyle}`} style={pageStyle as any}>
-            <TigLayout ref={layoutRef} immediateLog={false} overflow={!isOverseasStyle} productId={productId} shopId={product.shopId}>
+        <View className={`product-detail-page product-detail-page--${productStyle} ${cards ? "pd-cards" : ""}`} style={pageStyle as any}>
+            <TigLayout ref={layoutRef} immediateLog={false} overflow={!cards && !isOverseasStyle} productId={productId} shopId={product.shopId}>
                 {!failLoad ? (
                     <View style={{ display: !pageLoading ? undefined : "none" }}>
                         {/* 旧 <mainHeader v-if="showMainHeader" position="sticky" background="var(--product-content-bg, #fff)" />
                             （B6 批次已移植，实挂；sticky 保持在文档流内，无需额外占位） */}
                         {showMainHeader && <MainHeader position="sticky" background="var(--product-content-bg, #fff)" />}
                         <ProductNav
+                            cards={cards}
+                            floating={cards && blocks?.find(b => b.visible)?.key === "image" && scrollTop < 55}
+                            anchors={anchors}
                             modelValue={scrollTop}
                             activeModule={activeModule}
                             onUpdateActiveModule={setActiveModule}
@@ -1242,7 +1405,7 @@ export default function ProductIndex() {
                             onCollect={() => titleInfoRef.current?.addCollect()}
                         />
                         {/* 跨境风格（A3）：标题与已售置于主图上方，标题样式跟随装修配置 */}
-                        {isOverseasStyle && (
+                        {!blocks && isOverseasStyle && (
                             <View className="overseas-head">
                                 <View
                                     className="overseas-head__name"
@@ -1275,202 +1438,78 @@ export default function ProductIndex() {
                                 )}
                             </View>
                         )}
-                        <View className="product-area-wrapper">
-                            {/* A1 使用装修版主图；A2 使用 productV1 全宽主图；A3 按装修比例/圆角决定 */}
-                            {useDecorateImg ? (
-                                <View className="product-area">
-                                    <ProductImgDecorate
-                                        isSubCard={isSubCard}
-                                        videoList={videoList}
-                                        picList={picList}
-                                        productInfo={product}
-                                        seckillValue={seckillValue}
-                                        grouponValue={grouponValue}
-                                        productStock={productStock}
-                                        detailLoaded={detailLoaded}
-                                        imageRatio={decorateConfig.imageRatio}
-                                        imageMargin={decorateConfig.imageMargin}
-                                        imageMode={decorateConfig.imageMode}
-                                        imageRadiusStyle={decorateConfig.imageRadiusStyle}
-                                    />
-                                </View>
-                            ) : (
-                                <View className="product-area">
-                                    <ProductImg
-                                        isSubCard={isSubCard}
-                                        videoList={videoList}
-                                        picList={picList}
-                                        productInfo={product}
-                                        seckillValue={seckillValue}
-                                        grouponValue={grouponValue}
-                                        productStock={productStock}
-                                        detailLoaded={detailLoaded}
-                                        imageRatio={decorateConfig.imageRatio}
-                                        imageMargin={decorateConfig.imageMargin}
-                                        imageMode={decorateConfig.imageMode}
-                                        imageRadiusStyle={decorateConfig.imageRadiusStyle}
-                                    />
-                                </View>
-                            )}
-                        </View>
+                        {cards && blocks?.find(b => b.visible)?.key !== "image" && <View className="product-nav-placeholder" />}
+                        {!blocks && imageNode}
                         <View
                             className={`productDetail-content ${isVortmallStyle ? "productDetail-content--vortmall" : ""} ${
                                 isOverseasStyle ? "productDetail-content--overseas" : ""
                             }`}
-                            style={{ paddingBottom: productContentBottomPadding }}
+                            style={{ paddingBottom: hasBuy ? productContentBottomPadding : 0 }}
                         >
-                            {isWholesaleMode && (
-                                <View className="wholesale-price-block">
-                                    {/* 起批规则就绪前不渲染：首档「N件起批」文案依赖 buyRule 的 moq，过早渲染会先闪现「a-b件」区间文案再跳变 */}
-                                    {wholesaleBuyRuleLoaded && (
-                                        <WholesalePriceTable
-                                            model={wholesaleDisplayModel}
-                                            priceList={wholesalePriceList}
-                                            currentGradeId={useWholesaleStore.getState().identity.gradeId}
-                                            retailMaxPrice={wholesaleRetailMax}
-                                            moq={wholesaleMoq}
-                                        />
-                                    )}
-                                    {!isOverseasStyle && (
-                                        <View className="wholesale-product-name">
-                                            <View className="wholesale-product-name-inner">{product?.productName}</View>
-                                        </View>
-                                    )}
-                                </View>
-                            )}
-                            {/* A1 批发态：标题组件会跳过内部插槽，预约信息和门店入口在价格块后独立渲染。 */}
-                            {isVortmallStyle && isWholesaleMode && isReservation && renderReserveCard()}
-
-                            <ProductTitleInfo
-                                ref={titleInfoRef}
-                                layoutStyle={productStyle}
-                                titleColor={decorateConfig.titleColor || ""}
-                                priceColor={decorateConfig.priceColor || ""}
-                                marketPriceColor={decorateConfig.marketPriceColor || ""}
-                                titleSize={decorateConfig.titleSize || ""}
-                                titleMaxLines={decorateConfig.titleMaxLines || 0}
-                                isWholesaleMode={isWholesaleMode}
-                                isCycleBuy={isCycleBuy}
-                                isSubCard={isSubCard}
-                                // 旧 v-model:show-coupon / v-model:is-cycle-buy / v-model:is-sub-card：
-                                // React 规格组件为只读 props，showCoupon 走回调回写
-                                onUpdateShowCoupon={(val) => setShowCoupon(val)}
-                                onCollectChange={setIsCollectState}
-                                isSeckill={isSeckill}
-                                isGroupon={isGroupon}
-                                isPresale={isPresale ? 1 : 0}
-                                promotionList={promotionList}
-                                productInfo={product}
-                                productPrice={productPrice}
-                                priceOverrideText={priceOverrideText ?? (low < high && !isWholesaleMode && !isSeckill && !isDiscount && !isPresale && !isGroupon && !type ? (
-                                    <View className="flex align-center">
-                                        <FormatPrice displayPrice priceData={low} /> ～ <FormatPrice displayPrice priceData={high} />
-                                    </View>
-                                ) : undefined)}
-                                isDiscount={isDiscount}
-                                type={type}
-                                exchangeIntegral={exchangeIntegral}
-                                productOriginPrice={productOriginPrice as any}
-                                grouponValue={grouponValue}
-                                productStock={productStock}
-                                activityBgImage={activityBgImage}
-                                seckillValue={seckillValue}
-                                discountValue={discountValue}
-                                presaleInfo={productPresale || undefined}
-                                presalePaymentTimeText={paymentTimeText}
-                                presaleDeliveryTimeText={deliverTimeText}
-                                soldCount={product.virtualSales || 0}
-                                beforeStoreSwitchSlot={
-                                    isVortmallStyle && isReservation ? (
-                                        renderReserveCard()
-                                    ) : undefined
-                                }
-                                storeSwitchSlot={
-                                    // 同一装修风格下门店卡统一使用 A1 标准样式；活动商品仅调整渲染位置，不改变卡片样式。
-                                    null
-                                }
-                            />
-
-                            {isOverseasStyle ? pdSlot("coupon") : null}
-
-                            {isVortmallStyle ? pdSlot("coupon") : null}
-
-                            {/* A1 标准风：服务保障使用与后台预览一致的独立卡片 */}
-                            {isVortmallStyle && serviceList.length > 0 && <ServiceCard serviceList={serviceList} separated={showStoreSwitch} />}
-
-                            {showMerchantShop && isVortmallStyle && (
-                                <MerchantShopInfo shopInfo={shopInfo} variant="vortmall" onRefreshShopDetail={(id) => void getShopInfo(id)} />
-                            )}
-
-                            {pdSlot("activity")}
-
-                            {pdSlot("spec")}
-
-                            {showMerchantShop && isO2oStyle && (
-                                <MerchantShopInfo shopInfo={shopInfo} variant="o2o" onRefreshShopDetail={(id) => void getShopInfo(id)} />
-                            )}
-
-                            {showMerchantShop && isOverseasStyle && (
-                                <MerchantShopInfo shopInfo={shopInfo} variant="overseas" onRefreshShopDetail={(id) => void getShopInfo(id)} />
-                            )}
-
-                            {(isVortmallStyle || isOverseasStyle) ? pdSlot("spec") : null}
-
-                            {selectableSpecs.length > 0 && selectableSpecs.every(spec => spec.fulfillmentType === "stock") && (
-                                <View style={{ padding: "10px 16px", fontSize: "13px", color: "#666", background: "#fff" }}>
-                                    {t("付款后自动交付")}
-                                </View>
-                            )}
-
-                            {pdSlot("review")}
-
-                            {/* 跨境风格（A3）：售后服务 / 商品描述 / 商品详情 三张可展开卡片，对齐 nextrade-overseas */}
-                            {isOverseasStyle ? (
+                            {blocks ? (
                                 <>
-                                    {pdSlot("afterSale")}
-                                    <ProductDescription product={product} overseas={true} />
-                                    <View className="product-detail-area">
-                                        <DescriptionCard
-                                            modelValue={descShowMore}
-                                            onUpdateModelValue={setDescShowMore}
-                                            isBuy={product.isBuy}
-                                            paidContent={product.paidContent as any}
-                                            deliveryFiles={(product as any).deliveryFiles}
-                                            productType={product.productType}
-                                            descArr={descArr as any}
-                                            productId={product.productId}
-                                            overseas={true}
-                                        />
-                                    </View>
+                                    {!hasPrice && titleNode}
+                                    <DetailBody cards={cards} blocks={blocks} config={decorateConfig} style={productStyle} data={detail}
+                                        image={imageNode} price={<>{wholesaleNode}{titleNode}</>} description={descriptionNode}
+                                        activity={pdActivityNode} wholesale={isWholesaleMode} exchange={type === "exchange"}
+                                        sku={skuStr ? skuStr + " × " + productNumber : undefined}
+                                        onSku={() => onShowSpecification()} onCoupon={() => setShowCoupon(true)}
+                                        delivery={isReservation ? renderReserveCard() : isPresale && deliverTimeText ? (
+                                            <View className="pd-section">{t("发货")} {deliverTimeText}</View>
+                                        ) : selectableSpecs.length > 0 && selectableSpecs.every(spec => spec.fulfillmentType === "stock") ? (
+                                            <View className="pd-section">{t("付款后自动交付")}</View>
+                                        ) : null}
+                                    />
                                 </>
-                            ) : isVortmallStyle ? (
-                                <View className="product-detail-area">
-                                    <DescriptionCard
-                                        modelValue={descShowMore}
-                                        onUpdateModelValue={setDescShowMore}
-                                        isBuy={product.isBuy}
-                                        paidContent={product.paidContent as any}
-                                        deliveryFiles={(product as any).deliveryFiles}
-                                        productType={product.productType}
-                                        descArr={descArr as any}
-                                        productId={product.productId}
-                                    />
-                                </View>
-                            ) : (
-                                <View className="product-detail-area">
-                                    <ProductContent
-                                        isBuy={product.isBuy}
-                                        paidContent={product.paidContent as any}
-                                        deliveryFiles={(product as any).deliveryFiles}
-                                        productType={product.productType}
-                                        descArr={descArr as any}
-                                        productId={product.productId}
-                                    />
-                                </View>
-                            )}
+                            ) : (<>
+                                {wholesaleNode}
+                                {/* A1 批发态：标题组件会跳过内部插槽，预约信息和门店入口在价格块后独立渲染。 */}
+                                {isVortmallStyle && isWholesaleMode && isReservation && renderReserveCard()}
+
+                                {titleNode}
+
+                                {isOverseasStyle ? pdSlot("coupon") : null}
+
+                                {isVortmallStyle ? pdSlot("coupon") : null}
+
+                                {/* A1 标准风：服务保障使用与后台预览一致的独立卡片 */}
+                                {isVortmallStyle && serviceList.length > 0 && <ServiceCard serviceList={serviceList} separated={showStoreSwitch} />}
+
+                                {showMerchantShop && isVortmallStyle && (
+                                    <MerchantShopInfo shopInfo={shopInfo} variant="vortmall" onRefreshShopDetail={(id) => void getShopInfo(id)} />
+                                )}
+
+                                {pdSlot("activity")}
+
+                                {pdSlot("spec")}
+
+                                {showMerchantShop && isO2oStyle && (
+                                    <MerchantShopInfo shopInfo={shopInfo} variant="o2o" onRefreshShopDetail={(id) => void getShopInfo(id)} />
+                                )}
+
+                                {showMerchantShop && isOverseasStyle && (
+                                    <MerchantShopInfo shopInfo={shopInfo} variant="overseas" onRefreshShopDetail={(id) => void getShopInfo(id)} />
+                                )}
+
+                                {(isVortmallStyle || isOverseasStyle) ? pdSlot("spec") : null}
+
+                                {selectableSpecs.length > 0 && selectableSpecs.every(spec => spec.fulfillmentType === "stock") && (
+                                    <View style={{ padding: "10px 16px", fontSize: "13px", color: "#666", background: "#fff" }}>
+                                        {t("付款后自动交付")}
+                                    </View>
+                                )}
+
+                                {pdSlot("review")}
+
+                                {/* 跨境风格（A3）：售后服务 / 商品描述 / 商品详情 三张可展开卡片，对齐 nextrade-overseas */}
+                                {descriptionNode}
+                            </>)}
                         </View>
 
-                        <ProductActionBar
+                        {hasBuy && <ProductActionBar
+                            cards={cards}
+                            collected={isCollectState}
+                            onCollect={() => titleInfoRef.current?.addCollect()}
                             ref={actionBarRef}
                             product={product}
                             layoutStyle={productStyle}
@@ -1503,7 +1542,7 @@ export default function ProductIndex() {
                             onToHome={handleToHome}
                             onToProductList={handleToProductList}
                             onToCart={() => toPage(userToken ? "/pages/cartJump/index" : "/pages/cart/index")}
-                        />
+                        />}
 
                         {isWholesaleMode && (
                             <WholesaleSkuPopup
@@ -1596,7 +1635,7 @@ export default function ProductIndex() {
                                 onJoinClick={handleJoinGroup}
                             />
                         )}
-                        <TigBackTop scrollTop={scrollTop} />
+                        {!cards && <TigBackTop scrollTop={scrollTop} />}
                         <Animation
                             modelValue={showAnimation}
                             onUpdateModelValue={setShowAnimation}

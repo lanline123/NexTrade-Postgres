@@ -13,6 +13,7 @@ import "./index.scss";
 type AnyObject = Record<string, any>;
 
 interface Props {
+    cards?: boolean;
     picList?: PicList[];
     productInfo?: ProductItem;
     videoList?: VideoList[];
@@ -40,6 +41,7 @@ interface Props {
  * v-bind() 已转内联 style（imageMarginCss/imageRadiusValue/swiperStyle/playImg），scss 内注释原位置。
  */
 export default function ProductImgDecorate({
+    cards,
     picList = [],
     productInfo = {} as ProductItem,
     videoList = [],
@@ -204,7 +206,7 @@ export default function ProductImgDecorate({
         <View
             className="decorated-product-gallery"
             style={{
-                padding: `6px ${imageMarginCss} 12px`
+                padding: cards ? `0 ${imageMarginCss}` : `6px ${imageMarginCss} 12px`
             }}
         >
             {list.length > 0 ? (
@@ -281,14 +283,16 @@ export default function ProductImgDecorate({
                             </SwiperItem>
                         ))}
                     </Swiper>
-                    <View
+                    {cards ? (
+                        list.length > 1 && !showVideo && <View className="pd-image-count">{currentPic}/{list.length}</View>
+                    ) : <View
                         className={`swiper-indicator-box ${(list.length > 1 && !showVideo) ? "" : "decorated-product-gallery__hidden"}`}
                         style={{ display: list.length > 1 && !showVideo ? undefined : "none" }}
                     >
                         {Array.from({ length: list.length }, (_v, item) => (
                             <View key={item} className={`swiper-indicator-item ${currentPic === item + 1 ? "active" : ""}`} />
                         ))}
-                    </View>
+                    </View>}
                 </View>
             ) : null}
         </View>

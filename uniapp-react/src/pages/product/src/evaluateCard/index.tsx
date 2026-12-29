@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
+import { imageFormat } from "@/utils/format";
 import CommentItem from "../commentItem";
 import { getComment, getCommentList } from "@/api/product/product";
 import type { CommentDetail, CommentItem as CommentItemType } from "@/types/product/product";
@@ -13,6 +14,7 @@ import "./index.scss";
 interface Props {
     productId: number;
     overseas?: boolean;
+    gallery?: boolean;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Props {
  * - 旧 uni-rate → 星形字符只读渲染（保持原颜色 #e0e1e5 / #ffb21c）
  * - 原 :deep(.comment-con .con-text) 选择器去 deep 平铺
  */
-export default function EvaluateCard({ productId, overseas = false }: Props) {
+export default function EvaluateCard({ productId, overseas = false, gallery }: Props) {
     const [commentInfo, setCommentInfo] = useState<CommentDetail>({ total: 0 });
     const [commentList, setCommentList] = useState<CommentItemType[]>([]);
 
@@ -43,7 +45,7 @@ export default function EvaluateCard({ productId, overseas = false }: Props) {
     const fetchCommentList = async () => {
         try {
             const result = await getCommentList(productId, { type: 1, page: 1 });
-            setCommentList(result.records.slice(0, 2));
+            setCommentList(result.records.slice(0, gallery ? 10 : 2));
         } catch (error) {
             console.error(error);
         }
@@ -75,6 +77,18 @@ export default function EvaluateCard({ productId, overseas = false }: Props) {
         </View>
     );
 
+    if (gallery && hasComment) {
+        const photos = commentList.flatMap(item => Array.isArray(item.showPics) ? item.showPics : [])
+            .map(pic => imageFormat(typeof pic === "string" ? pic : pic?.picThumb || pic?.picUrl || "")).filter(Boolean).slice(0, 4);
+        const tags = Array.from(new Set(commentList.flatMap(item => Array.isArray(item.commentTag) ? item.commentTag : [])
+            .filter((tag): tag is string => typeof tag === "string" && !!tag))).slice(0, 4);
+        return <View className="pd-section pd-gallery" onClick={() => handleToComment(true)}>
+            <View className="pd-line"><Text>{t(photos.length ? "买家秀" : "商品评价")}</Text><Text>{t("共")}{commentInfo.total}{t("条评论")} ›</Text></View>
+            {tags.length > 0 && <View className="pd-tags">{tags.map(tag => <Text key={tag}>{tag}</Text>)}</View>}
+            {photos.length ? <View className="pd-photos">{photos.map((src, i) => <Image key={i} src={src} mode="aspectFill" />)}</View>
+                : <View className="line1">{commentList[0]?.content}</View>}
+        </View>;
+    }
     return (
         <View className={`evaluate-card-box ${overseas ? "evaluate-card-box--overseas" : ""}`} onClick={() => handleToComment(hasComment)}>
             <View className="evaluate-card">

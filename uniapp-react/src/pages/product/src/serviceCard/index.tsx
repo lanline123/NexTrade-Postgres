@@ -12,6 +12,7 @@ import "./index.scss";
 interface Props {
     serviceList?: ServiceList[];
     separated?: boolean;
+    compact?: boolean;
 }
 
 /**
@@ -19,12 +20,16 @@ interface Props {
  * - 列表展示商品服务名，点击弹窗展示服务详情
  * - 旧 tig-popup → TigPopup 共享座位（bottom + 10px 圆角）
  */
-export default function ServiceCard({ serviceList = [], separated = false }: Props) {
+export default function ServiceCard({ serviceList = [], separated = false, compact }: Props) {
     const [show, setShow] = useState(false);
 
     return (
         <>
-            <View className={`service-card-box ${separated ? "service-card-box--separated" : ""}`}>
+            {compact ? <View className="pd-section pd-line pd-services" onClick={() => setShow(true)}>
+                <Text>{t("服务")}</Text>
+                <View>{serviceList.map(item => <Text key={item.productServiceId}>☑ {item.productServiceName}　</Text>)}</View>
+                <Text>›</Text>
+            </View> : <View className={`service-card-box ${separated ? "service-card-box--separated" : ""}`}>
                 <View className="service-card" onClick={() => setShow(true)}>
                     {serviceList.map((item) => (
                         <View key={item.productServiceId} className="service-card-item">
@@ -33,7 +38,7 @@ export default function ServiceCard({ serviceList = [], separated = false }: Pro
                         </View>
                     ))}
                 </View>
-            </View>
+            </View>}
 
             {/* 旧 <tig-popup v-model:show="show" :show-close="false" background-color="#fff"> → NutUI Popup（bottom + 10px 圆角） */}
             <TigPopup

@@ -15,6 +15,7 @@
  * （detail>1）在 handleAdd 处不重复添加；拖入画布的落点添加仍走 onDrop 并
  * 抑制紧随的 click。
  */
+import DetailLibrary from "../modules/productDetail/shared/DetailLibrary";
 import { memo, useMemo, type MouseEvent as ReactMouseEvent } from "react";
 import { Tabs, TabPane, Toast } from "@douyinfe/semi-ui";
 import LibraryPanel, { type LibraryGroup } from "../../../components/decorate/LibraryPanel";
@@ -185,6 +186,8 @@ function ModuleToolbar({ pageType, isShop }: { pageType: number; isShop?: boolea
                 };
             })
         }));
+
+    if (pageType === 8) return <DetailLibrary />;
 
     return (
         <div className="theme-toolbar">

@@ -27,7 +27,8 @@
 
     /* 商品详情底部购买栏在真实页是 fixed 贴底；预览画布高度随内容增长，
      * 改回文档流排在内容末尾，否则会悬在 iframe 视口底部遮挡内容 */
-    .bottom-bar-box {
+    .bottom-bar-box,
+    .product-action-bar {
         position: relative;
     }
 }
