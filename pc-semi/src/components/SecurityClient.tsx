@@ -255,6 +255,9 @@ export default function SecurityClient() {
       </Modal>
 
       <Modal className="mp-security-dialog" title={bindType === 'mobile' ? t('手机换绑') : '邮箱换绑'} visible={!!bindType} onCancel={() => setBindType(null)} footer={null}>
+        <aside role="note" style={{ padding: '12px 14px', marginBottom: 14, fontSize: 13, lineHeight: 1.65, textAlign: 'left', color: '#315475', background: '#eff6ff', borderRadius: 10 }}>
+          <strong>账号合并说明</strong><br />手机号、邮箱和用户名绑定在同一账号下时，共用订单、余额和积分。不同账号不会自动合并，联系方式已占用时，请登录原账号。
+        </aside>
         <div className="security-form">
           {bindStep === 1 ? (
             <>

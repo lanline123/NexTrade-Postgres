@@ -19,6 +19,7 @@ export default async function MemberLoginPage() {
       <LoginClient
         shopName={String(base?.shopName || base?.shopTitle || '万物新生')}
         shopLogo={String(base?.shopLogo || '')}
+        channelConfig={base}
         shopRegClosed={Number(base?.shopRegClosed ?? 0)}
         decorate={decorate}
       />

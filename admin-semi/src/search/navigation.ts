@@ -43,6 +43,14 @@ return () => window.removeEventListener('popstate', apply);
 }
 
 function flashElement(el: HTMLElement): void {
+const panel = el.closest('[data-search-reveal][hidden]');
+if (panel) {
+panel.dispatchEvent(new CustomEvent('search-reveal', { bubbles: true }));
+requestAnimationFrame(() => {
+if (el.isConnected && !panel.hasAttribute('hidden')) flashElement(el);
+});
+return;
+}
 const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 el.scrollIntoView({ behavior: reduced? 'auto': 'smooth', block: 'center'});
 el.classList.remove(FLASH_CLASS);

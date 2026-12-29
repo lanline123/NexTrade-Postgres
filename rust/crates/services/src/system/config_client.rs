@@ -720,6 +720,16 @@ pub fn assemble_init_config_settings(configs: &ConfigIndex) -> InitConfigSetting
     // 未在本片逐一核对的字段：保持 None（不编造）。
     // 下面这几项虽有 bizCode 依据，但 Java VO 里的注解值需要逐个复核，
     // 本片只填入**已确证**的部分（其余留空并在 uncertain_points 说明）。
+    let channel = |key: &str| Some(i32::from(
+        nextrade_core::models::system::switch_gate::member_channel_enabled(key, configs.raw(key))
+    ));
+    vo.shop_reg_closed = get_int(configs, "shopRegClosed");
+    vo.open_mobile_register = channel("openMobileRegister");
+    vo.open_mobile_login = channel("openMobileLogin");
+    vo.open_email_register = channel("openEmailRegister");
+    vo.open_email_login = channel("openEmailLogin");
+    vo.open_username_register = channel("openUsernameRegister");
+    vo.open_username_login = channel("openUsernameLogin");
     vo.shop_icp_no = get_str(configs, BIZ_SHOP_ICP_NO);
     vo.company_address = get_str(configs, "companyAddress");
     // 版权/备案/经营许可证：后台「基础设置」可配置，原 Java VO 直接反射装配。

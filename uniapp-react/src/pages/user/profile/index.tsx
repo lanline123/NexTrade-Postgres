@@ -46,7 +46,7 @@ export default function Profile() {
     void langCode;
 
     const XClientType = useConfigStore((s) => s.XClientType);
-    const openEmailRegister = useConfigStore((s) => s.openEmailRegister);
+    const emailEnabled = useConfigStore((s) => s.openEmailLogin !== 0 || s.openEmailRegister === 1);
     const logout = useUserStore((s) => s.logout);
 
     const [form, setForm] = useState<any>({
@@ -350,7 +350,7 @@ export default function Profile() {
                             <View className="iconfont icon-xiangyou" />
                         </View>
                     </ProfileRow>
-                    {openEmailRegister === 1 && (
+                    {(emailEnabled || !!form.email) && (
                         <ProfileRow label={t("邮箱")} onClick={() => goPages("/pages/user/security/email" + "?email=" + form.email)}>
                             <View className="el-input-id">
                                 {form.email ? form.email : t("去绑定")}

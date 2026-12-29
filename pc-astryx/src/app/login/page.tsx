@@ -19,6 +19,7 @@
  *   /federation/callback；忘记密码 / 注册 / 绑手机号页面已补齐。
  * 未在本线范围：左栏手机扫码图。
  */
+import { memberChannels } from '../../../../shared/memberChannels';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@astryxdesign/core/Button';
@@ -29,7 +30,14 @@ import { OauthButtons, useOauthLogin } from '@/components/oauth';
 import { FederationLoginButton, useFederationSso } from '@/components/federation';
 
 export default function LoginPage() {
-  const [tab, setTab] = useState<'normal' | 'mobile'>('normal');
+  const [channels, setChannels] = useState(() => memberChannels());
+  useEffect(() => {
+    fetch('/api/common/config/base', { credentials: 'include' })
+      .then(r => r.json()).then(json => setChannels(memberChannels(json?.data ?? json)))
+      .catch(() => undefined);
+  }, []);
+  const [chosenTab, setTab] = useState<'normal' | 'mobile'>('normal');
+  const tab = channels.sms ? chosenTab : 'normal';
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mobile, setMobile] = useState('');
@@ -296,7 +304,8 @@ export default function LoginPage() {
 
   return (
     <form className="pc2-form" onSubmit={(event) => void submit(event)}>
-      <div className="pc2-tabs" style={{ marginBottom: 0 }}>
+      {channels.login ? <>
+<div className="pc2-tabs" style={{ marginBottom: 0 }}>
         <a
           href="#"
           className={tab === 'normal' ? 'on' : ''}
@@ -308,7 +317,7 @@ export default function LoginPage() {
         >
           密码登录
         </a>
-        <a
+        {channels.sms && <><a
           href="#"
           className={tab === 'mobile' ? 'on' : ''}
           onClick={(event) => {
@@ -319,14 +328,14 @@ export default function LoginPage() {
         >
           短信登录
         </a>
-      </div>
+      </>}</div>
 
       {tab === 'normal' ? (
         <>
           <input
             className="pc2-input"
-            placeholder="用户名/手机号/邮箱"
-            aria-label="用户名/手机号/邮箱"
+            placeholder={channels.login}
+            aria-label={channels.login}
             autoComplete="username"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
@@ -410,6 +419,7 @@ export default function LoginPage() {
       </div>
 
       <Button label={busy ? '登录中…' : '登录'} variant="primary" />
+                </> : <p>账号登录已关闭，请使用其他登录方式。</p>}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14 }}>
         <button
@@ -421,7 +431,7 @@ export default function LoginPage() {
         </button>
         <span style={{ display: 'flex', gap: 16 }}>
           {tab === 'normal' ? <Link href="/member/reset">忘记密码</Link> : null}
-          <Link href="/register">免费注册</Link>
+          {channels.registrations.length > 0 && <Link href="/register">免费注册</Link>}
         </span>
       </div>
 

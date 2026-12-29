@@ -127,6 +127,10 @@ export default function BindMobilePhone() {
         <TigLayout title={t("绑定")}>
             <View className="bindMobilePhone">
                 <View className="bindMobilePhone-title">{t("手机号绑定")}</View>
+                <View style={{ padding: "12px 14px", margin: "12px 0", fontSize: "13px", lineHeight: 1.65, textAlign: "left", color: "#315475", background: "#eff6ff", borderRadius: "10px" }}>
+                    <View style={{ fontWeight: 600 }}>{t("账号合并说明")}</View>
+                    {t("若手机号已注册，验证后微信将关联该手机号对应的会员账号。不同会员的订单、余额和积分不会自动合并。")}
+                </View>
                 <View className="user-bind-mobile-phone-form-item" data-prop="mobile">
                     <Input
                         className="user-bind-mobile-phone-form-input"

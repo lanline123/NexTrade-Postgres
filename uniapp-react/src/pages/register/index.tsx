@@ -19,7 +19,7 @@ import "./index.scss";
 
 /**
  * 注册页（自旧 pages/register/index.vue 移植）
- * - 邮箱 / 手机号双通道注册（openEmailRegister=1 时展示切换按钮）
+ * - 按站点开关展示手机、邮箱和用户名注册
  * - 验证码（VerificationCode：协议勾选 + 滑块验证 + 60s 倒计时）
  * - 原 uni-forms 校验规则（手机号/验证码/密码）改由 onSubmit 前置校验，规则逐条平移
  */
@@ -31,11 +31,17 @@ export default function Register() {
     const [mobileAreaCode, setMobileAreaCode] = useState("86");
 
     // 原 useResettableRef formState + reset
+    const methods = [
+        { key: "mobile", label: "手机注册", enabled: configStore.openMobileRegister !== 0 },
+        { key: "email", label: "邮箱注册", enabled: configStore.openEmailRegister === 1 },
+        { key: "username", label: "用户名注册", enabled: configStore.openUsernameRegister === 1 }
+    ].filter(item => item.enabled);
     const initialFormState = {
+        username: "",
         mobile: "",
         mobileCode: "",
         password: "",
-        registType: "",
+        registType: methods[0]?.key ?? "",
         email: "",
         emailCode: ""
     };
@@ -48,12 +54,22 @@ export default function Register() {
     const [showPassword, setShowPassword] = useState(false);
     const verificationCodeRef = useRef<VerificationCodeRef | null>(null);
 
-    const isRegisterDisabled =
-        formState.registType === "email"
-            ? !formState.email || !formState.emailCode || !formState.password || !verifyToken
-            : !formState.mobile || !formState.mobileCode || !formState.password || !verifyToken;
+    const byName = formState.registType === "username";
+    const currentAllowed = methods.some(item => item.key === formState.registType);
+    const first = methods[0]?.key;
+    useEffect(() => {
+        if (!currentAllowed && first) registerTypeChange(first);
+    }, [first, currentAllowed]);
+
+    const missingIdentity = byName
+        ? !formState.username.trim()
+        : formState.registType === "email"
+            ? !formState.email || !formState.emailCode || !verifyToken
+            : !formState.mobile || !formState.mobileCode || !verifyToken;
+    const isRegisterDisabled = !currentAllowed || !formState.password || missingIdentity;
 
     const registerTypeChange = (type: string) => {
+        setVerifyToken("");
         reset();
         setFormState((prev) => ({ ...prev, registType: type }));
     };
@@ -99,6 +115,12 @@ export default function Register() {
     // 对应旧 formRef.validate()：uni-forms 仅校验当前渲染分支内注册了 name 的 uni-forms-item，
     // email 分支只有 password 项带规则；mobile 分支校验 mobile/mobileCode/password（required + validateFunction，首个错误即返回）
     const validate = (): string | null => {
+        if (byName) {
+            if (!/^[A-Za-z][A-Za-z0-9_]{3,23}$/.test(formState.username.trim())) {
+                return t("用户名须为4–24位，以英文字母开头，仅限字母、数字和下划线");
+            }
+            return validatePassword(formState.password);
+        }
         const isEmail = formState.registType === "email";
         if (isEmail) {
             return validatePassword(formState.password);
@@ -116,6 +138,10 @@ export default function Register() {
     };
 
     const onRegister = async () => {
+        if (!isChecked) {
+            Taro.showToast({ title: t("请先阅读并同意注册协议与隐私政策"), icon: "none" });
+            return;
+        }
         const firstError = validate();
         if (firstError) {
             // 此前仅 console.error：用户点「注册」毫无反应（不知道哪一项没填对）
@@ -125,9 +151,9 @@ export default function Register() {
         try {
             setLoginLoading(true);
             const bindSalesmanId = Taro.getStorageSync("bindSalesmanId");
-            const data: any = {
-                ...formState
-            };
+            const data: Record<string, string | number> = byName
+                ? { registType: "username", username: formState.username.trim(), password: formState.password }
+                : { ...formState };
 
             if (bindSalesmanId) {
                 data.salesmanId = bindSalesmanId;
@@ -190,7 +216,7 @@ export default function Register() {
     // 注册关闭开关（shopRegClosed）：登录页以此隐藏注册入口，直达本页时
     // 整体换为关闭提示，不再渲染注册表单（后端 registAct 同步强制校验，
     // 文案与后端「系统已关闭注册」一致）。
-    if (configStore.shopRegClosed !== 0) {
+    if (configStore.shopRegClosed !== 0 || !methods.length) {
         return (
             <TigLayout title={t("注册")}>
                 <View className="register-container">
@@ -209,7 +235,26 @@ export default function Register() {
                     <View className="h1_tit">{t("会员注册")}</View>
                 </View>
                 <View className="profile-edit-content" data-form-rev="MjI4MmZ5ZGs">
-                    {formState.registType === "email" ? (
+                    {methods.length > 1 && (
+                        <View style={{ display: "flex", justifyContent: "space-around", marginBottom: "16px" }}>
+                            {methods.map(item => (
+                                <View key={item.key} className={formState.registType === item.key ? "special-color" : ""}
+                                    style={{ padding: "8px 0", borderBottom: formState.registType === item.key ? "2px solid currentColor" : "none" }}
+                                    onClick={() => !loginLoading && item.key !== formState.registType && registerTypeChange(item.key)}>
+                                    {t(item.label)}
+                                </View>
+                            ))}
+                        </View>
+                    )}
+                    {byName ? (
+                        <View className="register-form-item">
+                            <View className="input mobileareacode-box">
+                                <Input type="text" maxlength={24} value={formState.username}
+                                    placeholder={t("用户名（字母开头，4–24位）")}
+                                    onInput={e => setFormState(prev => ({ ...prev, username: e.detail.value }))} />
+                            </View>
+                        </View>
+                    ) : formState.registType === "email" ? (
                         <>
                             <View className="register-form-item">
                                 <View className="input mobileareacode-box">
@@ -325,11 +370,6 @@ export default function Register() {
                     </View>
                     <View className="register-form-item">
                         <View className="btn">
-                            {configStore.openEmailRegister === 1 && (
-                                <View className="register-change-btn" onClick={() => registerTypeChange(formState.registType === "email" ? "mobile" : "email")}>
-                                    {formState.registType === "email" ? t("切换为手机号注册") : t("切换为邮箱注册")}
-                                </View>
-                            )}
                             <View
                                 className="btn-text"
                                 onClick={(e) => {

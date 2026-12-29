@@ -4090,7 +4090,7 @@ static EP13_FIELDS: [FieldSpec; 57] = [
     },
 ];
 
-static EP17_FIELDS: [FieldSpec; 46] = [
+static EP17_FIELDS: [FieldSpec; 51] = [
     FieldSpec {
         field: "openWechatOauth",
         code: "openWechatOauth",
@@ -4565,10 +4565,65 @@ static EP17_FIELDS: [FieldSpec; 46] = [
         group: None,
     },
     FieldSpec {
+        field: "openMobileRegister",
+        code: "openMobileRegister",
+        ty: ValueType::Int,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "openMobileLogin",
+        code: "openMobileLogin",
+        ty: ValueType::Int,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
         field: "openEmailRegister",
         code: "openEmailRegister",
         ty: ValueType::Int,
-        default: None,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "openEmailLogin",
+        code: "openEmailLogin",
+        ty: ValueType::Int,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "openUsernameRegister",
+        code: "openUsernameRegister",
+        ty: ValueType::Int,
+        default: Some("0"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "openUsernameLogin",
+        code: "openUsernameLogin",
+        ty: ValueType::Int,
+        default: Some("1"),
         is_list: false,
         label: None,
         widget: None,
@@ -4599,7 +4654,7 @@ static EP17_FIELDS: [FieldSpec; 46] = [
     },
 ];
 
-static EP18_FIELDS: [FieldSpec; 46] = [
+static EP18_FIELDS: [FieldSpec; 51] = [
     FieldSpec {
         field: "openWechatOauth",
         code: "openWechatOauth",
@@ -5074,10 +5129,65 @@ static EP18_FIELDS: [FieldSpec; 46] = [
         group: None,
     },
     FieldSpec {
+        field: "openMobileRegister",
+        code: "openMobileRegister",
+        ty: ValueType::Int,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "openMobileLogin",
+        code: "openMobileLogin",
+        ty: ValueType::Int,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
         field: "openEmailRegister",
         code: "openEmailRegister",
         ty: ValueType::Int,
-        default: None,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "openEmailLogin",
+        code: "openEmailLogin",
+        ty: ValueType::Int,
+        default: Some("1"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "openUsernameRegister",
+        code: "openUsernameRegister",
+        ty: ValueType::Int,
+        default: Some("0"),
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "openUsernameLogin",
+        code: "openUsernameLogin",
+        ty: ValueType::Int,
+        default: Some("1"),
         is_list: false,
         label: None,
         widget: None,
@@ -11467,6 +11577,9 @@ pub fn all_form_schemas() -> Value {
 /// - `Json*`：空白 → `null`；非法 JSON → `null`。
 #[must_use]
 pub fn parse_field(spec: &FieldSpec, raw: &str) -> Value {
+    if super::switch_gate::MEMBER_CHANNELS.contains(&spec.code) {
+        return Value::from(i32::from(super::switch_gate::member_channel_enabled(spec.code, Some(raw))));
+    }
     let blank = raw.trim().is_empty();
     match spec.ty {
         ValueType::Str => {
@@ -11613,6 +11726,20 @@ pub fn collect_save_pairs(
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    #[test]
+    fn member_channels_roundtrip() {
+        let defaults = build_group(&EP17_FIELDS, &[], &HashMap::new());
+        for key in super::super::switch_gate::MEMBER_CHANNELS {
+            assert_eq!(defaults[key], i32::from(key != "openUsernameRegister"));
+            let mut body = Map::new();
+            body.insert(key.into(), Value::from(1 - defaults[key].as_i64().unwrap()));
+            let saved = collect_save_pairs(&EP18_FIELDS, &[], &body);
+            assert_eq!(saved.len(), 1);
+            let loaded = build_group(&EP17_FIELDS, &[], &saved.into_iter().collect());
+            assert_eq!(loaded[key], body[key]);
+        }
+    }
 
     #[test]
     fn route_specs_count_and_uniqueness() {

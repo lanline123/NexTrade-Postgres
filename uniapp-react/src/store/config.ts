@@ -115,7 +115,12 @@ export interface ConfigState {
     instagramLoginOn: number;
     defaultTechSupport: string;
     poweredByLogo: string;
+    openMobileRegister?: number;
+    openMobileLogin?: number;
     openEmailRegister?: number;
+    openEmailLogin?: number;
+    openUsernameRegister?: number;
+    openUsernameLogin?: number;
     pageBackgroundColor?: string;
     pageModules: Partial<PageModule>;
     integralName: string;
@@ -255,7 +260,12 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     instagramLoginOn: 0,
     defaultTechSupport: "",
     poweredByLogo: "",
-    openEmailRegister: 0,
+    openMobileRegister: 1,
+    openMobileLogin: 1,
+    openEmailRegister: 1,
+    openEmailLogin: 1,
+    openUsernameRegister: 0,
+    openUsernameLogin: 1,
     pageModules: {},
     integralName: "",
     closeAuth: 0,
@@ -506,7 +516,12 @@ function loadBaseConfigData(set: (partial: Partial<ConfigState>) => void, get: (
                 instagramLoginOn: res.instagramLoginOn ?? 0,
                 defaultTechSupport: res.defaultTechSupport,
                 poweredByLogo: res.poweredByLogo,
-                openEmailRegister: res.openEmailRegister,
+                openMobileRegister: res.openMobileRegister ?? 1,
+                openMobileLogin: res.openMobileLogin ?? 1,
+                openEmailRegister: res.openEmailRegister ?? 1,
+                openEmailLogin: res.openEmailLogin ?? 1,
+                openUsernameRegister: res.openUsernameRegister ?? 0,
+                openUsernameLogin: res.openUsernameLogin ?? 1,
                 integralName: res.integralName ?? "",
                 closeAuth: res.closeAuth,
                 bulkPurchase: res.bulkPurchase,

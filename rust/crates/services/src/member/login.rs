@@ -256,11 +256,14 @@ impl LoginService {
     /// `ClientLoginFilter` 的短信登录分支，按注册开关自动创建新会员。
     pub async fn signin_by_mobile(&self, mobile: Option<&str>, code: Option<&str>) -> Result<User> {
         let mobile = validate_sms_mobile(mobile)?;
+        let channels = super::user::UserService::new(self.repos.clone());
+        channels.require_channel("openMobileLogin").await?;
         self.consume_member_sms_code(mobile, code).await?;
         let users = &self.repos.member.user;
         let user = if let Some(user) = users.find_by_mobile(mobile).await? {
             user
         } else {
+            channels.require_channel("openMobileRegister").await?;
             let closed = self
                 .repo()
                 .config_value("shopRegClosed")

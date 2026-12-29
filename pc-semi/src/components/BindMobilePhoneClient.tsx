@@ -174,6 +174,9 @@ export default function BindMobilePhoneClient() {
             <TwoFactorChallenge ticket={twoFactorTicket} returnUrl="/member" />
           ) : (
           <form className="form-body" onSubmit={submit}>
+        <aside role="note" style={{ padding: '12px 14px', marginBottom: 14, fontSize: 13, lineHeight: 1.65, textAlign: 'left', color: '#315475', background: '#eff6ff', borderRadius: 10 }}>
+          <strong>账号合并说明</strong><br />若手机号已注册，验证后微信将关联该手机号对应的会员账号。不同会员的订单、余额和积分不会自动合并。
+        </aside>
             {registType === 'mobile' ? (
               <div className="el-form-item">
                 <div className="label">{t('手机号')}</div>

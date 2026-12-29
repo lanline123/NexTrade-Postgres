@@ -336,6 +336,19 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
   ],
   "loginSetting": [
     {
+      "title": "基础设置",
+      "fields": [
+        "isOpenMobileAreaCode",
+        "usernamePrefix",
+        "openMobileRegister",
+        "openMobileLogin",
+        "openEmailRegister",
+        "openEmailLogin",
+        "openUsernameRegister",
+        "openUsernameLogin"
+      ]
+    },
+    {
       "title": "微信登录",
       "fields": [
         "openWechatOauth",
@@ -349,14 +362,6 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
         "wechatShareNeedLogin",
         "wechatH5MobileLogin",
         "wechatH5PasswordLogin"
-      ]
-    },
-    {
-      "title": "基础设置",
-      "fields": [
-        "isOpenMobileAreaCode",
-        "usernamePrefix",
-        "openEmailRegister"
       ]
     },
     {

@@ -46,6 +46,7 @@ import SecretInput from '../components/SecretInput';
 import EmptyState from '../framework/EmptyState';
 import SettingsActions from '../framework/SettingsActions';
 import './auto-config.css';
+import LoginSettings from './LoginSettings';
 import { confirmAction } from '../framework/confirm';
 
 const { Text } = Typography;
@@ -403,6 +404,7 @@ interface AutoConfigPageProps {
   actions?: ConfigAction[];
   onSaved?: (values: Record<string, unknown>) => void;
   modern?: boolean;
+  loginLayout?: boolean;
 }
 
 function matchesCondition(condition: ConfigWhen | undefined, values: Record<string, unknown>): boolean {
@@ -661,6 +663,7 @@ export default function AutoConfigPage({
   actions,
   onSaved,
   modern,
+  loginLayout,
 }: AutoConfigPageProps) {
   const { t } = useI18n();
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -968,7 +971,14 @@ export default function AutoConfigPage({
       >
         <label>{t(labelOf(key))}</label>
         <div className="auto-config-control">
-        {custom ? (
+        {controls?.[key] === 'switch' && loginLayout ? (
+          <Switch
+            aria-label={t(labelOf(key))}
+            disabled={disabled}
+            checked={String(value) === '1' || value === true}
+            onChange={next => update(key, next ? 1 : 0)}
+          />
+        ) : custom ? (
           custom({ value, values, update })
         ) : isImageList ? (
           <ImageUploader
@@ -1118,6 +1128,8 @@ export default function AutoConfigPage({
           <Input
             disabled={disabled}
             value={String(value ?? '')}
+            placeholder={loginLayout && key === 'usernamePrefix' ? t('例如 NexTrade_') : undefined}
+            aria-label={loginLayout ? t(labelOf(key)) : undefined}
             onChange={(next) => update(key, next)}
             mode={/secret|password|pass/i.test(key) ? 'password' : undefined}
           />
@@ -1222,7 +1234,7 @@ export default function AutoConfigPage({
   })).filter(group => group.items.length > 0 || visibleActions(group.title).length > 0);
   const footer = (
     <SettingsActions changes={changed.size} saving={saving} onRestore={restore} onSave={save}
-      sections={displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
+      sections={loginLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
       onJump={index => {
         const section = rootRef.current?.querySelector(`#settings-section-${index}`);
         (section?.closest('.base-settings-card') || section)?.scrollIntoView({ block: 'start' });
@@ -1232,6 +1244,17 @@ export default function AutoConfigPage({
         : visibleActions(undefined))}
     </SettingsActions>
   );
+
+  if (loginLayout) {
+    return (
+      <div ref={rootRef} className="base-settings-list settings-form login-settings">
+        <LoginSettings groups={grouped} changed={changed} visibleKeys={visibleKeys}
+          renderField={item => renderField(item, isFieldDisabled(item[0]))} />
+        {footer}
+        {promptModal}
+      </div>
+    );
+  }
 
   if (modern !== false) {
     return (

@@ -105,7 +105,12 @@ export interface ConfigData {
     facebookLoginOn: number;
     defaultTechSupport: string;
     poweredByLogo: string;
+    openMobileRegister: number;
+    openMobileLogin: number;
     openEmailRegister: number;
+    openEmailLogin: number;
+    openUsernameRegister: number;
+    openUsernameLogin: number;
     integralName: string;
     storeCustomSubmitShippingType: number;
     poweredBy: number;

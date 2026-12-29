@@ -346,6 +346,7 @@ struct IdQuery {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RegisterDTO {
+    username: Option<String>,
     /// 手机号（手机注册必填；邮箱注册为空）。
     #[serde(default)]
     mobile: Option<String>,
@@ -358,7 +359,7 @@ struct RegisterDTO {
     /// 邮箱验证码（原版 `emailCode`）。
     #[serde(default)]
     email_code: Option<String>,
-    /// 注册类型：`email` 为邮箱注册，其余（空 / `phone`）为手机注册
+    /// 注册类型：`username` 为用户名注册，`email` 为邮箱注册，其余为手机注册
     /// （原版 `RegisterParam.registType` 分发口径）；PC 端不传此字段，
     /// 按「无手机号且有邮箱」推断邮箱通道。
     #[serde(default)]
@@ -388,6 +389,19 @@ async fn user_register(
         || (blank(&dto.mobile) && !blank(&dto.email));
     // 注册开关先行（关闭时不消耗验证码，与原版顺序一致）。
     state.member.user.ensure_registration_open().await?;
+    if dto.regist_type.as_deref().map(str::trim) == Some("username") {
+        // Unverified contacts must never claim a guest order.
+        let id = state.member.user.register_username(
+            dto.username.as_deref().unwrap_or_default(), &dto.password,
+            dto.nickname.as_deref(), dto.salesman_id,
+        ).await?;
+        return ok(id);
+    }
+    state.member.user.require_channel(if by_email {
+        "openEmailRegister"
+    } else {
+        "openMobileRegister"
+    }).await?;
     let id = if by_email {
         // 邮箱验证码校验并消费（login 命名空间，与发码侧同键同 TTL）。
         let email = state

@@ -18,7 +18,44 @@ pub struct UserService {
     repos: Arc<Repositories>,
 }
 
+fn valid_signup_name(name: &str) -> bool {
+    (4..=24).contains(&name.len())
+        && name.as_bytes()[0].is_ascii_alphabetic()
+        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
 impl UserService {
+    pub async fn require_channel(&self, key: &str) -> Result<()> {
+        let raw = self.repos.system.config_basic.find_by_code(key).await?;
+        if !nextrade_core::models::system::switch_gate::member_channel_enabled(key, raw.as_deref()) {
+            return Err(Error::biz(400, "该注册或登录方式已关闭"));
+        }
+        Ok(())
+    }
+
+    pub async fn register_username(&self, name: &str, password: &str, nickname: Option<&str>, salesman_id: Option<i32>) -> Result<i32> {
+        self.ensure_registration_open().await?;
+        self.require_channel("openUsernameRegister").await?;
+        let name = name.trim();
+        if !valid_signup_name(name) {
+            return Err(Error::biz(400, "用户名须为 4–24 位，以英文字母开头，仅限字母、数字和下划线"));
+        }
+        validate_password_strength(password)?;
+        let user = User {
+            username: name.to_owned(),
+            nickname: Some(nickname.map(str::trim).filter(|s| !s.is_empty()).unwrap_or(name).to_owned()),
+            password: hash_password(password)?,
+            status: Some(1),
+            reg_time: nextrade_common::utils::now_seconds() as i32,
+            ..Default::default()
+        };
+        let id = self.repos.member.user.insert(&user).await?;
+        crate::wholesale::wholesaler::WholesalerService::new(self.repos.clone())
+            .auto_register_if_enabled(id).await;
+        self.bind_salesman(id, salesman_id).await
+    }
+
+
     pub fn new(repos: Arc<Repositories>) -> Self {
         Self { repos }
     }
@@ -60,6 +97,7 @@ impl UserService {
         // 已先行调用 ensure_registration_open 以保证「开关 → 验码 → 落库」
         // 的对外顺序，此处再查一次保证所有建号调用方都不漏）。
         self.ensure_registration_open().await?;
+        self.require_channel("openMobileRegister").await?;
         if mobile.len() < 6 {
             return Err(Error::Validation("手机号格式错误".into()));
         }
@@ -105,6 +143,10 @@ impl UserService {
         salesman_id: Option<i32>,
     ) -> Result<i32> {
         let user_id = self.register(mobile, password, nickname).await?;
+        self.bind_salesman(user_id, salesman_id).await
+    }
+
+    async fn bind_salesman(&self, user_id: i32, salesman_id: Option<i32>) -> Result<i32> {
         if let Some(sid) = salesman_id.filter(|&id| id > 0) {
             let svc = crate::marketing::salesman_generation::SalesmanGenerationService::new(
                 self.repos.clone(),
@@ -134,21 +176,7 @@ impl UserService {
         nickname: Option<&str>,
     ) -> Result<i32> {
         self.ensure_registration_open().await?;
-        // 邮箱注册开关 openEmailRegister（FIX3-B 后端门）：显式 0 时
-        // 拒绝邮箱注册（前端已隐藏邮箱页签）；缺行/1 保持现行行为。
-        let email_reg_raw = self
-            .repos
-            .system
-            .config_basic
-            .find_by_code("openEmailRegister")
-            .await
-            .ok()
-            .flatten();
-        if nextrade_core::models::system::switch_gate::switch_explicitly_off(
-            email_reg_raw.as_deref(),
-        ) {
-            return Err(Error::biz(400, "邮箱注册功能已关闭"));
-        }
+        self.require_channel("openEmailRegister").await?;
         let email = validate_email_basic(Some(email.trim()))?;
         // 服务端密码强度与手机注册同规（账号安全批）。
         validate_password_strength(password)?;
@@ -194,15 +222,7 @@ impl UserService {
         salesman_id: Option<i32>,
     ) -> Result<i32> {
         let user_id = self.register_by_email(email, password, nickname).await?;
-        if let Some(sid) = salesman_id.filter(|&id| id > 0) {
-            let svc = crate::marketing::salesman_generation::SalesmanGenerationService::new(
-                self.repos.clone(),
-            );
-            if let Err(e) = svc.on_user_registered(user_id, sid, "注册绑定").await {
-                tracing::warn!("注册分销绑定失败 user={user_id} salesman={sid}: {e}");
-            }
-        }
-        Ok(user_id)
+        self.bind_salesman(user_id, salesman_id).await
     }
 
     /// 生成唯一用户名（与 `member::login` 建号分支同法：`u` + 12 位
@@ -233,16 +253,20 @@ impl UserService {
     /// 账号密码登录。兼容用户名、手机号和跨境版的邮箱账号。
     pub async fn login(&self, identity: &str, password: &str) -> Result<User> {
         let users = &self.repos.member.user;
-        let user = if let Some(user) = users.find_by_mobile(identity).await? {
-            Some(user)
-        } else if let Some(user) = users.find_by_username(identity).await? {
-            Some(user)
-        } else if identity.contains('@') {
-            users.find_by_email(identity).await?
-        } else {
-            None
+        let identity = identity.trim();
+        if identity.is_empty() {
+            return Err(Error::biz(400, "请输入账号"));
         }
-        .ok_or_else(|| Error::biz(400, "账号或密码错误"))?;
+        let (user, channel) = if let Some(user) = users.find_by_mobile(identity).await? {
+            (Some(user), "openMobileLogin")
+        } else if let Some(user) = users.find_by_username(identity).await? {
+            (Some(user), "openUsernameLogin")
+        } else if identity.contains('@') {
+            (users.find_by_email(identity).await?, "openEmailLogin")
+        } else {
+            (None, "openUsernameLogin")
+        };
+        let user = user.ok_or_else(|| Error::biz(400, "账号或密码错误"))?;
         if !user.can_login() {
             return Err(Error::biz(403, "账号已被禁用"));
         }
@@ -272,6 +296,7 @@ impl UserService {
             }
             return Err(Error::biz(400, "账号或密码错误"));
         }
+        self.require_channel(channel).await?;
         account_security::note_success(cache, account_security::SCOPE_MEMBER, user.user_id).await;
         Ok(user)
     }
@@ -302,5 +327,16 @@ impl UserService {
             return Err(Error::biz(400, "余额不足"));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod signup_tests {
+    #[test]
+    fn username_cannot_look_like_a_phone_or_email() {
+        for s in ["", "abc", "12345678901", "+1234567", "x@y.com", "a bc", "abcdefghijklmnopqrstuvwxyz"] {
+            assert!(!super::valid_signup_name(s));
+        }
+        assert!(super::valid_signup_name("Jane_42"));
     }
 }

@@ -138,10 +138,13 @@ export function SecurityPage() {
         </div>
 
         <h3 style={{ margin: '28px 0 12px' }}>换绑手机 / 邮箱</h3>
+        <aside role="note" style={{ padding: '12px 14px', marginBottom: 14, fontSize: 13, lineHeight: 1.65, textAlign: 'left', color: '#315475', background: '#eff6ff', borderRadius: 10 }}>
+          <strong>账号合并说明</strong><br />手机号、邮箱和用户名绑定在同一账号下时，共用订单、余额和积分。不同账号不会自动合并，联系方式已占用时，请登录原账号。
+        </aside>
         <div className="pc2-mem-row" style={{ marginBottom: 14 }}>
           {(['mobile', 'email'] as const).map((t) => (
             <button key={t} className={`pc2-btn ${bindType === t ? '' : 'pc2-btn-ghost'}`}
-              onClick={() => { setBindType(t); setStep(1); setOldCode(''); setNewValue(''); setNewCode(''); }}>
+              onClick={() => { setBindType(t); setStep(d[t] ? 1 : 2); setOldCode(''); setNewValue(''); setNewCode(''); }}>
               {t === 'mobile' ? '换绑手机' : '换绑邮箱'}
             </button>
           ))}

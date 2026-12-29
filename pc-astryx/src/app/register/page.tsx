@@ -13,16 +13,22 @@
  * 接口：POST user/login/sendMobileCode、user/login/sendEmailCode（event=login）、
  *       POST user/regist/registAct（带 X-CSRF-Token）、GET common/csrf/create。
  */
+import { memberChannels, usernameRule, usernameHint } from '../../../../shared/memberChannels';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import VerifySlide from '../login/VerifySlide';
 import { ApiError, getCsrf, isValidEmail, postJson, saveToken, validatePassword } from '../login/auth';
 import { OauthButtons, useOauthLogin } from '@/components/oauth';
 
-type Mode = 'mobile' | 'email' | 'wechat';
+type Mode = 'username' | 'mobile' | 'email' | 'wechat';
 
 export default function RegisterPage() {
-  const [mode, setMode] = useState<Mode>('mobile');
+  const [channels, setChannels] = useState(() => memberChannels());
+  const [choice, setMode] = useState<Mode>('mobile');
+  const [username, setUsername] = useState('');
+  const mode = choice === 'wechat' || channels.registrations.some(item => item.key === choice)
+    ? choice : channels.registrations[0]?.key;
+
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -48,7 +54,11 @@ export default function RegisterPage() {
   useEffect(() => {
     fetch('/api/common/config/base', { credentials: 'include' })
       .then((r) => r.json())
-      .then((json) => setShopRegClosed(Number((json?.data ?? json)?.shopRegClosed ?? 0)))
+      .then((json) => {
+        const config = json?.data ?? json;
+        setChannels(memberChannels(config));
+        setShopRegClosed(Number(config?.shopRegClosed ?? 0));
+      })
       .catch(() => undefined);
     return () => {
       if (timer.current) clearInterval(timer.current);
@@ -180,7 +190,8 @@ export default function RegisterPage() {
     event.preventDefault();
     if (mode === 'mobile' && !/^1\d{10}$/.test(mobile.trim())) return setErr('请输入正确的手机号');
     if (mode === 'email' && !isValidEmail(email)) return setErr('请输入正确的邮箱');
-    if (!code.trim()) return setErr('请输入验证码');
+    if (mode === 'username' && !usernameRule.test(username.trim())) return setErr(usernameHint);
+    if (mode !== 'username' && !code.trim()) return setErr('请输入验证码');
     const pwdErr = validatePassword(password);
     if (pwdErr) return setErr(pwdErr);
     if (password !== confirm) return setErr('两次输入的密码不一致');
@@ -195,7 +206,11 @@ export default function RegisterPage() {
         emailCode: mode === 'email' ? code.trim() : '',
       };
       if (mode === 'mobile') body.mobile = mobile.trim();
-      else body.email = email.trim();
+      else if (mode === 'email') body.email = email.trim();
+      else if (mode === 'username') {
+        body.registType = 'username';
+        body.username = username.trim();
+      } else return;
       if (inviteCode.trim()) body.inviteCode = inviteCode.trim();
       await postJson('user/regist/registAct', body, { 'X-CSRF-Token': csrf });
       setNotice('注册成功，请登录');
@@ -206,7 +221,7 @@ export default function RegisterPage() {
     }
   };
 
-  if (shopRegClosed !== 0) {
+  if (shopRegClosed !== 0 || !mode) {
     return (
       <div className="pc2-form" style={{ alignItems: 'center', textAlign: 'center' }}>
         <h2 style={{ margin: 0 }}>系统已关闭注册</h2>
@@ -242,13 +257,17 @@ export default function RegisterPage() {
   return (
     <form className="pc2-form" onSubmit={(event) => void submit(event)}>
       <div className="pc2-tabs" style={{ marginBottom: 0 }}>
-        <a href="#" className={mode === 'mobile' ? 'on' : ''}
-          onClick={(event) => { event.preventDefault(); setMode('mobile'); setErr(''); }}>手机注册</a>
-        <a href="#" className={mode === 'email' ? 'on' : ''}
-          onClick={(event) => { event.preventDefault(); setMode('email'); setErr(''); }}>邮箱注册</a>
+        {channels.registrations.map(item => (
+          <a key={item.key} href="#" className={mode === item.key ? 'on' : ''}
+            onClick={event => { event.preventDefault(); setMode(item.key); setCode(''); setErr(''); }}>{item.label}</a>
+        ))}
       </div>
 
-      {mode === 'mobile' ? (
+      {mode === 'username' ? (
+                    <input className="pc2-input" autoComplete="username" placeholder="用户名（字母开头，4–24 位）"
+                    aria-label="用户名" maxLength={24} value={username} onChange={event => setUsername(event.target.value)} />
+                  ) : <>
+                  {mode === 'mobile' ? (
         <input className="pc2-input" placeholder="手机号码" aria-label="手机号码" autoComplete="tel"
           maxLength={11} value={mobile} onChange={(event) => setMobile(event.target.value)} />
       ) : (
@@ -263,6 +282,7 @@ export default function RegisterPage() {
           {countdown > 0 ? `${countdown}s` : '获取验证码'}
         </button>
       </div>
+                  </>}
       <input className="pc2-input" placeholder="昵称（选填）" aria-label="昵称（选填）" autoComplete="nickname"
         value={nickname} onChange={(event) => setNickname(event.target.value)} />
       <input className="pc2-input" type="password" placeholder="设置密码" aria-label="设置密码"

@@ -124,6 +124,9 @@ export default function BindMobilePhonePage() {
   return (
     <form className="pc2-form" onSubmit={(event) => void submit(event)}>
       <h2 style={{ margin: 0, textAlign: 'center' }}>绑定手机</h2>
+        <aside role="note" style={{ padding: '12px 14px', marginBottom: 14, fontSize: 13, lineHeight: 1.65, textAlign: 'left', color: '#315475', background: '#eff6ff', borderRadius: 10 }}>
+          <strong>账号合并说明</strong><br />若手机号已注册，验证后微信将关联该手机号对应的会员账号。不同会员的订单、余额和积分不会自动合并。
+        </aside>
       <div style={{ display: 'flex', gap: 8 }}>
         <select className="pc2-input" style={{ width: 110, flexShrink: 0 }} value={areaCode}
           onChange={(event) => setAreaCode(event.target.value)} aria-label="区号">

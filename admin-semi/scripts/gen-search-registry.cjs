@@ -342,7 +342,7 @@ function addFromBlock(page, text, { tab, extraLabels } = {}) {
 }
 
 const list = [...entries.values()].sort((a, b) =>
-  a.page.localeCompare(b.page) || (a.section || '').localeCompare(b.section || '') || a.id.localeCompare(b.id));
+  a.page.localeCompare(b.page, 'en') || (a.section || '').localeCompare(b.section || '', 'en') || a.id.localeCompare(b.id, 'en'));
 
 const header = `/**
  * 功能检索设置项登记（生成物，勿手改）。

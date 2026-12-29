@@ -607,7 +607,12 @@ pub struct InitConfigSettingsVO {
     /// 微信注册是否绑定手机（`wechatRegisterBindPhone`）
     pub wechat_register_bind_phone: Option<i32>,
     /// 开启邮箱注册（`openEmailRegister`）
+    pub open_mobile_register: Option<i32>,
+    pub open_mobile_login: Option<i32>,
     pub open_email_register: Option<i32>,
+    pub open_email_login: Option<i32>,
+    pub open_username_register: Option<i32>,
+    pub open_username_login: Option<i32>,
 
     // *** 商户设置 ***
     /// 是否开启个人申请（`personApplyEnabled`）
@@ -1284,6 +1289,10 @@ pub fn assemble_base(ctx: &BaseContext) -> serde_json::Map<String, serde_json::V
         "closeOrder".into(),
         Value::from(int_or(cfgs, BIZ_CLOSE_ORDER, DEFAULT_CLOSE_ORDER)),
     );
+    for key in super::switch_gate::MEMBER_CHANNELS {
+        let enabled = super::switch_gate::member_channel_enabled(key, cfgs.raw(key));
+        m.insert(key.into(), Value::from(i32::from(enabled)));
+    }
     m.insert(
         "shopRegClosed".into(),
         Value::from(int_or(cfgs, BIZ_SHOP_REG_CLOSED, DEFAULT_SHOP_REG_CLOSED)),

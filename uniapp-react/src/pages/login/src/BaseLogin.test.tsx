@@ -59,7 +59,7 @@ function renderLogin(loginType: "mobile" | "password") {
 
 beforeEach(() => {
     vi.resetAllMocks();
-    Object.assign(loginFlags, { openWechatOauth: 0, googleLoginOn: 0, facebookLoginOn: 0, twitterLoginOn: 0 });
+    Object.assign(loginFlags, { openMobileLogin: 1, openUsernameLogin: 1, openEmailLogin: 1, openWechatOauth: 0, googleLoginOn: 0, facebookLoginOn: 0, twitterLoginOn: 0 });
     Taro.removeStorageSync("URL");
     vi.mocked(csrfCreate).mockResolvedValue("fresh-csrf");
 });
@@ -154,6 +154,20 @@ describe("登录页", () => {
         fireEvent.click(screen.getByText("同意", { exact: true }));
         expect(await screen.findByRole("button", { name: "完成滑块验证" })).toBeTruthy();
         expect(screen.queryByText("同意", { exact: true })).toBeNull();
+    });
+
+    it("邮箱单独登录时隐藏短信登录", () => {
+        Object.assign(loginFlags, { openMobileLogin: 0, openUsernameLogin: 0 });
+        renderLogin("password");
+        expect(screen.getByPlaceholderText("邮箱")).toBeTruthy();
+        expect(screen.queryByText("验证码登录")).toBeNull();
+    });
+
+    it("普通登录均关闭时不显示密码表单", () => {
+        Object.assign(loginFlags, { openMobileLogin: 0, openUsernameLogin: 0, openEmailLogin: 0 });
+        renderLogin("password");
+        expect(screen.queryByPlaceholderText("请输入密码")).toBeNull();
+        expect(screen.getByText("账号登录已关闭，请使用其他登录方式")).toBeTruthy();
     });
 
     it("滑块验证通过后用新令牌重试原登录请求", async () => {

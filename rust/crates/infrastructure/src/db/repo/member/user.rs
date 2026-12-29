@@ -71,6 +71,17 @@ impl UserRepository {
 
     /// 注册插入，返回 user_id。
     pub async fn insert(&self, user: &User) -> Result<i32> {
+        // Serialize competing signups for the same case-insensitive username.
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended(lower($1), 42))")
+            .bind(&user.username)
+            .execute(&mut *tx).await.map_err(map_err)?;
+        let exists: bool = sqlx::query_scalar(
+            r#"SELECT EXISTS(SELECT 1 FROM "user" WHERE lower(username) = lower($1))"#,
+        ).bind(&user.username).fetch_one(&mut *tx).await.map_err(map_err)?;
+        if exists {
+            return Err(Error::biz(400, "该用户名已被使用"));
+        }
         let r: i32 = sqlx::query_scalar(REGISTER_INSERT_SQL)
         .bind(&user.username)
         .bind(&user.avatar)
@@ -88,9 +99,10 @@ impl UserRepository {
         .bind(&user.admin_note)
         .bind(user.status)
         .bind(user.user_type)
-        .fetch_one(&self.pool)
+        .fetch_one(&mut *tx)
         .await
         .map_err(map_err)?;
+        tx.commit().await.map_err(map_err)?;
         Ok(r)
     }
 

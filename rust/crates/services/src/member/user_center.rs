@@ -1047,6 +1047,9 @@ impl UserCenterService {
         if cached.as_deref() != Some(code.as_str()) {
             return Err(Error::biz(1001, "验证码错误或已过期"));
         }
+        if self.repos.member.user_center.exists_by_mobile(&mobile, user_id).await? {
+            return Err(Error::biz_msg("该手机号已绑定其他账号"));
+        }
         cache.del(&key).await?;
         self.repos.member.user_center.update_mobile(user_id, &mobile).await?;
         Ok(())
@@ -1062,6 +1065,9 @@ impl UserCenterService {
         let cached: Option<String> = cache.get_json(&key).await?;
         if cached.as_deref() != Some(code.as_str()) {
             return Err(Error::biz(1001, "验证码错误或已过期"));
+        }
+        if self.repos.member.user_center.exists_by_email(&email, user_id).await? {
+            return Err(Error::biz_msg("该邮箱已绑定其他账号"));
         }
         cache.del(&key).await?;
         self.repos.member.user_center.update_email(user_id, &email).await?;

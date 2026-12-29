@@ -1679,23 +1679,30 @@ const configPages: Record<string, ConfigPageDef> = {
     getApi: '/setting/config/loginSettings',
     saveApi: '/setting/config/saveLogin',
     controls: {
-      openWechatOauth: 'radio',
-      openWechatPcLogin: 'radio',
-      wechatRegisterBindPhone: 'radio',
-      openWechatRegister: 'radio',
-      wechatShareNeedLogin: 'radio',
-      wechatH5MobileLogin: 'radio',
-      wechatH5PasswordLogin: 'radio',
-      facebookLoginOn: 'radio',
-      googleLoginOn: 'radio',
-      twitterLoginOn: 'radio',
-      appleLoginOn: 'radio',
-      microsoftLoginOn: 'radio',
-      tiktokLoginOn: 'radio',
-      amazonLoginOn: 'radio',
-      paypalLoginOn: 'radio',
-      instagramLoginOn: 'radio',
-      paypalLoginSandbox: 'radio',
+      openMobileRegister: 'switch',
+      openMobileLogin: 'switch',
+      openEmailRegister: 'switch',
+      openEmailLogin: 'switch',
+      openUsernameRegister: 'switch',
+      openUsernameLogin: 'switch',
+      isOpenMobileAreaCode: 'switch',
+      openWechatOauth: 'switch',
+      openWechatPcLogin: 'switch',
+      wechatRegisterBindPhone: 'switch',
+      openWechatRegister: 'switch',
+      wechatShareNeedLogin: 'switch',
+      wechatH5MobileLogin: 'switch',
+      wechatH5PasswordLogin: 'switch',
+      facebookLoginOn: 'switch',
+      googleLoginOn: 'switch',
+      twitterLoginOn: 'switch',
+      appleLoginOn: 'switch',
+      microsoftLoginOn: 'switch',
+      tiktokLoginOn: 'switch',
+      amazonLoginOn: 'switch',
+      paypalLoginOn: 'switch',
+      instagramLoginOn: 'switch',
+      paypalLoginSandbox: 'switch',
     },
     rules: {
       openWechatPcLogin: {
@@ -2391,6 +2398,7 @@ export default function App() {
         <AutoConfigPage
           key={page}
           {...configPages[page]}
+          loginLayout={page === 'loginSetting'}
           onSaved={page === 'globalSetting' || page === 'seoSettings' ? applyGlobalSettings : undefined}
         />
       )}

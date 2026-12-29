@@ -207,6 +207,13 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
         };
     }, []);
 
+    const loginHint = [
+        configStore.openUsernameLogin !== 0 && t("用户名"),
+        configStore.openMobileLogin !== 0 && t("手机"),
+        configStore.openEmailLogin !== 0 && t("邮箱")
+    ].filter(Boolean).join("/");
+    const canRegister = configStore.shopRegClosed === 0 && (configStore.openMobileRegister !== 0
+        || configStore.openUsernameRegister === 1 || configStore.openEmailRegister === 1);
     const loginTypeTabs = useMemo(() => {
         const all = [
             {
@@ -218,17 +225,19 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                 value: "mobile"
             }
         ];
+        if (!loginHint) return [];
+        if (configStore.openMobileLogin === 0) return all.filter(tab => tab.value === "password");
         if (!isWeixinBrowser()) return all;
         const filtered = all.filter((tab) => (tab.value === "password" ? wechatLoginFlags.password === 1 : wechatLoginFlags.mobile === 1));
         // 双关兜底：两个开关都关闭时保留账号密码登录，避免出现无登录方式可用
         return filtered.length ? filtered : all.filter((tab) => tab.value === "password");
         // langCode：语言切换时重算文案
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [wechatLoginFlags, langCode]);
+    }, [wechatLoginFlags, langCode, loginHint, configStore.openMobileLogin]);
 
     // 当前登录方式被配置过滤掉时，切到剩余的第一个方式
     useEffect(() => {
-        if (!loginTypeTabs.some((tab) => tab.value === loginType)) {
+        if (loginTypeTabs.length && !loginTypeTabs.some((tab) => tab.value === loginType)) {
             onLoginTypeChange(loginTypeTabs[0].value);
         }
     }, [loginTypeTabs, loginType, onLoginTypeChange]);
@@ -529,7 +538,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
             <TigLayout needSafeBottom={false} overflow={false}>
                 <TigNavbar
                     fixed={false}
-                    rightSlot={isH5 && configStore.shopRegClosed === 0 ? (
+                    rightSlot={isH5 && canRegister ? (
                         <View className="member-register" style={loginStyleVars as any} onClick={register}>{t("注册")}</View>
                     ) : undefined}
                 />
@@ -552,6 +561,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                             ))}
                         </View>
                     )}
+                    {loginTypeTabs.length === 0 ? <View>{t("账号登录已关闭，请使用其他登录方式")}</View> : <>
                     <View key={loginType} className="form-box">
                         {loginType === "mobile" && (
                             <>
@@ -608,7 +618,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                                         onConfirm={focusSecondField}
                                         value={username}
                                         type="text"
-                                        placeholder={t(configStore.openEmailRegister === 1 ? t("用户名/手机/邮箱") : t("用户名/手机号"))}
+                                        placeholder={loginHint}
                                         placeholderClass="login-base-login-placeholder"
                                         className="text"
                                         onInput={(e) => setUsername(e.detail.value)}
@@ -667,7 +677,7 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                             <View className="item" onClick={handleReset}>
                                 {t("忘记密码")}
                             </View>
-                            {configStore.shopRegClosed === 0 && (
+                            {canRegister && (
                                 <View
                                     className="item flex"
                                     onClick={register}
@@ -678,12 +688,13 @@ export default function BaseLogin({ loginType, onLoginTypeChange, csrfToken, onC
                             )}
                         </View>
                     )}
-                    {loginType === "mobile" && configStore.shopRegClosed === 0 && (
+                    {loginType === "mobile" && canRegister && configStore.openMobileRegister !== 0 && (
                         <View className="other-row">
                             <View className="tips">{t("未注册过的账号将自动注册账号")}</View>
                         </View>
                     )}
 
+                    </>}
                     <View className="footer-row">
                         {(showWechatLogin || oauthProviders.length > 0) && (
                             <>

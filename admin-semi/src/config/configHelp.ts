@@ -100,16 +100,16 @@ export const configHelp: Record<string, Record<string, string>> = {
     "icoImg": "推荐使用高清128*128像素，格式为png或ico"
   },
   "loginSetting": {
-    "openWechatOauth": "此项设置控制是否开启微信注册及注册绑定手机，若为否将不支持开启微信注册及注册绑定手机",
-    "wechatAppSecret": "请从微信公众号后台获取，编辑完成后，点击下方提交按钮确认修改，请确保填写正确的微信AppSecret",
-    "wechatServerToken": "请从微信公众号后台获取",
-    "wechatServerSecret": "请从微信公众号后台获取，编辑完成后，点击下方提交按钮确认修改，请确保填写正确的微信服务器Secret",
-    "openWechatPcLogin": "如果选是，PC端将显示微信扫码登录。",
-    "wechatRegisterBindPhone": "微信首次登录现已统一先绑定手机号再完成注册，便于全站统一账号；本开关保留仅为兼容存量配置，不再单独决定是否绑定手机号",
-    "openWechatRegister": "如果选是，小程序端将显示一键登录；同时公众号授权登录允许新微信用户进入注册（先绑定手机号再建号，不再静默自动注册）",
-    "wechatShareNeedLogin": "开启后，用户点击分享需先登录；小程序强制分享登录可能被微信处罚，建议关闭",
-    "isOpenMobileAreaCode": "如果开启则会将区号存入数据库，请谨慎选择（开启后不建议关闭）。",
-    "usernamePrefix": "仅用在自动注册生成username时有效，参考格式：NexTrade_"
+    "openWechatOauth": "开启后可配置公众号凭据、PC 扫码登录和小程序快捷登录。",
+    "wechatAppSecret": "在微信公众号后台获取应用密钥。",
+    "wechatServerToken": "与公众号服务器配置中的 Token 保持一致。",
+    "wechatServerSecret": "填写公众号服务器配置中的消息加解密密钥。",
+    "openWechatPcLogin": "在电脑端显示微信扫码入口。",
+    "wechatRegisterBindPhone": "仅保留历史配置。微信首次注册仍需绑定手机号。",
+    "openWechatRegister": "显示小程序一键登录入口，允许新用户通过公众号授权后绑定手机号注册。",
+    "wechatShareNeedLogin": "开启后，访客需先登录才能查看分享内容。",
+    "isOpenMobileAreaCode": "允许用户选择国家或地区区号，区号将随手机号一起保存。",
+    "usernamePrefix": "仅用于系统自动生成的用户名，不影响用户自选的名称。"
   },
   "storeAmapSetting": {
     "mapProvider": "两家地图坐标系不同，切换后已保存的历史地址与门店坐标不会自动转换，在新地图上可能有 50~500 米偏移。 切换前请确认前端已同步发布对应的地图 SDK，否则新产生的定位数据同样会出现偏差。"

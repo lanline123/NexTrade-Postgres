@@ -30,6 +30,20 @@ pub fn switch_explicitly_on(raw: Option<&str>) -> bool {
     )
 }
 
+/// 普通会员认证渠道。旧站只有用户名自助注册需要显式授权。
+pub const MEMBER_CHANNELS: [&str; 6] = [
+    "openMobileRegister", "openMobileLogin", "openEmailRegister",
+    "openEmailLogin", "openUsernameRegister", "openUsernameLogin",
+];
+
+pub fn member_channel_enabled(key: &str, raw: Option<&str>) -> bool {
+    if key == "openUsernameRegister" {
+        switch_explicitly_on(raw)
+    } else {
+        MEMBER_CHANNELS.contains(&key) && !switch_explicitly_off(raw)
+    }
+}
+
 /// 积分赠送数量解析：正整数原样返回，其余（缺失/空/非法/非正）为 0。
 #[must_use]
 pub fn parse_points_amount(raw: Option<&str>) -> i32 {
@@ -41,6 +55,16 @@ pub fn parse_points_amount(raw: Option<&str>) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn member_channels_preserve_old_sites_and_allow_independent_overrides() {
+        for key in MEMBER_CHANNELS {
+            assert_eq!(member_channel_enabled(key, None), key != "openUsernameRegister");
+            assert!(!member_channel_enabled(key, Some("0")));
+            assert!(member_channel_enabled(key, Some("1")));
+        }
+        assert!(!member_channel_enabled("unknown", Some("1")));
+    }
 
     #[test]
     fn explicitly_off_only_for_zero_or_false() {

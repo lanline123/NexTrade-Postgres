@@ -20,6 +20,7 @@
  *       POST /api/user/regist/registAct
  *       GET  /api/common/csrf/create
  */
+import { memberChannels, usernameRule, usernameHint } from '../../../shared/memberChannels';
 import { guestGrant } from '@/lib/guest';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -40,7 +41,7 @@ async function getCsrf(): Promise<string> {
   return typeof json.data === 'string' ? json.data : json.data?.token || '';
 }
 
-type Mode = 'mobile' | 'email' | 'wechat';
+type Mode = 'username' | 'mobile' | 'email' | 'wechat';
 
 /** 密码可见切换的眼睛图标（纯展示，本地 state 控制） */
 function EyeIcon({ off = false }: { off?: boolean }) {
@@ -66,6 +67,7 @@ function EyeIcon({ off = false }: { off?: boolean }) {
 export default function RegisterClient({
   shopName = '万物新生',
   shopLogo = '',
+  channelConfig,
   shopRegClosed = 0,
 }: {
   /** 店铺名称（logo 缺省时展示文字），来自 common/config/base */
@@ -73,6 +75,7 @@ export default function RegisterClient({
   /** 店铺 logo（顶栏展示） */
   shopLogo?: string;
   /** 注册关闭开关（shopRegClosed）：非 0 时整页禁用注册入口、只显提示（后端 registAct 同步强制校验） */
+  channelConfig?: object | null;
   shopRegClosed?: number;
   /** 登录页装修配置（页面保留传参兼容；背景图/背景色不使用，与登录页一致） */
   decorate?: PcLoginDecorate | null;
@@ -80,7 +83,12 @@ export default function RegisterClient({
     const { t } = useTranslation();
   /** 第三方注册入口（源码 pages/member/Register.vue:192-203） */
   const { switches: oauthSwitches, start: startOauth } = useOauthLogin();
-  const [mode, setMode] = useState<Mode>('mobile');
+  const channels = memberChannels(channelConfig);
+  const [choice, setMode] = useState<Mode>('mobile');
+  const [username, setUsername] = useState('');
+  const mode = choice === 'wechat' || channels.registrations.some(item => item.key === choice)
+    ? choice : channels.registrations[0]?.key;
+
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -285,7 +293,8 @@ export default function RegisterClient({
     event.preventDefault();
     if (mode === 'mobile' && !/^1\d{10}$/.test(mobile.trim())) return setError('请输入正确的手机号');
     if (mode === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError('请输入正确的邮箱');
-    if (!code.trim()) return setError('请输入验证码');
+    if (mode === 'username' && !usernameRule.test(username.trim())) return setError(usernameHint);
+    if (mode !== 'username' && !code.trim()) return setError('请输入验证码');
     // 与后端 validate_password_strength 逐条同规（security/src/password.rs）：
     // 6–20 位、不含空白、不能全为数字/字母/符号、不能全为相同字符。
     // 此前只校验 ≥6 位，用户提交后才被后端驳回，提示往返一次才知道。
@@ -309,8 +318,12 @@ export default function RegisterClient({
         emailCode: mode === 'email' ? code.trim() : '',
       };
       if (mode === 'mobile') body.mobile = mobile.trim();
-      else body.email = email.trim();
-      body.guestGrant = guestGrant();
+      else if (mode === 'email') body.email = email.trim();
+      else if (mode === 'username') {
+        body.registType = 'username';
+        body.username = username.trim();
+      } else return;
+      if (mode !== 'username') body.guestGrant = guestGrant();
       if (inviteCode.trim()) body.inviteCode = inviteCode.trim();
 
       const response = await fetch('/api/user/regist/registAct', {
@@ -378,7 +391,7 @@ export default function RegisterClient({
 
           {/* 右栏：注册表单 / 微信扫码面板（注册关闭时整体换为关闭提示） */}
           <div className="login-card__main">
-            {shopRegClosed !== 0 ? (
+            {shopRegClosed !== 0 || !mode ? (
               <div className="login-card__wechat-panel">
                 <h2 className="login-card__title login-card__title--center">{t('系统已关闭注册')}</h2>
                 <p className="register-card__wechat-tip">{t('注册通道已关闭，如需帮助请联系客服')}</p>
@@ -410,30 +423,20 @@ export default function RegisterClient({
             ) : (
               <>
                 <div className="login-card__tabs">
-                  <button
-                    type="button"
-                    className={`login-card__tab${mode === 'mobile' ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setMode('mobile');
-                      setError('');
-                    }}
-                  >
-                    {t('手机注册')}
-                  </button>
-                  <span className="login-card__tab-sep" />
-                  <button
-                    type="button"
-                    className={`login-card__tab${mode === 'email' ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setMode('email');
-                      setError('');
-                    }}
-                  >
-                    {t('邮箱注册')}
-                  </button>
+                  {channels.registrations.map(item => (
+                    <button type="button" key={item.key}
+                      className={`login-card__tab${mode === item.key ? ' is-active' : ''}`}
+                      onClick={() => { setMode(item.key); setCode(''); setError(''); }}>
+                      {t(item.label)}
+                    </button>
+                  ))}
                 </div>
 
                 <form className="login-card__form" onSubmit={submit}>
+                  {mode === 'username' ? (
+                    <label className="login-card__field"><input className="login-card__input" autoComplete="username" placeholder="用户名（字母开头，4–24 位）"
+                    aria-label="用户名" maxLength={24} value={username} onChange={event => setUsername(event.target.value)} /></label>
+                  ) : <>
                   {mode === 'mobile' ? (
                     <label className="login-card__field">
                       <input
@@ -473,6 +476,7 @@ export default function RegisterClient({
                       {countdown > 0 ? `${countdown}s` : t('获取验证码')}
                     </button>
                   </label>
+                  </>}
 
                   <label className="login-card__field">
                     <input

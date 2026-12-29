@@ -137,6 +137,10 @@ export default function SecurityEmail() {
     return (
         <TigLayout title={t("账户安全")}>
             <View className="user-security-email-profile-edit-main">
+                <View style={{ padding: "12px 14px", margin: "12px 0", fontSize: "13px", lineHeight: 1.65, textAlign: "left", color: "#315475", background: "#eff6ff", borderRadius: "10px" }}>
+                    <View style={{ fontWeight: 600 }}>{t("账号合并说明")}</View>
+                    {t("手机号、邮箱和用户名绑定在同一账号下时，共用订单、余额和积分。不同账号不会自动合并，联系方式已占用时，请登录原账号。")}
+                </View>
                 <View className="profile-edit-content">
                     {isBind ? (
                         <>

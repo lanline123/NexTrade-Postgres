@@ -22,6 +22,7 @@
  *   确认可用才在社交区显示「联邦登录」，点击调 sso/start 跳中枢授权页，
  *   回调落地页 /federation/callback 换本站令牌；未启用时零显示零影响。
  */
+import { memberChannels } from '../../../shared/memberChannels';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
@@ -118,6 +119,7 @@ function isValidMobile(mobile: string, areaCode: string): boolean {
 export default function LoginClient({
   shopName = '万物新生',
   shopLogo = '',
+  channelConfig,
   shopRegClosed = 0,
   decorate,
 }: {
@@ -126,6 +128,7 @@ export default function LoginClient({
   /** 店铺 logo（顶栏展示） */
   shopLogo?: string;
   /** 后台注册开关：0 = 允许注册（展示注册入口） */
+  channelConfig?: object | null;
   shopRegClosed?: number;
   /** 登录页装修配置：样式 3 为当前双栏扫码版；样式 1/2 消费背景与头部配置 */
   decorate?: PcLoginDecorate | null;
@@ -144,7 +147,9 @@ export default function LoginClient({
   const legacyHeaderShadow = readFlag(decorate?.headerShadow, true);
   const legacyShowWelcome = readFlag(decorate?.showWelcome, true);
 
-  const [tab, setTab] = useState<'normal' | 'mobile'>('normal');
+  const channels = memberChannels(channelConfig);
+  const [chosenTab, setTab] = useState<'normal' | 'mobile'>('normal');
+  const tab = channels.sms ? chosenTab : 'normal';
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mobile, setMobile] = useState('');
@@ -399,7 +404,7 @@ export default function LoginClient({
             {legacyShowWelcome ? (
               <div className="pc-login-mode-header__info">
                 <span>{t('您好，欢迎光临')}{shopName}{t('！')}</span>
-                {shopRegClosed === 0 ? <Link href="/register">{t('没有账号？注册新用户！')}</Link> : null}
+                {shopRegClosed === 0 && channels.registrations.length > 0 ? <Link href="/register">{t('没有账号？注册新用户！')}</Link> : null}
               </div>
             ) : null}
           </div>
@@ -421,7 +426,7 @@ export default function LoginClient({
             </Link>
             <div className="login-card__topbar-info">
               <span className="login-card__welcome">{t('您好，欢迎光临')}{shopName}{t('！')}</span>
-              {shopRegClosed === 0 ? (
+              {shopRegClosed === 0 && channels.registrations.length > 0 ? (
                 <Link className="login-card__switch" href="/register">{t('没有账号？注册新用户！')}</Link>
               ) : null}
             </div>
@@ -487,7 +492,8 @@ export default function LoginClient({
               </div>
             ) : (
               <>
-                <div className="login-card__tabs">
+                {channels.login ? <>
+<div className="login-card__tabs">
                   <button
                     type="button"
                     className={`login-card__tab${tab === 'normal' ? ' is-active' : ''}`}
@@ -498,7 +504,7 @@ export default function LoginClient({
                   >
                     {t('密码登录')}
                   </button>
-                  <span className="login-card__tab-sep" />
+                  {channels.sms && <><span className="login-card__tab-sep" />
                   <button
                     type="button"
                     className={`login-card__tab${tab === 'mobile' ? ' is-active' : ''}`}
@@ -509,7 +515,7 @@ export default function LoginClient({
                   >
                     {t('短信登录')}
                   </button>
-                </div>
+                </>}</div>
 
                 <form className="login-card__form" onSubmit={submit}>
                   {tab === 'normal' ? (
@@ -519,8 +525,8 @@ export default function LoginClient({
                           className="login-card__input"
                           value={username}
                           onChange={(event) => setUsername(event.target.value)}
-                          placeholder={t('用户名/手机/邮箱')}
-                          aria-label={t('用户名/手机/邮箱')}
+                          placeholder={t(channels.login)}
+                          aria-label={t(channels.login)}
                           autoComplete="username"
                         />
                       </label>
@@ -596,6 +602,7 @@ export default function LoginClient({
                     {loading ? t('登录中...') : t('登录')}
                   </button>
                 </form>
+                </> : <p>账号登录已关闭，请使用其他登录方式。</p>}
 
                 <div className="login-card__foot">
                   <div className="login-card__social">
@@ -613,7 +620,7 @@ export default function LoginClient({
                   </div>
                   <div className="login-card__links">
                     {tab === 'normal' ? <Link href="/member/reset">{t('忘记密码')}</Link> : null}
-                    {shopRegClosed === 0 ? <Link href="/register">{t('免费注册')}</Link> : null}
+                    {shopRegClosed === 0 && channels.registrations.length > 0 ? <Link href="/register">{t('免费注册')}</Link> : null}
                   </div>
                 </div>
               </>
