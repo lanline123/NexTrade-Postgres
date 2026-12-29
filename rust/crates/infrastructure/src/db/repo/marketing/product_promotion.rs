@@ -10,13 +10,20 @@ use rust_decimal::Decimal;
 use sqlx::PgPool;
 use sqlx::{FromRow,Postgres, QueryBuilder};
 
-use nextrade_core::entities::{ProductGift, ProductPromotion, Promotion, UserRank};
+use nextrade_core::entities::{ProductGift, ProductPromotion, Promotion};
 use nextrade_core::models::marketing::product_promotion::{
     parse_datetime, sort_column, ConflictPageQuery, ProductPromotionListQuery, RANGE_PRODUCT,
     TIME_STATUS_FORTHCOMING, TIME_STATUS_OFF, TIME_STATUS_ON,
 };
 use nextrade_core::types::PageQuery;
 use nextrade_core::{Error, Result};
+
+// 基线库的 smallint 和升级库的 integer 统一按实体的 i32 读取。
+const PRODUCT_SELECT: &str = r#"SELECT promotion_id, promotion_name, start_time, end_time,
+    limit_user_rank, "range"::int AS "range", range_data, min_order_amount, max_order_amount,
+    promotion_type::int AS promotion_type, promotion_type_data, is_available::int AS is_available,
+    sort_order::int AS sort_order, shop_id, rules_type::int AS rules_type, unit::int AS unit
+    FROM product_promotion"#;
 
 /// `promotion` 表中由商品促销维护的类型（满减/满折/满赠）。
 pub const GAIN_TYPES: [i32; 3] = [3, 4, 5];
@@ -43,72 +50,48 @@ impl ProductPromotionRepository {
         now: i64,
         shop_id: Option<i32>,
     ) -> Result<(u64, Vec<ProductPromotion>)> {
-        let mut wh = String::from(" WHERE 1 = 1");
-        let mut binds: Vec<String> = Vec::new();
-        if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            wh.push_str(" AND promotion_name ILIKE ?");
-            binds.push(format!("%{kw}%"));
-        }
-        let types = q.promotion_types();
-        if !types.is_empty() {
-            let placeholders = vec!["?"; types.len()].join(", ");
-            wh.push_str(&format!(" AND promotion_type IN ({placeholders})"));
-            binds.extend(types.iter().map(|t| t.to_string()));
-        }
-        // 多租户：店铺账号强制过滤（见 `marketing::tenant`）
-        if let Some(shop_id) = shop_id {
-            wh.push_str(" AND shop_id = ?");
-            binds.push(shop_id.to_string());
-        }
-        // 时间状态检索（Java `PromotionTimeStatusEnum`）
-        if let Some(is_going) = q.is_going.filter(|v| *v > 0) {
-            match is_going {
-                TIME_STATUS_ON => {
-                    wh.push_str(" AND start_time <= ? AND end_time >= ?");
-                    binds.push(now.to_string());
-                    binds.push(now.to_string());
+        let filtered = |select: &str| {
+            let mut qb = QueryBuilder::<Postgres>::new(select.to_owned());
+            qb.push(" WHERE 1 = 1");
+            if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                qb.push(" AND promotion_name ILIKE ").push_bind(format!("%{kw}%"));
+            }
+            let types = q.promotion_types();
+            if !types.is_empty() {
+                qb.push(" AND promotion_type = ANY(").push_bind(types).push(")");
+            }
+            if let Some(id) = shop_id {
+                qb.push(" AND shop_id = ").push_bind(id);
+            }
+            match q.is_going {
+                Some(TIME_STATUS_ON) => {
+                    qb.push(" AND start_time <= ").push_bind(now)
+                        .push(" AND end_time >= ").push_bind(now);
                 }
-                TIME_STATUS_FORTHCOMING => {
-                    wh.push_str(" AND start_time > ?");
-                    binds.push(now.to_string());
+                Some(TIME_STATUS_FORTHCOMING) => {
+                    qb.push(" AND start_time > ").push_bind(now);
                 }
-                TIME_STATUS_OFF => {
-                    wh.push_str(" AND end_time < ?");
-                    binds.push(now.to_string());
+                Some(TIME_STATUS_OFF) => {
+                    qb.push(" AND end_time < ").push_bind(now);
                 }
                 _ => {}
             }
-        }
-        let total_sql = format!("SELECT COUNT(*) FROM product_promotion{wh}");
-        let total_sql = crate::db::to_pg_placeholders(&total_sql);
-        let mut tq = sqlx::query_as::<_, (i64,)>(&total_sql);
-        for b in &binds {
-            tq = tq.bind(b.as_str());
-        }
-        let total = tq.fetch_one(&self.pool).await.map_err(map_err)?;
+            qb
+        };
+        let total: i64 = filtered("SELECT COUNT(*) FROM product_promotion")
+            .build_query_scalar().fetch_one(&self.pool).await.map_err(map_err)?;
         let (limit, offset) = page.limit_offset();
-        let dir = if q.ascending() { "ASC" } else { "DESC" };
-        let list_sql = format!(
-            "SELECT * FROM product_promotion{wh} ORDER BY {} {dir} LIMIT $1 OFFSET $2",
-            sort_column(q.sort_field.as_deref())
-        );
-        let list_sql = crate::db::to_pg_placeholders(&list_sql);
-        let mut lq = sqlx::query_as::<_, ProductPromotion>(&list_sql);
-        for b in &binds {
-            lq = lq.bind(b.as_str());
-        }
-        let rows = lq
-            .bind(limit)
-            .bind(offset)
-            .fetch_all(&self.pool)
-            .await
-            .map_err(map_err)?;
-        Ok((total.0.max(0) as u64, rows))
+        let mut list = filtered(PRODUCT_SELECT);
+        list.push(" ORDER BY ").push(sort_column(q.sort_field.as_deref()))
+            .push(if q.ascending() { " ASC" } else { " DESC" })
+            .push(" LIMIT ").push_bind(limit).push(" OFFSET ").push_bind(offset);
+        let rows = list.build_query_as().fetch_all(&self.pool).await.map_err(map_err)?;
+        Ok((total.max(0) as u64, rows))
     }
 
     pub async fn card_rules(&self, ids: &[i32]) -> Result<Vec<ProductPromotion>> {
         sqlx::query_as::<_, ProductPromotion>(
-            "SELECT * FROM product_promotion WHERE promotion_id = ANY($1) AND is_available = 1",
+            &format!("{PRODUCT_SELECT} WHERE promotion_id = ANY($1) AND is_available = 1"),
         )
         .bind(ids)
         .fetch_all(&self.pool)
@@ -118,7 +101,7 @@ impl ProductPromotionRepository {
 
     pub async fn find_by_id(&self, id: i32) -> Result<Option<ProductPromotion>> {
         sqlx::query_as::<_, ProductPromotion>(
-            "SELECT * FROM product_promotion WHERE promotion_id = $1 LIMIT 1",
+            &format!("{PRODUCT_SELECT} WHERE promotion_id = $1 LIMIT 1"),
         )
         .bind(id)
         .fetch_optional(&self.pool)
@@ -229,10 +212,10 @@ impl ProductPromotionRepository {
         now: i32,
     ) -> Result<Vec<ProductPromotion>> {
         sqlx::query_as::<_, ProductPromotion>(
-            "SELECT * FROM product_promotion
+            &format!("{PRODUCT_SELECT}
              WHERE shop_id IN (0, $1) AND is_available = 1
                AND start_time <= $2 AND end_time >= $3
-             ORDER BY sort_order DESC, promotion_id ASC",
+             ORDER BY sort_order DESC, promotion_id ASC"),
         )
         .bind(shop_id)
         .bind(now)
@@ -244,7 +227,11 @@ impl ProductPromotionRepository {
 
     pub async fn find_promotion_row(&self, relation_id: i32) -> Result<Option<Promotion>> {
         sqlx::query_as::<_, Promotion>(
-            "SELECT \"promotion_id\", \"promotion_name\", \"start_time\", \"end_time\", \"type\", \"shop_id\", \"relation_id\", \"range\", \"range_data\", \"sku_ids\", \"is_available\", \"is_delete\", \"member_range\", \"member_marks\", \"member_scope\"::text AS \"member_scope\" FROM promotion WHERE relation_id = $1 AND type IN (3, 4, 5) LIMIT 1",
+            r#"SELECT promotion_id, promotion_name, start_time, end_time, type, shop_id,
+                relation_id, "range"::int AS "range", range_data, sku_ids,
+                is_available::int AS is_available, is_delete::int AS is_delete,
+                member_range::int AS member_range, member_marks, member_scope::text AS member_scope
+               FROM promotion WHERE relation_id = $1 AND type IN (3, 4, 5) LIMIT 1"#,
         )
         .bind(relation_id)
         .fetch_optional(&self.pool)
@@ -257,7 +244,7 @@ impl ProductPromotionRepository {
         let r: i32 = sqlx::query_scalar(
             "INSERT INTO promotion (promotion_name, start_time, end_time, type, shop_id,
                 relation_id, \"range\", range_data, is_available, member_range, member_marks, member_scope)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING promotion_id",
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb) RETURNING promotion_id",
         )
         .bind(&p.promotion_name)
         .bind(p.start_time)
@@ -281,8 +268,8 @@ impl ProductPromotionRepository {
     pub async fn update_promotion_row(&self, p: &Promotion) -> Result<u64> {
         let r = sqlx::query(
             "UPDATE promotion SET type = $1, start_time = $2, end_time = $3, promotion_name = $4,
-                is_available = 1, \"range\" = $5, range_data = $6, member_range = $7,
-                member_marks = $8, member_scope = $9
+                is_available = $11, \"range\" = $5, range_data = $6, member_range = $7,
+                member_marks = $8, member_scope = $9::jsonb
              WHERE relation_id = $10 AND type IN (3, 4, 5)",
         )
         .bind(p.r#type)
@@ -295,6 +282,7 @@ impl ProductPromotionRepository {
         .bind(&p.member_marks)
         .bind(&p.member_scope)
         .bind(p.relation_id)
+        .bind(p.is_available)
         .execute(&self.pool)
         .await
         .map_err(map_err)?;
@@ -342,7 +330,7 @@ impl ProductPromotionRepository {
         exclude_id: i32,
     ) -> Result<Vec<ProductPromotion>> {
         let mut qb: QueryBuilder<'_, Postgres> =
-            QueryBuilder::new("SELECT * FROM product_promotion WHERE 1 = 1");
+            QueryBuilder::new(format!("{PRODUCT_SELECT} WHERE 1 = 1"));
         if start_ts > 0 && end_ts > 0 {
             qb.push(" AND start_time <= ");
             qb.push_bind(end_ts);
@@ -399,7 +387,7 @@ impl ProductPromotionRepository {
             "DESC"
         };
         let mut qb: QueryBuilder<'_, Postgres> =
-            QueryBuilder::new("SELECT * FROM product_promotion WHERE is_available = 1");
+            QueryBuilder::new(format!("{PRODUCT_SELECT} WHERE is_available = 1"));
         self.push_conflict_filters(&mut qb, q);
         qb.push(format!(
             " ORDER BY {} {dir} LIMIT ",
@@ -448,8 +436,8 @@ impl ProductPromotionRepository {
     // ————————————————————— 配置 / 赠品 —————————————————————
 
     /// 会员等级列表（Java `userRankService.getUserRank()`）。
-    pub async fn rank_list(&self) -> Result<Vec<UserRank>> {
-        sqlx::query_as::<_, UserRank>("SELECT * FROM user_rank ORDER BY rank_id ASC")
+    pub async fn rank_list(&self) -> Result<Vec<(i32, String)>> {
+        sqlx::query_as("SELECT rank_id, rank_name FROM user_rank ORDER BY rank_id ASC")
             .fetch_all(&self.pool)
             .await
             .map_err(map_err)
@@ -530,6 +518,65 @@ fn map_err(e: sqlx::Error) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[ignore = "requires TEST_DATABASE_URL pointing to PostgreSQL"]
+    async fn filtered_promotion_pages() {
+        let pool = sqlx::postgres::PgPoolOptions::new().max_connections(1)
+            .connect(&std::env::var("TEST_DATABASE_URL").unwrap()).await.unwrap();
+        sqlx::raw_sql(r#"CREATE TEMP TABLE product_promotion (
+            promotion_id int, promotion_name text, start_time int, end_time int,
+            limit_user_rank text DEFAULT '', "range" smallint DEFAULT 0, range_data text DEFAULT '',
+            min_order_amount numeric DEFAULT 0, max_order_amount numeric DEFAULT 0,
+            promotion_type smallint, promotion_type_data text DEFAULT '[]',
+            is_available smallint DEFAULT 1, sort_order smallint DEFAULT 50,
+            shop_id int, rules_type smallint DEFAULT 1, unit smallint DEFAULT 1);
+            INSERT INTO product_promotion
+                (promotion_id, promotion_name, start_time, end_time, promotion_type, shop_id)
+            VALUES (1,'Sale',10,20,1,7),(2,'Sale',10,20,2,7),(3,'Sale',10,20,3,7),
+                   (4,'Sale',10,20,1,8),(5,'Sale',1,9,1,7),(6,'Other',10,20,1,7);"#)
+            .execute(&pool).await.unwrap();
+        let repo = ProductPromotionRepository::new(pool);
+        let mut q = ProductPromotionListQuery {
+            promotion_type: Some("1,2".into()), ..Default::default()
+        };
+        let page = PageQuery { page: 2, page_size: 1 };
+        assert_eq!(repo.paginate(&q, &page, 10, None).await.unwrap().0, 5);
+        q.keyword = Some("sale".into());
+        q.is_going = Some(TIME_STATUS_ON);
+        let (total, rows) = repo.paginate(&q, &page, 10, Some(7)).await.unwrap();
+        assert_eq!(total, 2);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].promotion_id, 1);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires TEST_DATABASE_URL pointing to PostgreSQL"]
+    async fn promotion_editor_round_trip() {
+        let pool = sqlx::postgres::PgPoolOptions::new().max_connections(1)
+            .connect(&std::env::var("TEST_DATABASE_URL").unwrap()).await.unwrap();
+        sqlx::raw_sql(r#"CREATE TEMP TABLE user_rank (rank_id int, rank_name text);
+            INSERT INTO user_rank VALUES (1, 'VIP');
+            CREATE TEMP TABLE promotion (
+                promotion_id serial, promotion_name text, start_time int, end_time int,
+                type int, shop_id int, relation_id int, "range" smallint, range_data text,
+                sku_ids text, is_available smallint, is_delete smallint, member_range smallint,
+                member_marks text, member_scope jsonb);"#)
+            .execute(&pool).await.unwrap();
+        let repo = ProductPromotionRepository::new(pool);
+        assert_eq!(repo.rank_list().await.unwrap(), vec![(1, "VIP".to_string())]);
+        let mut row = Promotion {
+            relation_id: Some(7), r#type: 3, is_available: Some(0),
+            member_scope: Some(r#"{"scope":1}"#.into()), ..Default::default()
+        };
+        repo.insert_promotion_row(&row).await.unwrap();
+        row.promotion_name = "Sale".to_string();
+        repo.update_promotion_row(&row).await.unwrap();
+        let saved = repo.find_promotion_row(7).await.unwrap().unwrap();
+        assert_eq!(saved.promotion_name, "Sale");
+        assert_eq!(saved.is_available, Some(0));
+        assert!(saved.member_scope.is_some());
+    }
 
     #[test]
     fn insert_and_update_placeholder_counts() {

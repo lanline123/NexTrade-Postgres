@@ -355,10 +355,7 @@ impl ProductPromotionService {
             .rank_list()
             .await?
             .into_iter()
-            .map(|r| RankVO {
-                rank_id: r.rank_id,
-                rank_name: r.rank_name,
-            })
+            .map(|(rank_id, rank_name)| RankVO { rank_id, rank_name })
             .collect();
         Ok(ProductPromotionConfigVO {
             promotion_status,
@@ -462,7 +459,7 @@ impl ProductPromotionService {
             range: Some(entity.range),
             range_data: Some(entity.range_data.clone()),
             sku_ids: None,
-            is_available: Some(1),
+            is_available: Some(entity.is_available),
             is_delete: None,
             member_range: dto.member_range.unwrap_or(0),
             member_marks: dto.member_marks.as_deref().map(int_list_json),

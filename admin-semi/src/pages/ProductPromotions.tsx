@@ -342,9 +342,13 @@ function SortEditor({ row, onSaved }: { row: PromotionRow; onSaved: () => void }
         </div>
       }
     >
-      <span className="promo-sort-edit" title={t('点击修改排序')} onClick={() => setVisible(true)}>
+      <button type="button" className="promo-sort-edit" title={t('点击修改排序')} onClick={() => {
+        setValue(Number(row.sortOrder ?? 50));
+        setVisible(true);
+      }}>
+        <span className="promo-mobile-label">{t('排序')}</span>
         {row.sortOrder ?? 50}
-      </span>
+      </button>
     </Popover>
   );
 }
@@ -568,8 +572,40 @@ function StepTableField({
   );
 }
 
+function RuleSummary({ row }: { row: PromotionRow }) {
+  const { t } = useI18n();
+  const steps = row.promotionTypeData ?? [];
+  if (!steps.length) return <span className="promo-rule-summary promo-muted">{t('暂无规则')}</span>;
+  const describe = (step: PromotionStep) => {
+    const threshold = row.rulesType === 0 ? t('每满') : t('满');
+    const unit = row.unit === 1 ? t(AMOUNT_UNIT) : t('件');
+    const benefit = row.promotionType === 2
+      ? t('打') + step.reduce + t('折')
+      : t('减') + step.reduce + t(AMOUNT_UNIT);
+    return isEmptyInput(step.minAmount) || isEmptyInput(step.reduce)
+      ? t('规则不完整')
+      : threshold + Number(step.minAmount) + unit + ' ' + benefit;
+  };
+  return (
+    <div className="promo-rule-summary">
+      <strong>{describe(steps[0])}</strong>
+      {steps.length > 1 && (
+        <Popover trigger="click" position="bottomLeft" content={
+          <ol className="promo-tiers">{steps.map((step, i) => <li key={i}>{describe(step)}</li>)}</ol>
+        }>
+          <Button size="small" theme="borderless" icon={<IconChevronDown />} iconPosition="right">
+            {t('共{count}档', { count: steps.length })}
+          </Button>
+        </Popover>
+      )}
+    </div>
+  );
+}
+
 export default function ProductPromotions() {
   const { t } = useI18n();
+  const [loadingDetail, setLoadingDetail] = useState<number | null>(null);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [statusOptions, setStatusOptions] = useState<Array<{ label: string; value: number }>>([]);
   const [rankOptions, setRankOptions] = useState<Array<{ label: string; value: number }>>([]);
@@ -610,23 +646,28 @@ export default function ProductPromotions() {
   };
 
   const openEdit = async (row: PromotionRow) => {
+    if (loadingDetail !== null) return;
+    setLoadingDetail(row.promotionId);
+    let detail: Record<string, any> | null;
+    try {
+      detail = await apiGet('/promotion/productPromotion/detail', { id: row.promotionId });
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('活动详情加载失败') });
+      return;
+    } finally {
+      setLoadingDetail(null);
+    }
+    if (!detail) {
+      Toast.warning({ content: t('活动不存在') });
+      reload();
+      return;
+    }
+    const merged = { ...buildDefaultForm(), ...row, ...detail };
+    merged.sendUserTarget = detail.sendUserTarget ?? detail.memberAudience ?? EMPTY_SEND_USER_TARGET;
     setDrawerMode('edit');
     setEditingId(row.promotionId);
-    setEditingRecord(row);
-    setEditingStatus(row.productStatus || '');
-    let merged: Record<string, any> = { ...buildDefaultForm(), ...row };
-    try {
-      const detail = await apiGet<Record<string, any>>('/promotion/productPromotion/detail', {
-        id: row.promotionId,
-      });
-      if (detail) {
-        merged = { ...buildDefaultForm(), ...row, ...detail };
-        setEditingRecord({ ...row, ...detail } as PromotionRow);
-        setEditingStatus(String(detail.productStatus || row.productStatus || ''));
-      }
-    } catch {
-      // 详情拉取失败时退回行数据（旧版 fetchActivity 的容错口径）
-    }
+    setEditingRecord(merged);
+    setEditingStatus(merged.productStatus || '');
     if (!Array.isArray(merged.promotionTypeData) || !merged.promotionTypeData.length) {
       merged.promotionTypeData = [{ minAmount: undefined, reduce: undefined }];
     }
@@ -635,6 +676,7 @@ export default function ProductPromotions() {
   };
 
   const updateField = async (row: PromotionRow, field: string, val: unknown) => {
+    setUpdatingId(row.promotionId);
     try {
       await apiPost('/promotion/productPromotion/updateField', {
         id: row.promotionId,
@@ -645,6 +687,7 @@ export default function ProductPromotions() {
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('修改失败') });
     } finally {
+      setUpdatingId(null);
       reload();
     }
   };
@@ -700,10 +743,10 @@ export default function ProductPromotions() {
         if (isEmptyInput(row.reduce)) return t('请输入折扣');
         const reduce = Number(row.reduce);
         if (reduce < 0.1 || reduce > 9.9) return t('折扣范围为0.1-9.9');
-      } else if (unit === 1) {
+      } else {
         if (isEmptyInput(row.reduce)) return t('请输入金额数');
         const reduce = Number(row.reduce);
-        if (reduce >= minAmount) return t('应小于门槛金额');
+        if (unit === 1 && reduce >= minAmount) return t('应小于门槛金额');
         if (reduce < 0.01 || reduce > 99999) return t('输入范围为0.01-99999');
       }
     }
@@ -722,6 +765,10 @@ export default function ProductPromotions() {
     }
     if (!payload.startTime || !payload.endTime) {
       Toast.warning({ content: t('请选择活动时间') });
+      return;
+    }
+    if (payload.endTime <= payload.startTime) {
+      Toast.warning({ content: t('结束时间须晚于开始时间') });
       return;
     }
     const stepsError = validateSteps(payload);
@@ -750,9 +797,8 @@ export default function ProductPromotions() {
       rangeData: range === 0 ? [] : rangeData,
       limitUserRank: Array.isArray(payload.limitUserRank) ? payload.limitUserRank.map(Number) : [],
       sendUserTarget: (payload.sendUserTarget as Record<string, any>) || EMPTY_SEND_USER_TARGET,
-      // 旧 Info.vue 提交口径：会员标记未启用，统一按全部会员处理
-      memberRange: 0,
-      memberMarks: [],
+      memberRange: drawerInitial.memberRange ?? 0,
+      memberMarks: drawerInitial.memberMarks ?? [],
     };
     setSaving(true);
     try {
@@ -819,7 +865,7 @@ export default function ProductPromotions() {
                   onChange={(next: string) => formApi?.setValue('promotionName', next)}
                   dataId={editingId ?? 0}
                   dataType={4}
-                  maxlength={60}
+                  maxlength={50}
                   placeholder={t('请输入活动名称')}
                 />
               ),
@@ -929,27 +975,50 @@ export default function ProductPromotions() {
         },
       ],
     };
-  }, [drawerMode, rankOptions, editingStatus, t]);
+  }, [drawerMode, editingId, rankOptions, editingStatus, t]);
 
   const columns: ColumnConfig<PromotionRow>[] = [
     {
       title: '活动名称',
       dataIndex: 'promotionName',
-      width: 200,
-      render: (value: string) => <span>{value || '--'}</span>,
+      width: 230,
+      render: (value: string, row) => (
+        <div className="promo-identity">
+          <span className={row.promotionType === 2 ? 'promo-mark discount' : 'promo-mark'}>
+            {row.promotionType === 2 ? t('折') : t('减')}
+          </span>
+          <div>
+            <button className="promo-name" type="button" onClick={() => openEdit(row)}>
+              {value || '—'}
+            </button>
+            <div className="promo-muted">
+              {row.promotionTypeName} · {row.range === 3 ? t('指定商品') : row.range === 4 ? t('排除指定商品') : t('全部商品')}
+            </div>
+          </div>
+        </div>
+      ),
     },
     {
-      title: '活动类型',
-      dataIndex: 'promotionTypeName',
-      width: 100,
-      render: (value: string) => <span>{value || '-'}</span>,
+      title: '优惠规则',
+      dataIndex: 'promotionTypeData',
+      width: 182,
+      render: (_, row) => <RuleSummary row={row} />,
     },
-    { title: '起始日期', dataIndex: 'startTime', width: 170 },
-    { title: '截止日期', dataIndex: 'endTime', width: 170 },
+    {
+      title: '活动时间',
+      dataIndex: 'startTime',
+      width: 185,
+      render: (_, row) => (
+        <div className="promo-period">
+          <div>{row.startTime || '—'}</div>
+          <div>{row.endTime || '—'}</div>
+        </div>
+      ),
+    },
     {
       title: '排序',
       dataIndex: 'sortOrder',
-      width: 100,
+      width: 72,
       render: (_: unknown, row: PromotionRow) => <SortEditor row={row} onSaved={reload} />,
     },
     {
@@ -965,24 +1034,40 @@ export default function ProductPromotions() {
       dataIndex: 'isAvailable',
       width: 100,
       render: (value: number, row: PromotionRow) => (
-        <Switch
-          checked={Number(value) === 1}
-          onChange={(next) => updateField(row, 'isAvailable', next ? 1 : 0)}
-        />
+        <>
+          <span className="promo-mobile-label">{t('启用')}</span>
+          <Switch
+            aria-label={t('启用活动') + row.promotionName}
+            loading={updatingId === row.promotionId}
+            disabled={updatingId !== null}
+            checked={Number(value) === 1}
+            onChange={(next) => updateField(row, 'isAvailable', next ? 1 : 0)}
+          />
+        </>
       ),
     },
   ];
 
   return (
     <div className="product-promotions-page">
+      <header className="promo-heading">
+        <div>
+          <h2>{t('满减活动')}</h2>
+          <p>{t('按消费金额或购买件数设置满减、满折优惠')}</p>
+        </div>
+        <Button theme="solid" type="primary" icon={<IconPlus />} disabled={loadingDetail !== null} onClick={openCreate}>
+          {t('新增满减活动')}
+        </Button>
+      </header>
       <ListPage<PromotionRow>
-        key={reloadKey}
+        reloadVersion={reloadKey}
+        rowSelectable={(row) => row.isAvailable !== 1}
         api="/promotion/productPromotion/list"
         rowKey="promotionId"
         pageSize={10}
         selectable
         query={LIST_QUERY}
-        actionWidth={110}
+        actionWidth={125}
         filters={[
           {
             field: 'keyword',
@@ -1004,11 +1089,6 @@ export default function ProductPromotions() {
             : []),
         ]}
         columns={columns}
-        toolbarExtra={
-          <Button theme="solid" type="primary" icon={<IconPlus />} onClick={openCreate}>
-            {t('新增满减活动')}
-          </Button>
-        }
         batchActions={(rows, clear) => (
           <Button
             size="small"
@@ -1038,10 +1118,13 @@ export default function ProductPromotions() {
         )}
         rowActions={(row) => (
           <Space spacing={2}>
-            <Button theme="borderless" size="small" onClick={() => openEdit(row)}>
+            <Button theme="borderless" size="small" loading={loadingDetail === row.promotionId} onClick={() => openEdit(row)}>
               {t('编辑')}
             </Button>
-            <Button theme="borderless" type="danger" size="small" onClick={() => deletePromotion(row)}>
+            <Button theme="borderless" type="danger" size="small"
+              disabled={row.isAvailable === 1}
+              title={row.isAvailable === 1 ? t('请先停用活动') : undefined}
+              onClick={() => deletePromotion(row)}>
               {t('删除')}
             </Button>
           </Space>

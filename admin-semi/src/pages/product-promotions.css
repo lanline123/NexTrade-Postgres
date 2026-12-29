@@ -130,3 +130,163 @@
   color: var(--semi-color-text-2);
   font-size: 12px;
 }
+
+.product-promotions-page {
+  min-width: 0;
+  color: var(--semi-color-text-0);
+}
+.promo-heading, .promo-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.promo-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 4px 0 20px;
+}
+.promo-heading h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: .02em;
+}
+.promo-heading p, .promo-muted {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--semi-color-text-2);
+}
+.product-promotions-page .framework-list {
+  border-radius: 14px;
+}
+.promo-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--semi-color-primary-light-default);
+  color: var(--semi-color-primary);
+  font-size: 17px;
+  font-weight: 650;
+}
+.promo-mark.discount {
+  background: rgba(136, 92, 238, .12);
+  color: rgb(var(--semi-violet-5));
+}
+.promo-name, .promo-sort-edit {
+  padding: 0;
+  border: 0;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: color .16s;
+}
+.promo-name {
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.promo-name:hover, .promo-sort-edit:hover {
+  color: var(--semi-color-primary);
+}
+.promo-rule-summary {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+}
+.promo-rule-summary strong {
+  font-weight: 600;
+  white-space: normal;
+}
+.promo-rule-summary .semi-button {
+  padding: 0;
+}
+.promo-tiers {
+  margin: 12px 20px;
+  padding-left: 16px;
+  line-height: 2;
+}
+.promo-period {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.8;
+  font-size: 13px;
+  color: var(--semi-color-text-1);
+  border-left: 1px solid var(--semi-color-border);
+}
+.promo-period div::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin: 0 8px 1px -4px;
+  background: var(--semi-color-primary);
+}
+.promo-period div:last-child::before {
+  background: var(--semi-color-text-3);
+}
+.promo-mobile-label { display: none; }
+@media (max-width: 680px) {
+  .promo-heading { margin-bottom: 14px; }
+  .promo-heading h2 { font-size: 19px; }
+  .promo-heading p { display: none; }
+  .product-promotions-page .table-toolbar,
+  .product-promotions-page .framework-query { flex-wrap: wrap; gap: 8px; }
+  .promo-step-table { overflow-x: auto; }
+  .promo-step-row, .promo-step-head { min-width: 540px; }
+  .promo-mobile-label { display: inline; margin-right: 6px; color: var(--semi-color-text-2); }
+  .product-promotions-page .table-toolbar {
+    position: relative;
+  }
+  .product-promotions-page .framework-tools {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+  }
+  .product-promotions-page .semi-table-container table {
+    width: 100% !important;
+    min-width: 0 !important;
+    display: block;
+  }
+  .product-promotions-page :is(colgroup, .semi-table-thead) {
+    display: none;
+  }
+  .product-promotions-page .semi-table-tbody {
+    display: block;
+  }
+  .product-promotions-page tr:has(.promo-identity) {
+    display: grid;
+    grid-template-columns: 24px 1fr auto;
+    grid-template-areas:
+      "select identity identity"
+      "rule rule status"
+      "period period sort"
+      "toggle toggle actions";
+    gap: 10px 6px;
+    padding: 14px 0;
+    border-top: 1px solid var(--semi-color-border);
+    align-items: center;
+  }
+  .product-promotions-page tr:has(.promo-identity) > td {
+    display: block;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    position: static !important;
+    box-shadow: none !important;
+    background: transparent !important;
+  }
+  .product-promotions-page tr:has(.promo-identity) > td::after { display: none; }
+  .product-promotions-page td:has(.promo-identity) { grid-area: identity; }
+  .product-promotions-page td:has(.promo-rule-summary) { grid-area: rule; }
+  .product-promotions-page td:has(.promo-period) { grid-area: period; padding-left: 4px; }
+  .product-promotions-page .promo-period { margin-left: 4px; }
+  .product-promotions-page td:has(.promo-sort-edit) { grid-area: sort; text-align: right; }
+  .product-promotions-page td:has(.semi-tag) { grid-area: status; text-align: right; }
+  .product-promotions-page td:has(.semi-switch) { grid-area: toggle; }
+  .product-promotions-page tr:has(.promo-identity) td:last-child { grid-area: actions; }
+  .product-promotions-page .promo-rule-summary { display: flex; align-items: center; flex-wrap: wrap; }
+}
