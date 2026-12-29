@@ -206,6 +206,10 @@ export default function OfflinePayment() {
     };
 
     const redirectToOrderDetail = async () => {
+        if (!Taro.getStorageSync("token")) {
+            await Taro.redirectTo({ url: "/pages/order/guestOrders" });
+            return;
+        }
         let url = `/pages/user/order/info?id=${orderId}`;
         try {
             const order: any = await getOrder({ id: orderId });

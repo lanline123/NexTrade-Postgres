@@ -58,17 +58,18 @@ pub struct OptionalUser(pub Option<AuthUser>);
 
 /// 订单支付域路由（挂载于 `/api` 下，自带可选登录中间件）。
 pub fn routes(state: &PublicState) -> Router<PublicState> {
+    payment_routes()
+        .route("/order/pay/paymentList", get(payment_list))
+        .layer(middleware::from_fn_with_state(state.jwt.clone(), optional_auth))
+}
+
+pub(crate) fn payment_routes() -> Router<PublicState> {
     Router::new()
         .route("/order/pay/index", get(index))
-        .route("/order/pay/paymentList", get(payment_list))
         .route("/order/pay/getPayLog", get(get_pay_log))
         .route("/order/pay/checkStatus", get(check_status))
         .route("/order/pay/create", get(create))
         .route("/order/pay/createDepositPayment", get(create_deposit_payment))
-        .layer(middleware::from_fn_with_state(
-            state.jwt.clone(),
-            optional_auth,
-        ))
 }
 
 /// 本模块已实现路由（覆盖率统计，完整契约路径）。
@@ -120,7 +121,7 @@ async fn optional_auth(
 }
 
 /// 客户端类型头 `X-Client-Type`（Java `HeaderUtils.getClientType`）。
-pub(super) fn client_type(req_headers: &axum::http::HeaderMap) -> String {
+pub(crate) fn client_type(req_headers: &axum::http::HeaderMap) -> String {
     let raw = req_headers
         .get("x-client-type")
         .and_then(|v| v.to_str().ok())
@@ -153,16 +154,16 @@ fn user_id(user: &OptionalUser) -> Option<i32> {
     user.0.as_ref().map(|u| u.id)
 }
 
-async fn payment_list(
+pub(crate) async fn payment_list(
     State(state): State<PublicState>,
     Extension(user): Extension<OptionalUser>,
     headers: axum::http::HeaderMap,
 ) -> ApiResult<PayIndexVO> {
-    ok(state
-        .payment
-        .pay
-        .payment_list(user_id(&user), &client_type(&headers))
-        .await?)
+    let mut data = state.payment.pay.payment_list(user_id(&user), &client_type(&headers)).await?;
+    if user.0.as_ref().is_some_and(|u| u.admin_type.as_deref() == Some("guest")) {
+        data.payment_list.retain(|code| !matches!(code.as_str(), "balance" | "applepay"));
+    }
+    ok(data)
 }
 
 async fn index(
@@ -171,11 +172,11 @@ async fn index(
     headers: axum::http::HeaderMap,
     Query(q): Query<PayIndexQuery>,
 ) -> ApiResult<PayIndexVO> {
-    ok(state
-        .payment
-        .pay
-        .index(&q, user_id(&user), &client_type(&headers))
-        .await?)
+    let mut data = state.payment.pay.index(&q, user_id(&user), &client_type(&headers)).await?;
+    if user.0.as_ref().is_some_and(|u| u.admin_type.as_deref() == Some("guest")) {
+        data.payment_list.retain(|code| !matches!(code.as_str(), "balance" | "applepay"));
+    }
+    ok(data)
 }
 
 async fn get_pay_log(

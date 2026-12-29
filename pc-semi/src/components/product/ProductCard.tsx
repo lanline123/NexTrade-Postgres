@@ -22,6 +22,7 @@
  *         （本站在售为零售口径，价格统一取 productPrice）。
  */
 
+import { guestEnabled } from '@/lib/guest';
 import { productHref } from '@/lib/link';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -177,7 +178,7 @@ export default function ProductCard({
     event.stopPropagation();
     if (adding || !product.productId) return;
     // 未登录先跳登录（带回跳）：此前直接调接口、只弹后端报错文案，与首页装修加购口径不一致（2026-11-22 体检修复）
-    if (typeof window !== 'undefined' && !window.localStorage.getItem('accessToken')) {
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('accessToken') && !(await guestEnabled())) {
       const redirect = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
       window.location.href = `/login?redirect=${redirect}`;
       return;

@@ -1,3 +1,4 @@
+import ServiceIcon from "./decorateEditorH5/modules/member/myService/ServiceIcon";
 import ServiceList from "./decorateEditorH5/modules/member/myService/ServiceList";
 import { memberServices, serviceVisible } from "../../../shared/memberServices";
 import { useEffect, useState } from 'react';
@@ -748,7 +749,9 @@ export function MobileUserDecorate() {
             <div style={{ marginTop: 12, display: 'grid', gridTemplateColumns: menuModule.menuType === 2 ? 'repeat(3,1fr)' : 'repeat(4,1fr)', gap: 8 }}>
               {services.filter(serviceVisible).map((item: any, index: number) => (
                 <div key={index} style={{ background: '#fff', borderRadius: 6, padding: '10px 4px', textAlign: 'center', fontSize: 12 }}>
-                  {item.picUrl ? <img src={item.picUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} /> : <div style={{ width: 22, height: 22, margin: '0 auto', background: '#eef1f5', borderRadius: 4 }} />}
+                  {item.picUrl ? <img src={item.picUrl} alt="" style={{ width: 22, height: 22, objectFit: 'contain' }} /> : (
+                    <div style={{ width: 22, height: 22, margin: '0 auto', color: '#3475db' }}><ServiceIcon item={item} /></div>
+                  )}
                   <div style={{ marginTop: 6 }}>{item.picTitle || t('服务')}</div>
                 </div>
               ))}

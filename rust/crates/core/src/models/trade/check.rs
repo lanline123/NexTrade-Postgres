@@ -112,6 +112,9 @@ pub fn parse_sku_data(raw: Option<&str>) -> serde_json::Value {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OrderCheckParam {
+    /// 仅允许服务端从游客路由注入。
+    #[serde(skip)]
+    pub guest_checkout: bool,
     /// 链接送礼由领取人定址，试算时不能套用买家的默认地址。
     pub is_gift_order: Option<bool>,
     pub user_id: Option<i32>,

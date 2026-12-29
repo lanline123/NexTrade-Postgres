@@ -111,7 +111,7 @@ export default function Pay() {
             });
             setTimeout(function () {
                 redirect({
-                    url: "/pages/user/order/list",
+                    url: (Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders"),
                     mode: "redirectTo"
                 });
             }, 1500);
@@ -205,7 +205,7 @@ export default function Pay() {
                 settlePayment(() => {
                     Taro.showToast({ title: t("支付已超时"), duration: 1500, icon: "none" });
                     redirect({
-                        url: typeText === "recharge" ? "/pages/user/account/index" : "/pages/user/order/list",
+                        url: typeText === "recharge" ? "/pages/user/account/index" : (Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders"),
                         mode: "redirectTo"
                     });
                 });
@@ -485,7 +485,7 @@ export default function Pay() {
                     Taro.showToast({ title: t("支付失败"), duration: 1500, icon: "none" });
                     setTimeout(() => {
                         redirect({
-                            url: typeText === "recharge" ? "/pages/user/account/index" : "/pages/user/order/list",
+                            url: typeText === "recharge" ? "/pages/user/account/index" : (Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders"),
                             mode: "redirectTo"
                         });
                     }, 1500);

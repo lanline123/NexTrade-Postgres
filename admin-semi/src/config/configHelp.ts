@@ -36,6 +36,7 @@ export const configHelp: Record<string, Record<string, string>> = {
     "invoiceTaxRate": "含税价内分离税额的税率，默认 0.13（13%）"
   },
   "baseOrderManage": {
+    "isGuestCheckout": "允许未登录访客加购和结算。每次下单须填写手机号或邮箱并设置独立查询密码。关闭后仍可查询和支付已有订单。开启登录看价或认证看价时游客不可购买。",
     "autoCancelOrderMinute": "未支付的订单会自动取消，请填写分钟，比如10则代表10分钟未付款则取消订单，为0或空则不限制",
     "orderRescheduleMaxCount": "买家每单每类（预约/自提分开计）最多改约次数，默认3，填0关闭改约",
     "orderRescheduleDeadlineHours": "原时段开始前多少小时截止改约，默认2，填0表示原时段开始前均可改",

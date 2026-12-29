@@ -1,3 +1,4 @@
+import { guestPage } from "./guest";
 import Taro from "@tarojs/taro";
 
 import { useConfigStore } from "@/store/config";
@@ -59,7 +60,7 @@ export function hasPermission(url: string): boolean {
         normalized = normalized.slice("/mobile".length);
     }
     // 在白名单中或有token，直接放行
-    if (whiteList.indexOf(normalized) !== -1 || Taro.getStorageSync("token") || token) {
+    if (whiteList.indexOf(normalized) !== -1 || guestPage(normalized) || Taro.getStorageSync("token") || token) {
         return true;
     }
     return false;

@@ -13,6 +13,7 @@ export default defineAppConfig({
         "pages/productCate/index",
         "pages/cart/index",
         "pages/order/check",
+        "pages/order/guestOrders",
         "pages/order/giftClaim",
         "pages/fulfill/index",
         "pages/cartJump/index",

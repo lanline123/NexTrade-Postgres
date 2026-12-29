@@ -31,6 +31,7 @@ export const configLabels: Record<string, string> = {
   "productCommentEnabled": "是否开启商品评价",
   "anonymousCommentEnabled": "是否开启匿名评价",
   "autoDeliveryDays": "发货后自动确认收货时间",
+  "isGuestCheckout": "游客购买模式",
   "virtualOrderAutoDeliver": "虚拟商品自动发货",
   "autoCancelOrderMinute": "未付款订单",
   "orderRescheduleMaxCount": "改约次数上限",

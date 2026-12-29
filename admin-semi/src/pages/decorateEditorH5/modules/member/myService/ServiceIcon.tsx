@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Camera, CircleHelp, Coins, Gift, LayoutGrid, MapPin, MessagesSquare, ReceiptText, Share2, UserRound, UsersRound } from "lucide-react";
-import { serviceMatches, type MemberService } from "../../../../../../../shared/memberServices";
+import { Camera, CircleHelp, Coins, FileSearch, Gift, LayoutGrid, MapPin, MessagesSquare, ReceiptText, Share2, UserRound, UsersRound } from "lucide-react";
+import { guestOrderService, serviceMatches, type MemberService } from "../../../../../../../shared/memberServices";
 import { imageFormat } from "../../../shared/format";
 
 const icons = new Map([
@@ -12,7 +12,8 @@ export default function ServiceIcon({ item }: { item: MemberService }) {
     const src = imageFormat(item.picUrl || item.picThumb);
     const [failed, setFailed] = useState("");
     if (src && failed !== src) return <img alt="" draggable={false} src={src} onError={() => setFailed(src)} />;
-    const Icon = serviceMatches(item, "我收到的礼物", "/pages/user/giftReceived") ? Gift
+    const Icon = serviceMatches(item, guestOrderService.picTitle, guestOrderService.picLink) ? FileSearch
+        : serviceMatches(item, "我收到的礼物", "/pages/user/giftReceived") ? Gift
         : serviceMatches(item, "我的买家秀", "/pages/buyerShow/myList") ? Camera : icons.get(item.picTitle || "") || LayoutGrid;
     return <Icon size="78%" strokeWidth={1.8} aria-hidden />;
 }

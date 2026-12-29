@@ -960,7 +960,7 @@ async fn order_pickup_shipment(
 /// 结算 `build_delivery_option`，出参 `{deliveryType, deliveryProducts,
 /// pickupProducts, shopDeliveryProducts, ...}`；未登录/无勾选回空
 /// 对象，前端回退直进结算页。
-async fn delivery_options(
+pub(crate) async fn delivery_options(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
 ) -> ApiResult<Value> {

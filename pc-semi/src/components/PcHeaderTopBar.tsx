@@ -365,6 +365,7 @@ export default function PcHeaderTopBar({
           {/* 右侧：购物车 / 消息与订单 / 站点导航 */}
           {showStripRight ? (
             <div className="benefit-bar__right nt-side" style={topMenuTextStyle}>
+              <Link href="/guest-orders" className="top-link">{t('游客查单')}</Link>
               {showTopMenuCart ? <PcCartEntry variant="strip" /> : null}
 
               {showTopMemberCenter ? (

@@ -123,8 +123,9 @@ fn current_user_id(auth: Option<Extension<AuthUser>>) -> std::result::Result<i32
 async fn index(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
-    Json(param): Json<OrderCheckParam>,
+    Json(mut param): Json<OrderCheckParam>,
 ) -> ApiResult<OrderCheckVO> {
+    param.guest_checkout = auth.as_ref().is_some_and(|u| u.admin_type.as_deref() == Some("guest"));
     let user_id = current_user_id(auth)?;
     ok(state.trade.check.order_check_index(user_id, &param).await?)
 }
@@ -132,21 +133,30 @@ async fn index(
 /// `GET /api/order/check/getAvailablePaymentType`：可用支付方式（游客可访问）。
 async fn get_available_payment_type(
     State(state): State<PublicState>,
+    auth: Option<Extension<AuthUser>>,
+    headers: axum::http::HeaderMap,
     Query(q): Query<PaymentTypeQuery>,
 ) -> ApiResult<Vec<PaymentTypeVO>> {
-    ok(state
-        .trade
-        .check
-        .available_payment_types(q.flow_type)
-        .await?)
+    let types = state.trade.check.available_payment_types(q.flow_type).await?;
+    if let Some(user) = auth.filter(|u| u.admin_type.as_deref() == Some("guest")) {
+        use nextrade_core::models::trade::check::{build_payment_types, PAYMENT_TYPE_OFFLINE};
+        let client = crate::routes::payment::pay::client_type(&headers);
+        let channels = state.payment.pay.payment_list(Some(user.id), &client).await?;
+        let online = channels.payment_list.iter().any(|c|
+            !matches!(c.as_str(), "balance" | "applepay" | "offline"));
+        let offline = types.iter().any(|p| p.type_id == PAYMENT_TYPE_OFFLINE && p.is_show);
+        return ok(build_payment_types(offline, false, online, q.flow_type));
+    }
+    ok(types)
 }
 
 /// `POST /api/order/check/update`：结算页更新（地址/配送/券变化后重算）。
 async fn update(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
-    Json(param): Json<OrderCheckParam>,
+    Json(mut param): Json<OrderCheckParam>,
 ) -> ApiResult<OrderCheckVO> {
+    param.guest_checkout = auth.as_ref().is_some_and(|u| u.admin_type.as_deref() == Some("guest"));
     let user_id = current_user_id(auth)?;
     ok(state.trade.check.order_check_update(user_id, &param).await?)
 }
@@ -155,8 +165,9 @@ async fn update(
 async fn update_coupon(
     State(state): State<PublicState>,
     auth: Option<Extension<AuthUser>>,
-    Json(param): Json<OrderCheckParam>,
+    Json(mut param): Json<OrderCheckParam>,
 ) -> ApiResult<OrderCheckVO> {
+    param.guest_checkout = auth.as_ref().is_some_and(|u| u.admin_type.as_deref() == Some("guest"));
     let user_id = current_user_id(auth)?;
     ok(state
         .trade
@@ -186,7 +197,7 @@ async fn get_store_shipping_type(
     Query(mut q): Query<StoreShippingTypeQuery>,
 ) -> ApiResult<HashMap<i32, Vec<ShippingTypeVO>>> {
     // Java：query.userId 非空时用它（代客/后台），否则取当前会员
-    if q.user_id.unwrap_or(0) <= 0 {
+    if q.user_id.unwrap_or(0) <= 0 || auth.as_ref().is_some_and(|u| u.admin_type.as_deref() == Some("guest")) {
         q.user_id = Some(current_user_id(auth)?);
     }
     ok(state.trade.check.store_shipping_types(&q).await?)

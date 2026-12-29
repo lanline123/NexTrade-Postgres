@@ -408,3 +408,15 @@
     padding: 24rpx 36rpx 30rpx;
     .tig-button { flex: 1; font-size: 29rpx; }
 }
+
+.guest-checkout {
+    background: white;
+    margin: 18rpx 22rpx;
+    border-radius: 22rpx;
+    padding: 26rpx;
+    font-size: 24rpx;
+    color: #646c78;
+    .guest-heading { font-size: 32rpx; font-weight: 600; color: #20252c; }
+    input, .taro-input-core, taro-input-core { font-size: 28rpx; color: #181d25; }
+    > input, > taro-input-core, > .taro-input { margin: 14rpx 0; height: 80rpx; border-bottom: 1px solid #e6e9ef; }
+}

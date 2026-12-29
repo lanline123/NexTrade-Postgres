@@ -1,4 +1,4 @@
-import { Image, Text, View } from "@tarojs/components";
+import { Text, View } from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { isB2B, isO2o, isOverseas, isPro, redirect } from "@/utils";
@@ -10,16 +10,8 @@ import { t } from "@/utils/i18n";
 import { memberLinkUrl } from "@/pages/member/decorateConfig";
 
 import { memberServices, serviceMatches, serviceVisible, type MemberService as ServiceItem } from "../../../../../../../shared/memberServices";
+import ServiceGlyph from "../ServiceGlyph";
 import "./index.scss";
-
-function serviceGlyph(item: ServiceItem) {
-    const path = serviceMatches(item, "我收到的礼物", "/pages/user/giftReceived")
-        ? "M3 8h18v4H3z M5 12v9h14v-9 M12 8v13 M12 8C2 8 6-3 12 8C18-3 22 8 12 8"
-        : serviceMatches(item, "我的买家秀", "/pages/buyerShow/myList")
-            ? "M3 7h5l2-3h4l2 3h5v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"
-            : "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z";
-    return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#3475db" stroke-width="1.7" stroke-linejoin="round"><path d="${path}"/></svg>`);
-}
 
 interface MyServiceData extends ModuleDataWithFrame {
     moduleTitle?: string;
@@ -105,7 +97,7 @@ export default function MyServiceV2({ data = {} }: { data: MyServiceData }) {
                         <View className="dec-my-service__item" key={index} onClick={() => handleClick(item)}>
                             <View className="dec-my-service__icon" style={iconStyle}>
                                 {pickPic(item) ? <TigImage src={productImage(item)} /> : (
-                                    <Image src={serviceGlyph(item)} mode="aspectFit" style={{ width: "100%", height: "100%" }} />
+                                    <ServiceGlyph item={item} />
                                 )}
                             </View>
                             <View className="dec-my-service__label">

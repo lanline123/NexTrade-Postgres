@@ -572,13 +572,8 @@ export async function addToCart(payload: {
   /** 拼团上下文（参团/开团） */
   grouponData?: Record<string, any>;
 }): Promise<Record<string, unknown>> {
-  const response = await fetch('/api/cart/cart/addToCart', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  return readData<Record<string, unknown>>(response);
+  const { apiPost } = await import('./client-api');
+  return apiPost<Record<string, unknown>>('cart/cart/addToCart', payload);
 }
 
 export interface ProductListItem {

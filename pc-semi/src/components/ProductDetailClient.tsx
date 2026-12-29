@@ -1,5 +1,6 @@
 'use client';
 
+import { guestEnabled } from '@/lib/guest';
 import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -763,7 +764,7 @@ export default function ProductDetailClient({
         Toast.warning({ content: '请先填写采购数量' });
         return;
       }
-      if (!requireLogin()) return;
+      if (!localStorage.getItem('accessToken') && !(await guestEnabled()) && !requireLogin()) return;
       setAdding(true);
       try {
         for (const row of rows) {
@@ -794,7 +795,7 @@ export default function ProductDetailClient({
       Toast.error({ content: '该商品暂时缺货' });
       return;
     }
-    if (!requireLogin()) return;
+    if (!localStorage.getItem('accessToken') && !(await guestEnabled()) && !requireLogin()) return;
     setAdding(true);
     try {
       const grouponData = buildGrouponData();

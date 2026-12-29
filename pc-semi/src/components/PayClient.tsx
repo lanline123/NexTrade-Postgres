@@ -27,6 +27,7 @@
  *   从未赋值，余额支付区与结果区只有 CSS（已在 core-pages.scss 中），模板块缺失，
  *   不自行补完
  */
+import { guestGrant } from '@/lib/guest';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Input, Modal, Toast, Typography } from '@douyinfe/semi-ui';
@@ -336,7 +337,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (!localStorage.getItem('accessToken')) {
+    if (!localStorage.getItem('accessToken') && !guestGrant()) {
       const redirect = `${window.location.pathname}${window.location.search}`;
       window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
       return;
@@ -369,7 +370,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
       })
       .catch((error) => {
         Toast.error({ content: error instanceof Error ? error.message : '订单支付信息加载失败' });
-        window.location.href = '/member/order/list/';
+        window.location.href = localStorage.getItem('accessToken') ? '/member/order/list/' : '/guest-orders';
       })
       .finally(() => setLoading(false));
   }, [orderId]);
@@ -648,7 +649,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
       });
       Toast.success({ content: '提交成功，等待财务审核' });
       setClaimOpen(false);
-      window.location.href = `/member/order/info?id=${orderIdValue}`;
+      window.location.href = localStorage.getItem('accessToken') ? `/member/order/info?id=${orderIdValue}` : '/guest-orders';
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : '提交失败' });
     } finally {
@@ -692,7 +693,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
           <div className="order_num">
             <div className="tit">{t('订单号')}：</div>
             <div className="num hand-pointer">
-              <Link href={`/member/order/info?id=${order.orderId ?? orderId}`} target="_blank">
+              <Link href={guestGrant() && !localStorage.getItem('accessToken') ? '/guest-orders' : `/member/order/info?id=${order.orderId ?? orderId}`} target="_blank">
                 {order.orderSn || '-'}
               </Link>
             </div>
@@ -821,7 +822,7 @@ export default function PayClient({ orderId }: { orderId: number }) {
             theme="solid"
             type="primary"
             onClick={() => {
-              window.location.href = '/member/order/list';
+              window.location.href = localStorage.getItem('accessToken') ? '/member/order/list' : '/guest-orders';
             }}
           >
             {t('查看订单')}

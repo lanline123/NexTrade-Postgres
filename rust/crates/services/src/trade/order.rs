@@ -224,6 +224,13 @@ impl OrderService {
     /// 3. 生成订单号并写入 order + order_item
     /// 4. 清理已下单的购物车行
     pub async fn create(&self, user_id: i32, dto: &OrderCreateDTO) -> Result<OrderCreateVO> {
+        self.create_with_access(user_id, dto, None).await
+    }
+
+    /// 仅游客路由传入服务端派生的凭证，禁止普通建单 DTO 注入。
+    pub async fn create_with_access(
+        &self, user_id: i32, dto: &OrderCreateDTO, guest: Option<(&str, &[u8])>,
+    ) -> Result<OrderCreateVO> {
         // 下单幂等（我方新增）：带合法幂等键且窗口内已有同键登记时，
         // 直接返回原单结果，不再走读车/算价/扣库存/建单全链——顺序
         // 重试（响应丢失后重提）与重复点击在此收口；并发双发的竞态
@@ -744,8 +751,16 @@ impl OrderService {
             }
             None => None,
         };
+        if guest.is_some() && !gift_mode && effective_shipping_method != 2 && addr.is_none()
+            && lines.iter().any(|line| !super::check::CheckService::guest_no_shipping(products.get(&line.product_id)))
+        {
+            return Err(Error::biz_msg("请选择收货地址"));
+        }
         let (consignee, mobile, email, address, region_ids, region_names, region_id_list) =
             match addr {
+                Some(a) if guest.is_some() && a.user_id != user_id => {
+                    return Err(Error::biz_msg("请选择自己的收货地址"));
+                }
                 Some(a) => {
                     let ids: Vec<i32> =
                         serde_json::from_str(&a.region_ids).unwrap_or_default();
@@ -1439,6 +1454,12 @@ impl OrderService {
                     .repos.trade.order
                     .insert_order_in_tx(&mut tx, &order, &items)
                     .await;
+            }
+
+            if let (Ok(id), Some((contact, hash))) = (&result, guest) {
+                sqlx::query("INSERT INTO guest_order_access (order_id, contact, password_hash) VALUES ($1,$2,$3)")
+                    .bind(*id).bind(contact).bind(hash).execute(&mut *tx).await
+                    .map_err(|e| Error::Database(e.to_string()))?;
             }
 
             // 优惠券原子核销（与建单同事务）：任一券核销失败

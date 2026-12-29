@@ -612,7 +612,7 @@ export default function Member() {
                                         )}
                                         <View className="gap" style={{ height: convertInlineRpx("16rpx"), background: "#f5f6fa" }} />
                                         {legacyBanner?.picUrl ? <Advertising data={legacyBanner} /> : null}
-                                        {legacyMenuList.length > 0 ? <MyService data={legacyMenuList} menuType={legacyMenuType} /> : null}
+                                        <MyService data={legacyMenuList} menuType={legacyMenuType || 2} />
                                         <View className="legacy-account">
                                             <Account data={{}} />
                                         </View>
@@ -686,7 +686,7 @@ export default function Member() {
 
                                         <TermPayCard />
                                         {legacyBanner?.picUrl ? <Advertising data={legacyBanner} /> : null}
-                                        {legacyMenuList.length > 0 ? <MyService data={legacyMenuList} menuType={legacyMenuType} /> : null}
+                                        <MyService data={legacyMenuList} menuType={legacyMenuType || 2} />
                                     </>
                                 )}
                             </View>

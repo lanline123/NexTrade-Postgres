@@ -1,3 +1,4 @@
+import { shopFetch } from './guest';
 import i18n from '@/i18n';
 
 function authHeaders(): Record<string, string> {
@@ -34,13 +35,13 @@ export async function apiGet<T>(path: string, params?: Record<string, unknown>):
     if (value !== undefined && value !== null && value !== '') query.set(key, String(value));
   });
   const suffix = query.toString() ? `?${query.toString()}` : '';
-  const response = await fetch(`/api/${path}${suffix}`, { credentials: 'include', headers: authHeaders() });
+  const response = await shopFetch(`/api/${path}${suffix}`, { credentials: 'include', headers: authHeaders() });
   return read<T>(response);
 }
 
 export async function apiPost<T>(path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   const doFetch = (extra: Record<string, string>) =>
-    fetch(`/api/${path}`, {
+    shopFetch(`/api/${path}`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', ...authHeaders(), ...headers, ...extra },

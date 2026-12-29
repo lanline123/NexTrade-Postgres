@@ -137,7 +137,7 @@ export default function PayStatus() {
                             )}
 
                             <View className="status-btns">
-                                <View className="btn-item" onClick={() => redirect({ url: "/pages/user/order/list" })}>
+                                <View className="btn-item" onClick={() => redirect({ url: Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders" })}>
                                     {t("查看订单")}
                                 </View>
                                 <View className="btn-item primary" onClick={() => redirect({ url: "/pages/index/index" })}>
@@ -164,7 +164,7 @@ export default function PayStatus() {
                                 <View className="error-btn primary" onClick={retryPayResult}>
                                     {t("重新加载")}
                                 </View>
-                                <View className="error-btn" onClick={() => redirect({ url: "/pages/user/order/list" })}>
+                                <View className="error-btn" onClick={() => redirect({ url: Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders" })}>
                                     {t("查看订单")}
                                 </View>
                             </View>

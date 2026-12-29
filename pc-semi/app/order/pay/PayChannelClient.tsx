@@ -21,6 +21,7 @@
  * - 页眉标题：源码 yunpay.vue 的 CommonHeader title 写死 "YunPay"，不走
  *   payTypeFormat（差异 16）；页内 h1 仍走 payTypeFormat
  */
+import { guestGrant } from '@/lib/guest';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Card, Toast, Typography } from '@douyinfe/semi-ui';
 import { apiGet } from '@/lib/client-api';
@@ -188,7 +189,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
           state.finished = true;
           stopPoll();
           Toast.success({ content: '支付完成' });
-          window.location.href = '/member/order/list';
+          window.location.href = localStorage.getItem('accessToken') ? '/member/order/list' : '/guest-orders';
           return;
         }
       } catch {
@@ -224,7 +225,7 @@ export default function PayChannelClient({ brand }: { brand: Brand }) {
       setError('缺少订单 ID');
       return;
     }
-    if (!localStorage.getItem('accessToken')) {
+    if (!localStorage.getItem('accessToken') && !guestGrant()) {
       const redirect = `${window.location.pathname}${window.location.search}`;
       window.location.replace(`/login?redirect=${encodeURIComponent(redirect)}`);
       return;

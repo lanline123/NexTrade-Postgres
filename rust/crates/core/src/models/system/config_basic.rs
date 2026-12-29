@@ -2013,7 +2013,8 @@ static EP5_FIELDS: [FieldSpec; 35] = [
     },
 ];
 
-static EP6_FIELDS: [FieldSpec; 26] = [
+static EP6_FIELDS: [FieldSpec; 27] = [
+    FieldSpec { field: "isGuestCheckout", code: "isGuestCheckout", ty: ValueType::Int, default: Some("0"), is_list: false, label: Some("游客购买模式"), widget: Some(FieldWidget::Switch), required: None, group: None },
     FieldSpec { field: "autoDeliveryDays", code: "autoDeliveryDays", ty: ValueType::Decimal, default: None, is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "autoReturnGoods", code: "autoReturnGoods", ty: ValueType::Int, default: None, is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "autoReturnGoodsDays", code: "autoReturnGoodsDays", ty: ValueType::Decimal, default: None, is_list: false, label: None, widget: None, required: None, group: None },
@@ -2044,7 +2045,8 @@ static EP6_FIELDS: [FieldSpec; 26] = [
     FieldSpec { field: "orderRescheduleDeadlineHours", code: "orderRescheduleDeadlineHours", ty: ValueType::Int, default: Some("2"), is_list: false, label: None, widget: None, required: None, group: None },
 ];
 
-static EP7_FIELDS: [FieldSpec; 26] = [
+static EP7_FIELDS: [FieldSpec; 27] = [
+    FieldSpec { field: "isGuestCheckout", code: "isGuestCheckout", ty: ValueType::Int, default: Some("0"), is_list: false, label: Some("游客购买模式"), widget: Some(FieldWidget::Switch), required: None, group: None },
     FieldSpec { field: "autoDeliveryDays", code: "autoDeliveryDays", ty: ValueType::Decimal, default: None, is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "autoReturnGoods", code: "autoReturnGoods", ty: ValueType::Int, default: None, is_list: false, label: None, widget: None, required: None, group: None },
     FieldSpec { field: "autoReturnGoodsDays", code: "autoReturnGoodsDays", ty: ValueType::Decimal, default: None, is_list: false, label: None, widget: None, required: None, group: None },

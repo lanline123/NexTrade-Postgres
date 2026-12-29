@@ -334,7 +334,7 @@ export default function Cart() {
             cartListRef.current = result.cartList;
             hasCartMutationFailureRef.current = false;
             setCartLoadFailed(false);
-            setShowLogin(!Taro.getStorageSync("token") && result.cartList.length === 0);
+            setShowLogin(false);
             updateCheckbox();
             cartStoreSetCartCount(Number(result.total?.totalCount ?? 0));
             return true;

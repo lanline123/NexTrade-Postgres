@@ -16105,6 +16105,40 @@ CREATE TABLE IF NOT EXISTS e_card_link_delivery (
     add_time bigint NOT NULL
 );
 
+-- 来源：rust/migrations/099_guest_checkout.sql
+-- 099 游客购买。先执行并登记 sys_schema_migration。回退应用时保留凭证和关联记录。
+-- 游客购物会话仅用于购物车和地址，不授予历史订单访问权。
+CREATE TABLE IF NOT EXISTS guest_cart_session (
+    token_hash bytea PRIMARY KEY,
+    user_id integer NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL
+);
+
+-- 来源：rust/migrations/099_guest_checkout.sql
+-- 每次结算独立一行，拆单后沿用父单凭证。
+CREATE TABLE IF NOT EXISTS guest_order_access (
+    order_id integer PRIMARY KEY,
+    contact text NOT NULL,
+    password_hash bytea NOT NULL,
+    claimed_by integer
+);
+
+-- 来源：rust/migrations/099_guest_checkout.sql
+-- 付款授权只对应一次成功提交或查询匹配的订单，改密和认领时失效。
+CREATE TABLE IF NOT EXISTS guest_order_grant (
+    token_hash bytea NOT NULL,
+    order_id integer NOT NULL REFERENCES guest_order_access(order_id),
+    expires_at timestamptz NOT NULL,
+    PRIMARY KEY(token_hash, order_id)
+);
+
+-- 来源：rust/migrations/099_guest_checkout.sql
+CREATE TABLE IF NOT EXISTS guest_request_limit (
+    bucket bytea PRIMARY KEY,
+    reset_at timestamptz NOT NULL,
+    hits integer NOT NULL
+);
+
 -- 来源：rust/migrations/2026-11-18_product_feed_tables.sql
 -- 003_product_feed_tables.sql
 -- 商品对接 API（Product Feed）供货侧表，与 rust/deploy/pg/2026-11-18_product_feed.sql 同一份 DDL。
@@ -20672,6 +20706,21 @@ SELECT g.group_id, g.shop_id, g.group_name,
             ELSE (SELECT count(*) FROM e_card c WHERE c.group_id = g.group_id AND c.is_use = 0)
        END AS stock
 FROM e_card_group g WHERE g.is_use = 1;
+
+-- 来源：rust/migrations/099_guest_checkout.sql
+CREATE INDEX IF NOT EXISTS guest_cart_expiry ON guest_cart_session (expires_at);
+
+-- 来源：rust/migrations/099_guest_checkout.sql
+CREATE INDEX IF NOT EXISTS guest_order_lookup ON guest_order_access (contact, password_hash);
+
+-- 来源：rust/migrations/099_guest_checkout.sql
+CREATE INDEX IF NOT EXISTS guest_grant_expiry ON guest_order_grant (expires_at);
+
+-- 来源：rust/migrations/099_guest_checkout.sql
+CREATE INDEX IF NOT EXISTS guest_grant_order ON guest_order_grant (order_id);
+
+-- 来源：rust/migrations/099_guest_checkout.sql
+CREATE INDEX IF NOT EXISTS guest_limit_expiry ON guest_request_limit (reset_at);
 
 -- 来源：rust/migrations/2026-11-18_product_feed_tables.sql
 CREATE UNIQUE INDEX IF NOT EXISTS uk_product_feed_key_access_key ON product_feed_key (access_key);

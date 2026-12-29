@@ -70,6 +70,7 @@ pub fn parse_positive_days(raw: Option<&str>) -> Option<i64> {
 /// 启动全部定时任务，返回 JoinHandle（由进程生命周期管理）。
 pub fn spawn_all(repos: Arc<Repositories>, order: OrderService) -> Vec<JoinHandle<()>> {
     vec![
+        tokio::spawn(guest_expiry_loop(repos.clone())),
         tokio::spawn(order_auto_cancel_loop(repos.clone(), order.clone())),
         tokio::spawn(order_auto_receive_loop(repos.clone())),
         tokio::spawn(groupon_expire_loop(repos.clone())),
@@ -440,6 +441,33 @@ async fn exchange_rate_sync_loop(repos: Arc<Repositories>) {
                 tracing::debug!("定时任务：汇率自动更新跳过（{}）", result.message);
             }
             Err(e) => tracing::warn!("定时任务：汇率自动更新失败: {e}"),
+        }
+    }
+}
+
+/// 清理已过期的临时授权与购物数据，保留历史订单和订单凭证。
+async fn guest_expiry_loop(repos: Arc<Repositories>) {
+    loop {
+        tokio::time::sleep(Duration::from_secs(900)).await;
+        let result = sqlx::query(
+            r#"WITH grants AS (
+                DELETE FROM guest_order_grant WHERE expires_at < now()
+            ), limits AS (
+                DELETE FROM guest_request_limit WHERE reset_at < now()
+            ), expired AS (
+                DELETE FROM guest_cart_session WHERE expires_at < now() - interval '1 day'
+                RETURNING user_id
+            ), carts AS (
+                DELETE FROM cart WHERE user_id IN (SELECT user_id FROM expired)
+            ), addresses AS (
+                DELETE FROM user_address WHERE user_id IN (SELECT user_id FROM expired)
+            )
+            DELETE FROM "user" u WHERE u.user_id IN (SELECT user_id FROM expired)
+            AND u.status=0 AND u.password='' AND u.mobile='' AND u.email=''
+            AND NOT EXISTS (SELECT 1 FROM "order" o WHERE o.user_id=u.user_id)"#,
+        ).execute(&repos.pool).await;
+        if let Err(e) = result {
+            tracing::warn!("游客会话清理失败: {e}");
         }
     }
 }

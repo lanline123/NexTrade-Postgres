@@ -1,3 +1,4 @@
+import { guestRoute, guestCart, guestGrant, openCart, forgetCart, saveGrant } from "./guest";
 import Taro from "@tarojs/taro";
 
 import { t } from "@/utils/i18n";
@@ -66,6 +67,7 @@ interface RequestConfig {
     requestKey?: string;
     /** 内部：双因素 step-up 已重试过，避免循环弹窗 */
     twoFactorRetried?: boolean;
+    guestRetried?: boolean;
 }
 
 /**
@@ -101,8 +103,30 @@ export default function request<T extends ResponseData>(config: RequestConfig): 
     config.noSkipLogin = config.noSkipLogin || false;
     const method = (config.method || "GET").toUpperCase();
     const prefix = config.prefix || process.env.TARO_APP_API_PREFIX || "/api/";
-    const url = `${baseUrl}${prefix}${config.url}`;
+    const path = config.url.split("?")[0];
+    const scope = !config.prefix && !Taro.getStorageSync("token") ? guestRoute(path) : "";
+    const guestToken = scope === "cart" ? guestCart() : scope === "pay" ? guestGrant() : "";
+    if (scope === "cart" && !guestToken) {
+        if (path === "cart/cart/getCount") return Promise.resolve(0 as T["data"]);
+        if (path === "cart/cart/list") {
+            return request<any>({ url: "guest/enabled" }).then(enabled => {
+                if (!enabled) throw { code: 401, message: t("请登录") };
+                return { cartList: [], total: { totalCount: 0, checkedCount: 0 } } as T["data"];
+            });
+        }
+        if (path === "cart/cart/addToCart") {
+            return openCart(() => request<any>({ url: "guest/session", method: "post" })).then(
+                () => request<T>(config),
+                err => {
+                    if ((err?.msg || err?.message) === "请先登录" && !config.noSkipLogin) runtime.handleLogin();
+                    throw { ...err, message: err?.msg || err?.message };
+                }
+            );
+        }
+    }
+    const url = baseUrl + prefix + (guestToken ? "guest/" : "") + config.url;
     const header = requestHeader(config.header);
+    if (guestToken) header.Authorization = "Guest " + guestToken;
     const data = method === "GET" ? formatArguments(config.params) : config.data;
 
     if (config.cancelPrevious && config.requestKey) {
@@ -130,6 +154,21 @@ export default function request<T extends ResponseData>(config: RequestConfig): 
                     return;
                 }
                 const data = response.data as T;
+                if (guestToken && scope === "cart" && data.code === 4101) {
+                    forgetCart();
+                    if (!config.guestRetried && ["cart/cart/addToCart", "cart/cart/list"].includes(path)) {
+                        resolve(request<T>({ ...config, guestRetried: true }));
+                        return;
+                    }
+                }
+                if (guestToken && data.code === 0 && path === "order/check/submit" && data.data?.guestGrant) {
+                    saveGrant(data.data.guestGrant);
+                }
+                if (guestToken && scope === "cart" && data.code !== 0 && data.message === "请先登录") {
+                    if (!config.noSkipLogin) runtime.handleLogin();
+                    reject({ code: 401, message: t("请登录") });
+                    return;
+                }
                 // 双因素 step-up（原版有 · v6.0.1）：5010 时弹窗收集验证码，
                 // 换取单次凭证后带头重试原请求一次；取消则按原错误拒绝。
                 if (

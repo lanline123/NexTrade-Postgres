@@ -66,6 +66,7 @@ use nextrade_services::marketing::time_discount::TimeDiscountService;
 use nextrade_services::payment::paylog::PaylogService;
 use nextrade_services::member::user::UserService;
 
+mod guest;
 pub mod routes;
 pub mod root;
 
@@ -162,6 +163,7 @@ pub fn router(state: PublicState) -> Router {
             authorized
                 .merge(public_api)
                 .merge(public_root)
+                .nest("/guest", guest::routes(&state))
                 // 店铺小程序作用域：按 `x-mini-app-id` 解析绑定并把作用域
                 // 写入 task-local，未登记 appid 硬拒绝（见函数注释）。
                 .layer(middleware::from_fn_with_state(
@@ -367,6 +369,7 @@ struct RegisterDTO {
     /// `RegisterController` → `UserServiceImpl.registerByMobile` 的 salesmanId）。
     #[serde(default)]
     salesman_id: Option<i32>,
+    guest_grant: Option<String>,
 }
 
 /// `POST /api/user/regist/registAct`（原版 `RegisterController.register`）。
@@ -420,6 +423,12 @@ async fn user_register(
             )
             .await?
     };
+    // 仅在验证码注册成功后，关联刚完成下单或查单且联系方式一致的订单。
+    if let Some(token) = dto.guest_grant {
+        if let Err(e) = guest::claim_verified(&state, id, &token).await {
+            tracing::warn!("注册成功，游客订单留待手动关联: {e:?}");
+        }
+    }
     ok(id)
 }
 

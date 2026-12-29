@@ -91,6 +91,11 @@ export default function Check() {
     const configXClientType = useConfigStore((s) => s.XClientType);
     const configIntegralName = useConfigStore((s) => s.integralName);
     const priceDisplay = useConfigStore((s) => s.priceDisplay);
+    const guestMode = !Taro.getStorageSync("token");
+    const [guestContact, setGuestContact] = useState("");
+    const [guestPassword, setGuestPassword] = useState("");
+    const [pickupName, setPickupName] = useState("");
+    const [pickupMobile, setPickupMobile] = useState("");
     const userInfo = useUserStore((s) => s.userInfo);
     const userGetUserInfo = useUserStore((s) => s.getUserInfo);
 
@@ -201,6 +206,7 @@ export default function Check() {
      * 预约到店场景如无联系人则引导添加，次卡下单阶段除外
      */
     const getUserPickupListData = async () => {
+        if (guestMode) return;
         try {
             const result = await getUserPickupList({ page: 1, size: 2 });
             isUserPickupListEmptyRef.current = result.records.length === 0;
@@ -1168,6 +1174,7 @@ export default function Check() {
 
             cartListDataRef.current.forEach((item) => {
                 if (item.noShipping === 1) {
+                    formState.shippingType[item.shopId] ??= { shopId: item.shopId, typeId: 0, typeName: "" };
                     formState.shippingType[item.shopId].typeName = "无需配送";
                 }
             });
@@ -1252,7 +1259,7 @@ export default function Check() {
         if (isReserve()) {
             if (reserveFlowType() === 9) {
                 // 到店服务 - 需要联系人信息
-                if (Object.keys(userPickupIfonRef.current).length === 0) {
+                if (guestMode ? !pickupName.trim() || !/^\+?\d{7,15}$/.test(pickupMobile.trim()) : Object.keys(userPickupIfonRef.current).length === 0) {
                     Taro.showToast({
                         title: t("请选择联系人信息"),
                         icon: "none"
@@ -1274,6 +1281,7 @@ export default function Check() {
             return true;
         }
 
+        if (guestMode && cartListDataRef.current.every(shop => Number(shop.noShipping) === 1)) return true;
         // 普通订单配送方式验证
         switch (deliveryTypeRef.current) {
             case 1: // 快递配送
@@ -1289,7 +1297,7 @@ export default function Check() {
                 break;
 
             case 2: // 门店自提
-                if (Object.keys(userPickupIfonRef.current).length === 0) {
+                if (guestMode ? !pickupName.trim() || !/^\+?\d{7,15}$/.test(pickupMobile.trim()) : Object.keys(userPickupIfonRef.current).length === 0) {
                     Taro.showToast({
                         title: t("请选择联系人信息"),
                         icon: "none"
@@ -1347,6 +1355,14 @@ export default function Check() {
      */
     const submit = async () => {
         if (submitLoading || changingMode || changingBalance || switchingPayment) return;
+        if (guestMode && !payingRef.current && (
+            !/^(?:\+?\d{7,15}|[^\s@]+@[^\s@]+\.[^\s@]+)$/.test(guestContact.trim()) ||
+            !guestPassword.trim() || Array.from(guestPassword).length < 6
+        )) {
+            showToast(t("请填写有效的手机号或邮箱，并设置至少 6 位的查询密码"));
+            Taro.pageScrollTo({ scrollTop: 0, duration: 200 });
+            return;
+        }
         if (giftMode.current === "address" && Array.from(checkoutParams().buyerNote).length > 250) {
             showToast(t("送礼标记、赠言与备注合计不能超过250字，请缩短后再提交"));
             return;
@@ -1470,6 +1486,10 @@ export default function Check() {
         try {
             const upstreamForms = buildUpstreamForms();
             const result = await orderSubmit({
+                ...(guestMode ? { guest: { contact: guestContact, password: guestPassword },
+                    pickupContactName: pickupName.trim(), pickupContactMobile: pickupMobile.trim(),
+                    pickupId: Object.values(formState.shippingType).find(item => item.pickupId)?.pickupId
+                } : {}),
                 ...checkoutParams(),
                 deliveryType: giftMode.current !== "self" ? 1 : deliveryTypeRef.current,
                 useBalance: Number(totalDataRef.current?.balance || 0),
@@ -1503,7 +1523,7 @@ export default function Check() {
         } catch (error: any) {
             console.error(error);
 
-            if (configXClientType === "wechat" && error.code === 5002) {
+            if (!guestMode && configXClientType === "wechat" && error.code === 5002) {
                 Taro.setStorageSync("bindWechatFlowType", flowTypeRef.current);
                 return redirect({
                     url: `/pages/user/profile/index?bindWechat=true&flowType=${flowTypeRef.current}`
@@ -1516,7 +1536,8 @@ export default function Check() {
                 applyReserveInfoWatch();
                 getOrderInfo();
             } else {
-                showToast(error.message);
+                showToast(error.message || error.msg || t("下单失败"));
+                if (guestMode) return;
 
                 setTimeout(() => {
                     redirect({
@@ -1697,7 +1718,7 @@ export default function Check() {
                 getPaymentTypeData(),
                 getOnlinePaymentListData(),
                 getShippingTypeData(),
-                userGetUserInfo(),
+                guestMode ? Promise.resolve() : userGetUserInfo(),
                 getUserPickupListData()
             ];
 
@@ -1860,6 +1881,16 @@ export default function Check() {
     return (
         <TigLayout title={t("确认订单")} needSafeBottom={false}>
             <View className="checkout-page">
+                {guestMode && <View className="guest-checkout">
+                    <View className="guest-heading">{t("游客购买")}</View>
+                    <Input value={guestContact} maxlength={128} placeholder={t("手机号或邮箱")} onInput={e => setGuestContact(e.detail.value)} />
+                    <Input value={guestPassword} password maxlength={64} placeholder={t("设置本单查询密码（6 至 64 位）")} onInput={e => setGuestPassword(e.detail.value)} />
+                    {(deliveryType === 2 || reserveFlowType() === 9) && <>
+                        <Input value={pickupName} maxlength={50} placeholder={t("自提联系人")} onInput={e => setPickupName(e.detail.value)} />
+                        <Input value={pickupMobile} maxlength={16} placeholder={t("自提联系人手机号")} onInput={e => setPickupMobile(e.detail.value)} />
+                    </>}
+                    <Text>{t("请保存密码，查单时需同时输入联系方式和本单密码。")}</Text>
+                </View>}
                 <View className="checkout-destination">
                     {!isLoading && cartListData.length > 0 && (
                         <View className="checkout-tabs">
@@ -1894,17 +1925,18 @@ export default function Check() {
                                 onInput={(e) => { formState.giftMessage = e.detail.value; rerender(); }} />
                         </View>
                     )}
-                    {!isLoading && !sendingGift &&
+                    {!isLoading && !sendingGift && (!guestMode || cartListData.some(shop => Number(shop.noShipping) !== 1)) &&
                         (isSubCard ? (
                             <AddressInfo data={addressList[0]} />
                         ) : !canChangeDelivery() ? (
                             hasPickupDelivery || reserveFlowType() === 9 ? (
-                                <PickupUserCard userPickupIfon={userPickupIfon} borderRadius="0 0 12rpx 12rpx" />
+                                guestMode ? null : <PickupUserCard userPickupIfon={userPickupIfon} borderRadius="0 0 12rpx 12rpx" />
                             ) : (
                                 ((hasStoreDelivery || cartListData.some((shop) => Number(shop.noShipping) === 0) || reserveFlowType() === 10 || hasLocalDelivery) && <AddressInfo data={addressList[0]} />)
                             )
                         ) : (
                             <DeliveryTypeCard
+                                guestMode={guestMode}
                                 deliveryType={deliveryType}
                                 onDeliveryTypeChange={(val: number) => {
                                     deliveryTypeRef.current = val;
@@ -2149,7 +2181,7 @@ export default function Check() {
                                 />
                             )}
 
-                            {(showPointsCard() || showCreditCard()) && (
+                            {!guestMode && (showPointsCard() || showCreditCard()) && (
                                 <View className="num-card">
                                     {showPointsCard() && (
                                         <PointsCard
@@ -2172,7 +2204,7 @@ export default function Check() {
                 </TotalCard>
 
                 <View className="checkout-payment">
-                    {showBalanceCard() && (
+                    {!guestMode && showBalanceCard() && (
                         <BalanceCard
                             balance={userInfo.balance ?? 0}
                             balanceAmount={Number(totalData?.balance || 0)}

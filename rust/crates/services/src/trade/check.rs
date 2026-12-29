@@ -253,6 +253,11 @@ impl CheckService {
         Ok(grouped)
     }
 
+    pub(super) fn guest_no_shipping(product: Option<&Product>) -> bool {
+        product.is_some_and(|p| p.product_type == Some(3)
+            || (p.no_shipping == Some(1) && p.product_type != Some(1)))
+    }
+
     /// 结算页数据装配（v2）。
     async fn build_check(&self, user_id: i32, param: &OrderCheckParam) -> Result<OrderCheckVO> {
         let carts: Vec<Cart> = self
@@ -334,6 +339,11 @@ impl CheckService {
         let user_points = user.as_ref().map(|u| u.points).unwrap_or(0);
         let default_address_id = user.as_ref().map(|u| u.address_id).unwrap_or(0);
         let address_id = param.checkout_address_id(default_address_id);
+        if param.guest_checkout && address_id > 0 {
+            self.repos.member.user_address_client.find_by_id(address_id).await?
+                .filter(|a| a.user_id == user_id)
+                .ok_or_else(|| Error::biz_msg("请选择自己的收货地址"))?;
+        }
         let region_ids = self.address_region_ids(address_id).await?;
 
         let payments = self.available_payment_types(param.flow_type).await?;
@@ -748,7 +758,8 @@ impl CheckService {
                 } else {
                     format!("店铺 {shop_id}")
                 },
-                no_shipping: 0,
+                no_shipping: i32::from(param.guest_checkout && lines.iter().all(|line|
+                    Self::guest_no_shipping(products.get(&line.product_id)))),
                 min_order_amount_diff: min_order_shortfalls
                     .get(shop_id)
                     .map(|diff| diff.to_string())

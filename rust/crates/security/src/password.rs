@@ -7,6 +7,20 @@ use argon2::password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, Pass
 use argon2::Argon2;
 use nextrade_core::{Error, Result};
 
+/// 游客订单使用联系方式隔离的 Argon2id 索引。固定 v1 参数，允许一次派生后
+/// 直接查出同联系方式同密码的订单，避免对每条历史订单逐一执行昂贵校验。
+pub fn guest_order_hash(contact: &str, password: &str) -> Result<[u8; 32]> {
+    use sha2::{Digest, Sha256};
+    let salt = Sha256::digest(format!("nextrade:guest-order:v1:{contact}"));
+    let mut output = [0; 32];
+    let params = argon2::Params::new(19456, 2, 1, Some(32))
+        .map_err(|e| Error::Internal(e.to_string()))?;
+    Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+        .hash_password_into(password.as_bytes(), &salt, &mut output)
+        .map_err(|e| Error::Internal(e.to_string()))?;
+    Ok(output)
+}
+
 /// 生成密码哈希（BCrypt，兼容原 Java 数据）。
 pub fn hash_password(password: &str) -> Result<String> {
     bcrypt::hash(password, bcrypt::DEFAULT_COST)

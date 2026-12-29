@@ -25,6 +25,7 @@
  *   已登录用户首帧后即显「会员」占位，不再闪「你好,请登录」。
  */
 
+import { hasGuestCart, shopFetch } from '@/lib/guest';
 import { useSyncExternalStore } from 'react';
 import { readHeaderBootstrap } from '@/lib/header-bootstrap';
 import type { PcNavSeed } from '@/lib/nav-seed';
@@ -223,7 +224,8 @@ function runResource(resource: Resource, force = false): Promise<void> {
         delete failedAt.msg;
         setState({ msgUnread: Number.isFinite(count) ? count : 0 });
       } else if (resource === 'cart') {
-        const data = await fetchData('/api/cart/cart/list', token);
+        const data = token ? await fetchData('/api/cart/cart/list', token)
+          : (await (await shopFetch('/api/cart/cart/list')).json()).data;
         if (!isCurrent()) return;
         const groups = Array.isArray(data?.cartList) ? data.cartList : [];
         const items: Array<Record<string, any>> = [];
@@ -293,7 +295,7 @@ export function ensureHeaderData(needs: HeaderDataNeeds) {
   (Object.keys(needs) as Resource[]).forEach((resource) => {
     if (!needs[resource]) return;
     wanted.add(resource);
-    if ((resource === 'user' || resource === 'msg' || resource === 'cart') && !currentToken) return;
+    if ((resource === 'user' || resource === 'msg' || (resource === 'cart' && !hasGuestCart())) && !currentToken) return;
     void runResource(resource);
   });
 }
@@ -302,7 +304,7 @@ export function ensureHeaderData(needs: HeaderDataNeeds) {
 export function refreshHeaderCart() {
   if (typeof window === 'undefined') return;
   ensureClientInit();
-  if (!currentToken) return;
+  if (!currentToken && !hasGuestCart()) return;
   wanted.add('cart');
   void runResource('cart', true);
 }
@@ -341,7 +343,7 @@ function handleAuthChange() {
   if (nextToken === currentToken) {
     // token 未变（如同标签重复派发）：仅补齐尚未加载的需求。
     wanted.forEach((resource) => {
-      if ((resource === 'user' || resource === 'msg' || resource === 'cart') && !currentToken) return;
+      if ((resource === 'user' || resource === 'msg' || (resource === 'cart' && !hasGuestCart())) && !currentToken) return;
       void runResource(resource);
     });
     return;

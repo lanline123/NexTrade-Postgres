@@ -1,4 +1,4 @@
-import { Text, View } from "@tarojs/components";
+import { View } from "@tarojs/components";
 
 import TigImage from "@/components/tig/tig-image/TigImage";
 import { isB2B, isO2o, isPro, redirect, staticResource } from "@/utils";
@@ -7,15 +7,9 @@ import { useConfigStore } from "@/store/config";
 import { t } from "@/utils/i18n";
 import { memberLinkUrl } from "@/pages/member/decorateConfig";
 
-import { serviceVisible, serviceMatches } from "../../../../../../../shared/memberServices";
+import { memberServices, serviceVisible, serviceMatches, type MemberService as ServiceItem } from "../../../../../../../shared/memberServices";
+import ServiceGlyph from "../ServiceGlyph";
 import "./index.scss";
-
-interface ServiceItem {
-    isShow?: number | boolean | string;
-    picTitle?: string;
-    picUrl?: string;
-    picLink?: any;
-}
 
 /** 历史菜单兜底（menus）（自旧 pages/member/components/decorate/myService/index.vue 移植） */
 export default function MyService({ data = [], menuType = 1 }: { data: ServiceItem[]; menuType?: number | string }) {
@@ -23,7 +17,7 @@ export default function MyService({ data = [], menuType = 1 }: { data: ServiceIt
     const closeAuth = useConfigStore((s) => s.closeAuth);
     const canInvoice = useConfigStore((s) => s.canInvoice);
 
-    let list = Array.isArray(data) ? data.filter((item) => item && typeof item === "object" && serviceVisible(item)) : [];
+    let list = memberServices(data, [], { legacy: true }).filter(serviceVisible);
     if (canInvoice !== 1) {
         list = list.filter((item) => !serviceMatches(item, "发票管理", "/pages/user/invoiceManagement/index"));
     }
@@ -52,7 +46,9 @@ export default function MyService({ data = [], menuType = 1 }: { data: ServiceIt
                     {list.map((item, index) => (
                         <View className="service-item" key={index} onClick={() => handleClick(item)}>
                             <View className="service-icon">
-                                <TigImage src={staticResource(item.picUrl ?? "")} />
+                                {item.picUrl || item.picThumb ? (
+                                    <TigImage src={staticResource(item.picUrl || item.picThumb || "")} />
+                                ) : <ServiceGlyph item={item} />}
                             </View>
                             <View className="service-label">
                                 {t(item.picTitle ?? "")}

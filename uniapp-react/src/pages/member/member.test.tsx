@@ -216,11 +216,31 @@ describe("memberConfig", () => {
 });
 
 describe("会员模块渲染", () => {
+    it.each(["myService", "menus"])("%s 宫格允许未登录用户查单，支持替换图标和隐藏", type => {
+        const renderGrid = (items: object[]) => <MemberDecorate modules={[{ type, module: type === "menus"
+            ? { menuType: 2, menuList: items }
+            : { layoutStyle: 2, serviceList: items }
+        }] as any} />;
+        const ui = render(renderGrid([]));
+        fireEvent.click(ui.getByText("游客查单"));
+        expect(redirect).toHaveBeenCalledWith({ url: "/pages/order/guestOrders" });
+        expect(handleLogin).not.toHaveBeenCalled();
+        const custom = { picTitle: "找订单", picUrl: "orders.png", picLink: "/pages/order/guestOrders" };
+        ui.rerender(renderGrid([custom]));
+        expect(ui.queryByText("游客查单")).toBeNull();
+        expect(ui.getByText("找订单")).toBeTruthy();
+        expect(ui.container.querySelector('img[src="orders.png"]')).toBeTruthy();
+        ui.rerender(renderGrid([{ ...custom, isShow: 0 }]));
+        expect(ui.queryByText("找订单")).toBeNull();
+        expect(ui.queryByText("游客查单")).toBeNull();
+    });
+
     it("我的服务按装修顺序展示，隐藏项不会自动补回，全部隐藏时不占位", () => {
         state.config.buyerShowEnabled = 1;
         const services = [
             { picTitle: "收货地址" }, { picTitle: "我收到的礼物", isShow: 0 },
-            { picTitle: "账号管理" }, { picTitle: "我的买家秀", isShow: "false" }
+            { picTitle: "账号管理" }, { picTitle: "我的买家秀", isShow: "false" },
+            { picTitle: "游客查单", isShow: 0 }
         ];
         const page = (serviceList: typeof services) => <MemberDecorate modules={[
             { type: "myService", module: memberConfig("myService", { serviceList }) }

@@ -1,5 +1,8 @@
 'use client';
 
+import { GuestFields } from './GuestOrders';
+import MemberAddressDialog from './MemberAddressDialog';
+import { hasGuestCart } from '@/lib/guest';
 import { productHref } from '@/lib/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -272,6 +275,11 @@ export default function CheckoutClient({
   const [invoiceQualified, setInvoiceQualified] = useState(false);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [invoiceForm, setInvoiceForm] = useState<InvoiceData>(EMPTY_INVOICE);
+  const [guest, setGuest] = useState({ contact: '', password: '' });
+  const [guestAddressId, setGuestAddressId] = useState<number | null>(null);
+  const [guestMode, setGuestMode] = useState(false);
+  const [pickupName, setPickupName] = useState('');
+  const [pickupMobile, setPickupMobile] = useState('');
   const [addressOpen, setAddressOpen] = useState(false);
   const [couponBusy, setCouponBusy] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -390,7 +398,9 @@ export default function CheckoutClient({
 
   useEffect(() => {
     let cancelled = false;
-    if (typeof window !== 'undefined' && !localStorage.getItem('accessToken')) {
+    const visitor = !localStorage.getItem('accessToken');
+    setGuestMode(visitor);
+    if (visitor && !hasGuestCart()) {
       setLoading(false);
       window.location.replace(`/login?redirect=${encodeURIComponent('/order/check')}`);
       return () => {
@@ -404,10 +414,10 @@ export default function CheckoutClient({
           apiPost<CheckoutData>('order/check/index', { flowType }),
           apiGet<PaymentType[]>('order/check/getAvailablePaymentType', { flowType }).catch(() => []),
           apiGet<Record<string, ShippingTypeOption[]>>('order/check/getStoreShippingType', { flowType }).catch(() => ({})),
-          apiGet<{ item?: boolean }>('user/invoice/getStatus').catch(() => ({ item: false })),
+          visitor ? { item: false } : apiGet<{ item?: boolean }>('user/invoice/getStatus').catch(() => ({ item: false })),
           // 账户维度余额/积分（旧版 pages/order/check.vue:226,266 取 userStore.userInfo.balance/points）
           // 注意：total.balance 是「本单余额抵扣额」，不是账户余额，两者不能混用
-          apiGet<{ balance?: number; points?: number }>('user/user/memberCenter').catch(() => ({ balance: 0, points: 0 })),
+          visitor ? { balance: 0, points: 0 } : apiGet<{ balance?: number; points?: number }>('user/user/memberCenter').catch(() => ({ balance: 0, points: 0 })),
         ]);
         if (cancelled) return;
         const addressList = addressResult.records || [];
@@ -425,7 +435,7 @@ export default function CheckoutClient({
         setInvoiceQualified(Boolean(((invoiceStatus as any)?.item ?? invoiceStatus) === true || Number((invoiceStatus as any)?.item ?? invoiceStatus) === 1));
         const paymentList = (Array.isArray(paymentResult) ? paymentResult : []).filter((item) => item?.isShow !== false && !item?.disabled);
         setPayments(paymentList);
-        setPayTypeId(Number(checkResult.item?.payTypeId || paymentList[0]?.typeId || 0));
+        setPayTypeId(Number((!visitor && checkResult.item?.payTypeId) || paymentList[0]?.typeId || 0));
         setUsePoint(Number(checkResult.item?.usePoint || 0));
         setUseGiftCardId(Number(checkResult.item?.useGiftCardId || 0));
         setUseBalance(Number(checkResult.item?.useBalance || 0));
@@ -474,14 +484,14 @@ export default function CheckoutClient({
   const deliveryOption = data?.deliveryOption || null;
   const selfPickup = Number(deliveryOption?.deliveryType || 0) === 2;
   const showDeliveryOption = Boolean(deliveryOption) && (selfPickup || flowType === 9 || Number(deliveryOption?.deliveryType || 0) === 4);
-  const needAddress = !selfPickup && !giftMode;
+  const needAddress = !selfPickup && !giftMode && (!guestMode || (data?.cartList || []).some(group => Number(group.noShipping) !== 1));
   const isDepositPresale = Number(presale?.saleMode || 0) === 2;
   const payAmount = isDepositPresale ? Number(total.actualPayDepositAmount ?? total.unpaidAmount ?? 0) : Number(total.unpaidAmount ?? 0);
   const orderSendPoint = Number(total.orderSendPoint || 0);
   const needShipping = (data?.cartList || []).some((group) => Number(group.noShipping) === 0);
   const showTaxAmount = Number(total.taxRate || 0) > 0;
   // 旧版 titleText：优惠券/积分/余额任一开启才显示余额区块
-  const titleText = !giftCardMode;
+  const titleText = !guestMode && !giftCardMode;
   const creditDisabled = Number(creditInfo?.availableAmount || 0) <= 0 && useCredit === 0;
 
   /**
@@ -694,6 +704,11 @@ export default function CheckoutClient({
   };
 
   const submit = async () => {
+    if (guestMode && (!/^(?:\+?\d{7,15}|[^\s@]+@[^\s@]+\.[^\s@]+)$/.test(guest.contact.trim()) || !guest.password.trim() || Array.from(guest.password).length < 6)) {
+      Toast.warning({ content: '请填写有效的手机号或邮箱，并设置至少 6 位的查询密码' });
+      document.querySelector('.nt-guest-panel')?.scrollIntoView({ block: 'center' });
+      return;
+    }
     if (needAddress && !addressId) {
       Toast.warning({ content: '请先选择收货地址' });
       return;
@@ -738,6 +753,8 @@ export default function CheckoutClient({
       const result = await apiPost<{ orderId?: number; returnType?: number; grouponPromotionRecordId?: number; giftToken?: string }>(
         'order/check/submit',
         {
+          ...(guestMode ? { guest, cartIds, deliveryType: selfPickup ? 2 : 1,
+            pickupContactName: pickupName.trim(), pickupContactMobile: pickupMobile.trim() } : {}),
           addressId: giftMode ? 0 : addressId,
           shippingType,
           payTypeId,
@@ -758,7 +775,7 @@ export default function CheckoutClient({
       );
       if (Number(result?.returnType) === 2) {
         Toast.success({ content: '订单提交成功' });
-        window.location.replace('/member/order/list');
+        window.location.replace(guestMode ? '/guest-orders' : '/member/order/list');
         return;
       }
       if (result?.orderId) {
@@ -766,7 +783,7 @@ export default function CheckoutClient({
         window.location.replace(`/order/pay?id=${result.orderId}`);
       } else {
         Toast.success({ content: '订单提交成功' });
-        window.location.replace('/member/order/list');
+        window.location.replace(guestMode ? '/guest-orders' : '/member/order/list');
       }
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : '订单提交失败' });
@@ -861,8 +878,13 @@ export default function CheckoutClient({
     <div className="order-check-page mp-check">
       <div className="flex_csb">
         <div className="orderConfirmCon">
+          {guestMode && <GuestFields value={guest} change={setGuest} />}
+          {guestMode && selfPickup && <div className="nt-guest-panel nt-guest-inputs">
+            <label>自提联系人<input value={pickupName} onChange={e => setPickupName(e.target.value)} /></label>
+            <label>联系人手机号<input value={pickupMobile} onChange={e => setPickupMobile(e.target.value)} /></label>
+          </div>}
           {/* 收货地址：旧版 pages/order/src/Address.vue —— .form_item > .top_row(.tit + .add_btn) + .addressManage */}
-          <div className="orderConfirmConTop">
+          {(!guestMode || needAddress) && <div className="orderConfirmConTop">
             <div className="form_item mp-check-address">
               <div className="top_row flex justify-between" style={{ paddingBottom: 0 }}>
                 <div className="tit">{t('收货地址')}</div>
@@ -911,11 +933,11 @@ export default function CheckoutClient({
                 </div>
               ) : (
                 <div className="no-result">
-                  <span>{t('暂无收货地址')}</span>
+                  {guestMode ? <button type="button" className="el-button" onClick={() => setGuestAddressId(0)}>添加收货地址</button> : <span>{t('暂无收货地址')}</span>}
                 </div>
               )}
             </div>
-          </div>
+          </div>}
 
           {/* 支付方式：旧版 pages/order/src/PayType.vue —— .form_item > .top_row + .pay_type > .el-radio-group */}
           <div className="orderConfirmConTop">
@@ -1271,7 +1293,7 @@ export default function CheckoutClient({
           })()}
 
           {/* 优惠券：旧版 pages/order/src/CouponInfo.vue —— .check-box(.tit + .radio-group) + .from_list > .coupon-box > .coupon_list */}
-          {!giftCardMode && data?.couponList ? (
+          {!guestMode && !giftCardMode && data?.couponList ? (
             <div className="orderConfirmConTop mp-check-coupon">
               <div className="check-box">
                 <div className="tit">{t('优惠券')}</div>
@@ -1381,7 +1403,7 @@ export default function CheckoutClient({
           ) : null}
 
           {/* 积分：旧版 .from > .check-boxPoint + .from_list > .integral > .inp_box */}
-          {!giftCardMode && flowType === 1 ? (
+          {!guestMode && !giftCardMode && flowType === 1 ? (
             <div className="orderConfirmConTop mp-check-integral">
               <div className="from">
                 <div className="check-boxPoint flex">
@@ -1685,6 +1707,16 @@ export default function CheckoutClient({
         </div>
       </div>
 
+      {guestMode && guestAddressId !== null && <MemberAddressDialog
+        visible addressId={guestAddressId} onClose={() => setGuestAddressId(null)}
+        onSuccess={async () => {
+          setGuestAddressId(null);
+          const result = await apiGet<{records: Address[]}>('user/address/list', { page: 1, size: 99 });
+          const saved = result.records.find(a => a.addressId === guestAddressId || !addresses.some(old => old.addressId === a.addressId));
+          setAddresses(result.records);
+          if (saved) onChangeAddress(saved.addressId);
+        }}
+      />}
       {/* 地址选择弹窗（旧版 pages/order/src/Address.vue 的 el-dialog：.address-info > .tips + .card-list > ul.card） */}
       <Modal
         title={t('收货地址')}
@@ -1736,7 +1768,7 @@ export default function CheckoutClient({
                         <div className="is-default" />
                       )}
                       <div className="operation">
-                        <Link href="/member/address">{t('编辑')}</Link>
+                        {guestMode ? <button type="button" onClick={e => { e.stopPropagation(); setAddressOpen(false); setGuestAddressId(item.addressId); }}>编辑</button> : <Link href="/member/address">{t('编辑')}</Link>}
                       </div>
                     </div>
                   </li>
@@ -1749,11 +1781,11 @@ export default function CheckoutClient({
             )}
           </div>
           <div className="title-or-tabs">
-            <Link href="/member/address">
+            {guestMode ? <button type="button" className="el-button" onClick={() => { setAddressOpen(false); setGuestAddressId(0); }}>+ 添加新地址</button> : <Link href="/member/address">
               <button type="button" className="el-button el-button--default btn">
                 <span>{t(' + 添加新地址')}</span>
               </button>
-            </Link>
+            </Link>}
             <button type="button" className="el-button el-button--default btn" onClick={() => void loadAddresses()}>
               <span>{t('刷新地址')}</span>
             </button>

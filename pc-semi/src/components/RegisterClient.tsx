@@ -20,6 +20,7 @@
  *       POST /api/user/regist/registAct
  *       GET  /api/common/csrf/create
  */
+import { guestGrant } from '@/lib/guest';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Toast } from '@douyinfe/semi-ui';
@@ -309,6 +310,7 @@ export default function RegisterClient({
       };
       if (mode === 'mobile') body.mobile = mobile.trim();
       else body.email = email.trim();
+      body.guestGrant = guestGrant();
       if (inviteCode.trim()) body.inviteCode = inviteCode.trim();
 
       const response = await fetch('/api/user/regist/registAct', {

@@ -1,5 +1,6 @@
 'use client';
 
+import { guestEnabled } from '@/lib/guest';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
@@ -395,7 +396,7 @@ export async function buyProduct(product: any, options: { isQuick?: number; grou
     return;
   }
   if (productSoldOut(product)) return;
-  if (!isLoggedIn()) {
+  if (!isLoggedIn() && !(await guestEnabled())) {
     goLogin();
     return;
   }

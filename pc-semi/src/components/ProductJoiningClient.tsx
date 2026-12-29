@@ -9,6 +9,7 @@
  * → /order/check（旧版 ProductBuy isQuick 分支）。
  * 阶梯团：该团档位由开团成团人数锁定，grouponData 另带 groupNumKey 与档位价（与 H5 同口径）。
  */
+import { guestEnabled } from '@/lib/guest';
 import { useEffect, useState } from 'react';
 import { Avatar, Button, Toast } from '@douyinfe/semi-ui';
 import { IconChevronRight } from '@douyinfe/semi-icons';
@@ -80,7 +81,7 @@ export default function ProductJoiningClient({ productId, groupon, skuId, number
   const join = async (row: JoinRow) => {
     const recordId = Number(row.grouponPromotionRecordId || 0);
     if (!recordId || !groupon) return;
-    if (typeof window !== 'undefined' && !localStorage.getItem('accessToken')) {
+    if (typeof window !== 'undefined' && !localStorage.getItem('accessToken') && !(await guestEnabled())) {
       window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
       return;
     }

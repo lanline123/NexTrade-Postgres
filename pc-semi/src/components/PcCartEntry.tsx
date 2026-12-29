@@ -1,5 +1,6 @@
 'use client';
 
+import { shopFetch } from '@/lib/guest';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import ShoppingCart from '@icon-park/react/es/icons/ShoppingCart';
@@ -66,9 +67,8 @@ export default function PcCartEntry({
   const removeItem = async (cartId?: number) => {
     if (!cartId) return;
     const token = localStorage.getItem('accessToken');
-    if (!token) return;
     try {
-      await fetch('/api/cart/cart/removeItem', {
+      await shopFetch('/api/cart/cart/removeItem', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

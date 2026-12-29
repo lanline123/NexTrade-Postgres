@@ -1,5 +1,6 @@
 'use client';
 
+import { shopFetch } from '@/lib/guest';
 import { productHref } from '@/lib/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -204,7 +205,7 @@ function Price({
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('accessToken') : '';
-  const response = await fetch(`/api/${path}`, {
+  const response = await shopFetch(`/api/${path}`, {
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
@@ -514,10 +515,6 @@ export default function CartClient() {
   }, [recommendReachedEnd, recommendLoading, loadRecommend]);
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && !localStorage.getItem('accessToken')) {
-      window.location.replace(`/login?redirect=${encodeURIComponent('/cart')}`);
-      return;
-    }
     void load();
     // 旧版 commonStore.closeOrder：商城关闭下单守卫
     request<Record<string, any>>('common/config/base')

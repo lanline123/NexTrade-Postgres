@@ -11,6 +11,7 @@ import PickupUserCard from "./PickupUserCard";
 import "./DeliveryTypeCard.scss";
 
 interface Props {
+    guestMode?: boolean;
     getAddressInfo?: AddressFilterResult | any;
     userPickupIfon?: UserPickupListRecord | any;
     hasStoreDelivery?: boolean;
@@ -30,6 +31,7 @@ interface Props {
  * - 根据配送方式显示对应的收货地址或自提联系人信息
  */
 export default function DeliveryTypeCard({
+    guestMode = false,
     getAddressInfo = {},
     userPickupIfon = {},
     hasStoreDelivery = false,
@@ -81,7 +83,7 @@ export default function DeliveryTypeCard({
                             : "/pages/address/list"}
                     />
                 ) : (
-                    deliveryType === 2 && <PickupUserCard userPickupIfon={userPickupIfon} />
+                    deliveryType === 2 && !guestMode && <PickupUserCard userPickupIfon={userPickupIfon} />
                 )}
             </View>
         </View>

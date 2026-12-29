@@ -190,7 +190,7 @@ export default function Cashier() {
     useEffect(() => {
         const options: any = router.params;
         if (!options || !options.orderId) {
-            redirect({ url: "/pages/user/order/list", mode: "redirectTo" });
+            redirect({ url: Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders", mode: "redirectTo" });
             return;
         }
         entryFromRef.current = options.from || "";
@@ -248,7 +248,7 @@ export default function Cashier() {
         } catch (error: any) {
             Taro.showToast({ title: error.message, duration: 1500, icon: "none" });
             setTimeout(() => {
-                redirect({ url: "/pages/user/order/list", mode: "redirectTo" });
+                redirect({ url: Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders", mode: "redirectTo" });
             }, 1500);
         } finally {
             setLoading(false);
@@ -385,7 +385,7 @@ export default function Cashier() {
             if (isRechargeRef.current) {
                 redirect({ url: "/pages/user/account/index", mode: "redirectTo" });
             } else {
-                redirect({ url: "/pages/user/order/list?type=awaitPay", mode: "redirectTo" });
+                redirect({ url: Taro.getStorageSync("token") ? "/pages/user/order/list?type=awaitPay" : "/pages/order/guestOrders", mode: "redirectTo" });
             }
             return;
         }
@@ -399,7 +399,7 @@ export default function Cashier() {
         if (isRechargeRef.current) {
             redirect({ url: "/pages/user/account/index", mode: "redirectTo" });
         } else {
-            redirect({ url: "/pages/user/order/list?type=awaitPay", mode: "redirectTo" });
+            redirect({ url: Taro.getStorageSync("token") ? "/pages/user/order/list?type=awaitPay" : "/pages/order/guestOrders", mode: "redirectTo" });
         }
     };
 

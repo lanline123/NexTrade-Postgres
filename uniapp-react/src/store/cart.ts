@@ -1,3 +1,4 @@
+import { guestCart } from "@/utils/guest";
 import { create } from "zustand";
 
 import { asyncGetCartCount } from "@/api/cart/cart";
@@ -19,7 +20,7 @@ export const useCartStore = create<CartState>((set) => ({
     cartCount: 0,
 
     fetchCartCount(force = false): Promise<void> {
-        if (!useUserStore.getState().token) {
+        if (!useUserStore.getState().token && !guestCart()) {
             set({ cartCount: 0 });
             return Promise.resolve();
         }
