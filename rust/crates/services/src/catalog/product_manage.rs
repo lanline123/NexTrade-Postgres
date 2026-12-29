@@ -1381,7 +1381,19 @@ impl ProductManageService {
             }
         };
 
+        let activity_notes = match self.repos.system.config_basic
+            .find_by_code(crate::system::activity_notes::CODE).await {
+            Ok(Some(raw)) => crate::system::activity_notes::matching(
+                &raw, product_id, product.category_id, i64::from(nextrade_core::time::now_seconds_i32()),
+            ),
+            Ok(None) => Vec::new(),
+            Err(e) => {
+                tracing::warn!("读取商品活动说明失败: {e}");
+                Vec::new()
+            }
+        };
         Ok(ClientProductDetailVO {
+            activity_notes,
             shop_id: product.shop_id,
             item,
             desc_arr: desc_arr_from_html(product.product_desc.as_deref().unwrap_or("")),

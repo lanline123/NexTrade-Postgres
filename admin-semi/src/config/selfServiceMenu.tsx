@@ -110,7 +110,16 @@ export const adminNavGroups: NavGroup[] = navGroups;
 
 /** 按角色取有效菜单（AdminLayout 使用）。 */
 export function navGroupsForRole(adminType: string | null): NavGroup[] {
-  if (adminType === 'shop') return [...navGroups, ...shopNavGroups];
-  if (adminType === 'vendor') return [...navGroups, ...vendorNavGroups];
-  return navGroups;
+  if (!adminType || adminType === 'admin') return navGroups;
+  // 商品活动说明由平台统一维护，和服务端 platform_only 保持一致。
+  const groups = navGroups.map(group => group.key !== 'promotion' ? group : {
+    ...group,
+    items: group.items.map(item => item.key !== 'promotion1' ? item : {
+      ...item,
+      children: item.children?.filter(child => child.key !== 'productActivityNotes'),
+    }),
+  });
+  if (adminType === 'shop') return [...groups, ...shopNavGroups];
+  if (adminType === 'vendor') return [...groups, ...vendorNavGroups];
+  return groups;
 }

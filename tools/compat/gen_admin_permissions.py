@@ -54,6 +54,8 @@ ALLOWLIST = {
 
 # 审计点名敏感域显式覆盖：(method,path) 或 ("*",path) / ("PREFIX",prefix)
 OVERRIDES = [
+    ("GET", "/adminapi/promotion/activityNotes", ["productPromotionModifyManage"]),
+    ("POST", "/adminapi/promotion/activityNotes", ["productPromotionModifyManage"]),
     ("GET", "/adminapi/setting/config/invoiceSettings", ["config", "configManage"]),
     ("POST", "/adminapi/setting/config/saveInvoiceSettings", ["saveSettingShoppingManage"]),
     # FIX 合并对账：AI 接待配置 + FIX2-B 新端点显式登记

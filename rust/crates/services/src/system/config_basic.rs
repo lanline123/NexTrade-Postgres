@@ -412,6 +412,24 @@ impl ConfigBasicService {
         self.save_blob(super::paid_cancel_refund::PAID_CANCEL_REFUND_CODE, &clean, "保存买家取消退款设置").await
     }
 
+    pub async fn activity_notes(&self) -> Result<Value> {
+        let raw = self.repo().find_by_code(super::activity_notes::CODE).await?;
+        let data = serde_json::from_str(raw.as_deref().unwrap_or("[]"))
+            .map_err(|_| Error::Validation("无法读取活动说明".into()))?;
+        super::activity_notes::normalize(data)
+    }
+
+    pub async fn save_activity_notes(&self, payload: Value) -> Result<Value> {
+        let code = super::activity_notes::CODE;
+        let previous = super::activity_notes::normalize(payload["previous"].clone())?;
+        let clean = super::activity_notes::normalize(payload["items"].clone())?;
+        self.repo().replace_if_current(code, &previous.to_string(), &clean.to_string()).await?;
+        crate::identity::admin_log::record_config_save_best_effort(
+            &self.repos, "admin", 0, "保存商品活动说明", code, &[code.to_owned()],
+        ).await;
+        Ok(clean)
+    }
+
     /// 读取购买按钮样式配置（生效值：已存配置清洗后，或内置默认）。
     ///
     /// # Errors

@@ -1,10 +1,27 @@
-import type { SkuPromotion } from "@/types/product/product";
+import type { ProductActivityNote, SkuPromotion } from "@/types/product/product";
+import Taro from "@tarojs/taro";
+import { redirect } from "@/utils";
 import { t } from "@/utils/i18n";
 import { bannerStyle, type BannerKind, type PriceBanners } from "../../../../../../shared/product-detail/priceBanner";
 
 const labels: Record<number, string> = {
     1: "秒杀", 3: "满减", 4: "满折", 5: "满赠", 6: "限时折扣", 7: "拼团", 8: "下单抽奖"
 };
+
+// The server already filtered scope/time and sorted by priority. Preserve that order across SKU changes.
+export function eligibleNotes<T extends { promotionId?: number }>(notes: T[], promotions: SkuPromotion[]) {
+    const ids = new Set(promotions.filter(p => p.canJoin !== false).map(p => Number(p.promotionId)));
+    return notes.filter(n => n.promotionId == null || ids.has(n.promotionId));
+}
+
+export function openActivityNote(note: Pick<ProductActivityNote, "title"> & Partial<Pick<ProductActivityNote, "link" | "description">>, close?: () => void) {
+    if (note.link && /^(?:\/pages\/|https:\/\/)\S+$/.test(note.link)) {
+        close?.();
+        redirect({ url: note.link });
+    } else {
+        void Taro.showModal({ title: note.title, content: note.description || "", showCancel: false });
+    }
+}
 
 export function isActivity(item: SkuPromotion) {
     return !!labels[item.type] && !!(item.promotionName || item.data?.promotionName || item.data?.seckillName || item.data?.promotionDesc);

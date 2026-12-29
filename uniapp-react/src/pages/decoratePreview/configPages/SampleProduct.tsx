@@ -78,17 +78,17 @@ function Suggestions({ images, title }: { images: string[]; title: string }) {
 }
 
 // These sections normally load their own data by product ID.
-export function sampleSections(images: string[], banners?: PriceBanners) {
+export function sampleSections(images: string[]) {
     return {
         coupon: <View className="pd-section pd-offer"><ProductCouponEntry title="满 2000 减 100 元" onClick={() => {}} /></View>,
         activity: activityCard({
-            promotions: [], banner: "trade", onBuy: () => {},
-            config: banners?.regular === "trade" ? banners : { styles: { trade: {
-                label: "以旧换新至高补300元", tradeService: "享上门服务", note: "叠国补更优惠", action: "sku"
-            } } },
+            promotions: [],
             notes: [
                 { label: "分期免息", title: "最高享3期免息，低至899.67元/期" },
                 { label: "活动规则", title: "星曜 Pro 系列活动规则" },
+                { label: "以旧换新", title: "以旧换新至高补300元", banner: {
+                    enabled: true, image: "", badge: "享上门服务", subtitle: "叠国补更优惠", button: "立即换新", background: "#f8f8f8"
+                } },
                 ...["下单抽奖", "成长值", "签收提示"].map(label => ({ label, title: label }))
             ]
         }),

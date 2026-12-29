@@ -1029,6 +1029,7 @@ pub struct ClientProductDetailVO {
     /// H5 规格弹窗拼团入口与详情页拼团区消费此字段）
     pub groupon_detail: Option<serde_json::Value>,
     pub service_list: Vec<ServicesVO>,
+    pub activity_notes: Vec<serde_json::Value>,
     /// 默认勾选属性（默认规格 SKU 的 `sku_data` 展开为 `name:value` 串，
     /// 与 Java `checkedValue` 同口径；无默认规格时为空）
     pub checked_value: Vec<String>,

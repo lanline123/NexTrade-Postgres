@@ -74,7 +74,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
     const real = useProductDetail({});
     const images = useSampleImages(!sampleId);
     const sample = useMemo(() => sampleId ? undefined : sampleDetail(images), [sampleId, images]);
-    const sections = sample && sampleSections(images, config.priceBanners);
+    const sections = sample && sampleSections(images);
     const detail = sample ? { ...real, ...sample } : real;
     const { product, picList, videoList, attrList, serviceList, descArr, productPrice, productStock, promotionList, shopInfo, shopId, activityBgImage, detailLoaded, failLoad } = detail;
     useEffect(() => {
@@ -339,7 +339,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
                         activity={activityCard({
                             promotions: isPresale ? promotionList : skuPrice?.promotion ?? [], notes: detail.activityNotes,
                             banner: showBanner && !group && !flash && !discount ? bannerKind(config.priceBanners, product.productId) : undefined,
-                            config: config.priceBanners, onBuy: hasBuy && productStock > 0 ? () => {} : undefined
+                            config: config.priceBanners
                         })}
                         image={imageNode} price={<>{titleNode}{sample && showBanner && <SamplePriceBanners config={config.priceBanners} />}</>} description={descriptionNode} />
                 ) : (<>

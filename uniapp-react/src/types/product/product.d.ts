@@ -85,6 +85,8 @@ export interface ProductFilterResult {
 }
 
 export interface ProductActivityNote {
+    promotionId?: number;
+    banner?: import("../../../../shared/product-detail/activityBanner").ActivityBanner;
     id: string;
     label: string;
     title: string;

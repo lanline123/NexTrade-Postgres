@@ -122,6 +122,21 @@ impl ConfigBasicRepository {
         Ok(())
     }
 
+    /// 在同一事务内检查旧值和覆盖整组设置，避免后台多窗口互相覆盖。
+    pub async fn replace_if_current(&self, code: &str, expected: &str, value: &str) -> Result<()> {
+        let mut tx = self.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)")
+            .bind(code).execute(&mut *tx).await.map_err(map_err)?;
+        let current: Option<String> = sqlx::query_scalar(
+            "SELECT biz_val FROM config WHERE biz_code = $1 AND COALESCE(is_del, 0) = 0 LIMIT 1"
+        ).bind(code).fetch_optional(&mut *tx).await.map_err(map_err)?;
+        if current.as_deref().unwrap_or("[]") != expected {
+            return Err(Error::Validation("配置已更新，请刷新页面后重试".into()));
+        }
+        self.replace_in_tx(&mut tx, code, value).await?;
+        tx.commit().await.map_err(map_err)
+    }
+
     /// 「先删后插」写入一个配置项（Java `SettingsHelper#set`）。
     ///
     /// Java 侧每次 `set` 都是 `delete(eq(bizCode))` + `insert(ConfigPO)`；

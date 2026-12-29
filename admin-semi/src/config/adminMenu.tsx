@@ -751,6 +751,10 @@ export const navGroups: NavGroup[] = [
             "label": "限时秒杀"
           },
           {
+            "key": "productActivityNotes",
+            "label": "商品活动说明"
+          },
+          {
             "key": "fullReductionManage",
             "label": "满减活动"
           },
@@ -2040,6 +2044,7 @@ export const pageTitles: Record<string, string> = {
   "auctionDepositManage": "拍卖保证金流水",
   "auctionBreachManage": "拍卖违约处理",
   "auctionSettings": "拍卖设置",
+  "productActivityNotes": "商品活动说明",
   "fullReductionManage": "满减活动",
   "rewardGiftManage": "满赠活动",
   "limitdiscountManage": "限时折扣",

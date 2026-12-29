@@ -1036,7 +1036,7 @@ export default function ProductIndex() {
     const offerBuy = hasBuy && productStock > 0 ? () => onShowSpecification(true) : undefined;
     const activitySummary = !isWholesaleMode && type !== "exchange" ? activityCard({
         promotions: activityPromotions, notes: detail.activityNotes, banner: offerBanner,
-        config: decorateConfig.priceBanners, onOpen: () => setShowCoupon("activities"), onBuy: offerBuy
+        config: decorateConfig.priceBanners, onOpen: () => setShowCoupon("activities")
     }) : null;
     const groupCard = !isWholesaleMode && !!isGroupon && !!totalGroupCount ? (
             <View className={`group-card-row ${isVortmallStyle ? "group-card-row--vortmall" : ""} ${groupTheme ? "pd-team" : ""}`}

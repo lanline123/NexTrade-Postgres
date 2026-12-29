@@ -84,7 +84,6 @@ function PriceScene({ value = {}, onChange, scene }: Props & { scene: ActivityKi
             {style.action === "link" && <SettingRow label={t("目标链接")}><PicLinkField value={style.target} onChange={target => apply({ target })} /></SettingRow>}
             {style.action === "coupon" && <p className="pd-banner-hint">{t("商品无可展示的优惠时自动隐藏入口。")}</p>}
             <TextField {...fields} field="note" label={t("下方说明")} placeholder="选填，按实际活动填写" />
-            {kind === "trade" && <TextField {...fields} field="tradeService" label={t("换新服务标签")} placeholder="选填，如享上门服务" />}
             {!standard && <SettingRow label={t("活动倒计时")}><Switch checked={style.showTimer} onChange={showTimer => apply({ showTimer })} /></SettingRow>}
             <SettingRow label={t("显示划线价")}><Switch checked={style.showOriginal} onChange={showOriginal => apply({ showOriginal })} /></SettingRow>
             <RangeField {...fields} field="fontSize" label={t("价格字号")} min={18} max={34} suffix="px" />

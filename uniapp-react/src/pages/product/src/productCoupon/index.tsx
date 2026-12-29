@@ -5,12 +5,11 @@ import { TigBottomSheet, TIG_POPUP_Z_INDEX } from "@/components/tig/tig-popup/Ti
 import { useConfigStore } from "@/store/config";
 import { useUserStore } from "@/store/user";
 import type { ProductActivityNote, SkuPromotion } from "@/types/product/product";
-import Taro from "@tarojs/taro";
 import { redirect } from "@/utils";
 import { t } from "@/utils/i18n";
 import { bannerStyle, type BannerKind, type PriceBanners } from "../../../../../../shared/product-detail/priceBanner";
 import ActivityList, { ActivityRow } from "./ActivityList";
-import { bannerActivity, isActivity } from "./activity";
+import { bannerActivity, eligibleNotes, isActivity, openActivityNote } from "./activity";
 import CouponTicket from "./CouponTicket";
 import { normalizeCoupon, type Coupon } from "./coupon";
 import "./index.scss";
@@ -86,15 +85,8 @@ export default function ProductCoupon({
     const extra = bannerActivity(banner, config);
     const showPoints = Number(pointsEnabled) === 1 && points > 0;
     const activities = promotionList.filter(isActivity);
-    const hasActivities = !!extra || activities.length > 0 || activityNotes.length > 0;
-    const openNote = (note: ProductActivityNote) => {
-        if (/^(?:\/pages\/|https:\/\/)\S+$/.test(note.link)) {
-            close();
-            redirect({ url: note.link });
-        } else {
-            void Taro.showModal({ title: note.title, content: note.description, showCancel: false });
-        }
-    };
+    const notes = eligibleNotes(activityNotes, promotionList);
+    const hasActivities = !!extra || activities.length > 0 || notes.length > 0;
     const onlyActivities = !loading && !failed && !coupons.length && !subsidy && !showPoints && hasActivities;
     const offers = tab ? tab === "offers" : !openActivities && !onlyActivities;
 
@@ -139,8 +131,8 @@ export default function ProductCoupon({
                     </View> : <View className="pd-offer-body pd-offer-activities">
                         {extra && <ActivityRow label={extra.label} title={extra.title}
                             summary={extra.description || (action ? t("立即查看>>") : "")} onClick={action} />}
-                        {activityNotes.map(note => <ActivityRow key={note.id} color={note.color} label={note.label}
-                            title={note.title} summary={note.link ? note.description : t("立即查看>>")} onClick={() => openNote(note)} />)}
+                        {notes.map(note => <ActivityRow key={note.id} color={note.color} label={note.label}
+                            title={note.title} summary={note.link ? note.description : t("立即查看>>")} onClick={() => openActivityNote(note, close)} />)}
                         <ActivityList items={activities} />
                         {!hasActivities && <View className="pd-offer-empty">{t("暂无活动")}</View>}
                     </View>}
