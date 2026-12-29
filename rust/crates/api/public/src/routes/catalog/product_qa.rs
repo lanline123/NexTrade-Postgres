@@ -76,7 +76,7 @@ WITH eligible AS (
           AND root.visible AND root.question_id IS NULL))
     ORDER BY q.id DESC LIMIT $4 OFFSET $5
 )
-SELECT e.id,e.content,to_char(e.created_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD HH24:MI'),
+SELECT e.id,e.content,to_char(to_timestamp(e.created_at) AT TIME ZONE 'Asia/Shanghai','YYYY-MM-DD HH24:MI'),
        e.total,a.answer_count,a.latest
 FROM eligible e LEFT JOIN LATERAL (
     SELECT count(*) OVER () AS answer_count, r.content AS latest

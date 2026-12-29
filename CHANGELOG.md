@@ -1,3 +1,9 @@
+## 2026-12-30 迁移 101 时间口径修复【我方新增】
+
+- 商品问答笔的迁移 101 product_qa.created_at 用 timestamptz，违反全站 bigint Unix 秒规范，check-rust 的 Migration time-column lint 红、后端部署被拦，问大家等新接口未上线。
+- 修复：迁移 101 与安装基线 baseline.sql 该列改 bigint（默认 extract(epoch from now())::bigint）；product_qa.rs 列表时间格式化改 to_timestamp(created_at)，语义不变。
+- 同类 sweep：迁移 100 无时间列；本批新增 timestamptz 仅此一列，无残留。
+
 ## 2026-12-29 迁移 099 时间口径修复【我方新增】
 
 - 游客购买笔 05007020 的迁移 099 三个时间列（guest_cart_session.expires_at、guest_order_grant.expires_at、guest_request_limit.reset_at）用 timestamptz，违反全站 bigint Unix 秒规范，check-rust 的 Migration time-column lint 红、后端部署被拦，游客查单接口未上线。

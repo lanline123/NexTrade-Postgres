@@ -16151,7 +16151,7 @@ CREATE TABLE IF NOT EXISTS order_digital_access (
 );
 
 -- 来源：rust/migrations/101_product_qa.sql
--- 我方新增：独立公开商品问答，绝不导入私人 feedback。created_at 为 timestamptz。
+-- 我方新增：独立公开商品问答，绝不导入私人 feedback。created_at 为 bigint Unix 秒。
 -- 幂等执行。先 SQL 后后端、移动端，按文件 SHA256 登记 sys_schema_migration。
 -- 回滚先撤客户端和路由，保留数据。仅空库可 DROP TABLE product_qa。
 CREATE TABLE IF NOT EXISTS product_qa (
@@ -16161,7 +16161,7 @@ CREATE TABLE IF NOT EXISTS product_qa (
     question_id integer REFERENCES product_qa(id),
     content text NOT NULL CHECK (char_length(btrim(content)) BETWEEN 1 AND 200),
     visible boolean NOT NULL DEFAULT true,
-    created_at timestamptz NOT NULL DEFAULT now()
+    created_at bigint NOT NULL DEFAULT extract(epoch from now())::bigint
 );
 
 -- 来源：rust/migrations/2026-11-18_product_feed_tables.sql
