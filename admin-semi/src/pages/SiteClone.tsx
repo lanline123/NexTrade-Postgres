@@ -12,7 +12,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { IconAlertTriangle } from '@douyinfe/semi-icons';
 import {
   Button,
-  Card,
   Checkbox,
   Input,
   InputNumber,
@@ -28,6 +27,8 @@ import {
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
+import { ArrowRight, Download, FileClock, History, KeyRound, RefreshCw, ShieldCheck, Upload, ArchiveRestore } from 'lucide-react';
+import './SiteClone.css';
 import { apiGet, apiPost } from '../api';
 import { unixToDateTime } from '../utils/format';
 
@@ -187,7 +188,44 @@ async function copyText(text: string) {
   }
 }
 
+const records = [
+  { label: '分享密钥', icon: KeyRound, hint: '最近 50 把密钥', empty: '生成密钥后，可在这里管理分享范围和有效期。' },
+  { label: '拉取日志', icon: FileClock, hint: '最近 20 次拉取', empty: '对方使用密钥拉取内容后，调用详情会显示在这里。' },
+  { label: '导入记录', icon: History, hint: '最近 20 次导入', empty: '导入后可在这里查看结果、失败明细或撤销导入。' },
+  { label: '设置快照', icon: ArchiveRestore, hint: '保留最近 10 份', empty: '导入覆盖设置前，系统会自动保存快照，方便回滚。' },
+];
+
+function TransferArt({ incoming }: { incoming: boolean }) {
+  const id = incoming ? 'clone-in' : 'clone-out';
+  return (
+    <svg className="clone-art" viewBox="0 0 180 160" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x2="1" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".42" />
+          <stop offset="1" stopColor="currentColor" />
+        </linearGradient>
+      </defs>
+      {[36,18,0].map(y => (
+        <g key={y} transform={`translate(0 ${y})`} opacity={1-y/54}>
+          <path d="M25 78v9q0 4 5 6l53 25q7 3 14 0l53-25q5-2 5-6v-9" fill="currentColor" />
+          <path d="M30 72l53-25q7-3 14 0l53 25q10 5 0 10l-53 25q-7 3-14 0L30 82q-10-5 0-10" fill={`url(#${id})`} stroke="white" strokeWidth="2"/>
+        </g>
+      ))}
+      <ellipse cx="90" cy="77" rx="29" ry="12" fill="white" opacity=".45"/>
+      <g transform={incoming ? 'translate(0 88) scale(1 -1)' : undefined}>
+        <path d="M90 76V14M65 39l25-25 25 25" fill="none" stroke="white" strokeWidth="19" strokeLinejoin="round" strokeLinecap="round"/>
+        <path d="M90 76V14M65 39l25-25 25 25" fill="none" stroke="currentColor" strokeWidth="12" strokeLinejoin="round" strokeLinecap="round"/>
+      </g>
+    </svg>
+  );
+}
+
 export default function SiteClone() {
+  const [tab, setTab] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   // —— 分享端状态 ——
   const [keys, setKeys] = useState<CloneKeyRow[]>([]);
   const [keysLoading, setKeysLoading] = useState(false);
@@ -215,7 +253,7 @@ export default function SiteClone() {
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
-  const [includeRisk, setIncludeRisk] = useState(false);
+
   const [importProducts, setImportProducts] = useState(true);
   const [importSettings, setImportSettings] = useState(true);
   const [importDecorate, setImportDecorate] = useState(true);
@@ -224,6 +262,7 @@ export default function SiteClone() {
   const [importContent, setImportContent] = useState(true);
   const [importMail, setImportMail] = useState(true);
   const [importShops, setImportShops] = useState(true);
+  const [readingFile, setReadingFile] = useState(false);
   const [offlinePkg, setOfflinePkg] = useState<unknown>(null);
   const [offlineName, setOfflineName] = useState('');
   const [keepStatus, setKeepStatus] = useState(false);
@@ -283,7 +322,7 @@ export default function SiteClone() {
   }, [loadKeys, loadLogs, loadJobs, loadSnapshots]);
 
   const sourcePayload = () => {
-    if (token.trim()) return { token: token.trim() };
+    if (!manual) return { token: token.trim() };
     return { origin: manualOrigin.trim(), keyId: manualKeyId.trim(), secret: manualSecret };
   };
 
@@ -307,6 +346,7 @@ export default function SiteClone() {
         origin: formOrigin.trim(),
       });
       setCreateVisible(false);
+      setTab(0);
       setSecretResult(res);
       void loadKeys();
     } catch (e) {
@@ -353,6 +393,7 @@ export default function SiteClone() {
         keyId: row.keyId,
         origin: formOrigin.trim() || window.location.origin,
       });
+      setTab(0);
       setSecretResult(res);
       void loadKeys();
     } catch (e) {
@@ -361,13 +402,13 @@ export default function SiteClone() {
   };
 
   const handlePreview = async () => {
+    setPreview(null);
     setPreviewLoading(true);
     setLastJob(null);
     try {
       const res = await apiPost<PreviewData>('/siteClone/import/preview', { source: sourcePayload() });
       setPreview(res);
       setSelectedGroups(res.settingsGroups.filter((g) => !g.risk).map((g) => g.key));
-      setIncludeRisk(false);
     } catch (e) {
       Toast.error(e instanceof Error ? e.message : '获取分享内容失败');
     } finally {
@@ -396,14 +437,18 @@ export default function SiteClone() {
 
   const handleOfflineFile = async (file: File | undefined) => {
     if (!file) return;
+    setReadingFile(true);
     try {
       const pkg: unknown = JSON.parse(await file.text());
+      if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) throw new Error();
       setOfflinePkg(pkg);
       setOfflineName(file.name);
       setPreview(null);
       Toast.success('离线包已载入，填好对应口令后可直接开始导入（离线包不走在线预览）');
     } catch {
-      Toast.error('离线包文件不是合法 JSON');
+      Toast.error('请选择有效的 JSON 离线包');
+    } finally {
+      setReadingFile(false);
     }
   };
 
@@ -422,12 +467,13 @@ export default function SiteClone() {
         importMail,
         importShops,
         package: offlinePkg ?? undefined,
-        settingsGroups: selectedGroups,
-        includeRiskGroups: includeRisk,
-        keepProductStatus: keepStatus,
-        forceDuplicate,
+        settingsGroups: offline ? [] : selectedGroups,
+        includeRiskGroups: !offline && !!preview?.settingsGroups.some(g => g.risk && selectedGroups.includes(g.key)),
+        keepProductStatus: !offline && keepStatus,
+        forceDuplicate: !offline && forceDuplicate,
       });
       setLastJob(job);
+      setTab(2);
       if (job.status === 'success') Toast.success('导入完成');
       else if (job.status === 'partial') Toast.warning('导入部分成功，请看失败明细');
       else Toast.error('导入失败，请看失败明细');
@@ -489,14 +535,15 @@ export default function SiteClone() {
   };
 
   const keyColumns = [
-    { title: '密钥 ID', dataIndex: 'keyCode', width: 190 },
-    { title: '名称', dataIndex: 'keyName', width: 140 },
+    { title: '密钥名称 / ID', width: 158, render: (_: unknown, row: CloneKeyRow) => (
+      <div className="clone-name"><strong>{row.keyName}</strong><small>{row.keyCode}</small></div>
+    ) },
     {
-      title: '分享域',
+      title: '分享范围',
       dataIndex: 'domains',
-      width: 130,
+      width: 132,
       render: (domains: string[]) => (
-        <Space>
+        <Space wrap>
           {domains.map((d) => (
             <Tag key={d} color="blue">{DOMAIN_LABEL[d] ?? d}</Tag>
           ))}
@@ -504,21 +551,24 @@ export default function SiteClone() {
       ),
     },
     {
-      title: '源店铺',
-      dataIndex: 'sourceShopId',
-      width: 90,
-      render: (v: number) => (v === 0 ? '平台自营' : `店铺 ${v}`),
+      title: '源店铺 / 拉取次数',
+      width: 140,
+      render: (_: unknown, row: CloneKeyRow) => (
+        <div className="clone-name">
+          {row.sourceShopId ? `店铺 ${row.sourceShopId}` : '平台自营'}
+          <small>{row.usedCalls} / {row.maxCalls || '不限'}</small>
+        </div>
+      ),
     },
     {
-      title: '拉取次数',
-      width: 110,
-      render: (_: unknown, row: CloneKeyRow) => `${row.usedCalls} / ${row.maxCalls === 0 ? '不限' : row.maxCalls}`,
-    },
-    {
-      title: '有效期',
-      dataIndex: 'expireTime',
-      width: 160,
-      render: (v: number) => (v === 0 ? '长期' : unixToDateTime(v)),
+      title: '有效期 / 最近拉取',
+      width: 172,
+      render: (_: unknown, row: CloneKeyRow) => (
+        <div className="clone-name">
+          {row.expireTime ? unixToDateTime(row.expireTime) : '长期'}
+          <small>{row.lastUsedTime ? unixToDateTime(row.lastUsedTime) : '暂无拉取'}</small>
+        </div>
+      ),
     },
     {
       title: '状态',
@@ -530,18 +580,14 @@ export default function SiteClone() {
       },
     },
     {
-      title: '最近拉取',
-      dataIndex: 'lastUsedTime',
-      width: 160,
-      render: (v: number) => (v === 0 ? '—' : unixToDateTime(v)),
-    },
-    {
       title: '操作',
-      width: 280,
+      width: 246,
       render: (_: unknown, row: CloneKeyRow) => (
-        <Space>
+        <Space wrap spacing={4}>
           <Button size="small" onClick={() => openEdit(row)}>编辑</Button>
-          <Button size="small" onClick={() => void handleReset(row)}>重置口令</Button>
+          <Popconfirm title="重置后旧口令立即失效，确定重置？" onConfirm={() => void handleReset(row)}>
+            <Button size="small">重置口令</Button>
+          </Popconfirm>
           <Button size="small" onClick={() => void handleOfflineExport(row)}>离线包</Button>
           {row.status !== -1 && (
             <Popconfirm title="吊销后该密钥立即失效，确定吊销？" onConfirm={() => void handleRevoke(row)}>
@@ -645,78 +691,133 @@ export default function SiteClone() {
   const lastCounts: Record<string, number> = lastJob ? parseJson<Record<string, number>>(lastJob.counts, {}) : {};
   const lastFailures: JobFailure[] = lastJob ? parseJson<JobFailure[]>(lastJob.failures, []) : [];
 
+  const ready = Boolean(manual ? manualOrigin.trim() && manualKeyId.trim() && manualSecret : token.trim());
+  const busy = executing || previewLoading || readingFile;
+  const clearPreview = () => {
+    setPreview(null);
+    setLastJob(null);
+    setKeepStatus(false);
+    setForceDuplicate(false);
+  };
+  const clearFile = () => {
+    setOfflinePkg(null);
+    setOfflineName('');
+    clearPreview();
+  };
+  const current = records[tab];
+  const RecordIcon = current.icon;
+  const hasRows = [keys, logs, jobs, snapshots][tab].length > 0;
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await [loadKeys, loadLogs, loadJobs, loadSnapshots][tab]();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+  const confirmImport = (
+    <Popconfirm
+      title={`确认导入到${targetShopId ? '店铺 ' + targetShopId : '平台自营店'}？`}
+      content="所选设置和同名代码的邮件模板可能被覆盖，覆盖前会保存快照。"
+      onConfirm={() => void handleExecute()}
+    >
+      <Button theme="solid" loading={executing} disabled={!ready || busy ||
+        ![importProducts, importSettings, importDecorate, importAssets, importMarketing, importContent, importMail, importShops].some(Boolean)}>
+        开始导入
+      </Button>
+    </Popconfirm>
+  );
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Card>
-        <Paragraph type="tertiary" style={{ marginTop: 8, marginBottom: 0 }}>
-          把本站的商品与设置分享给另一个 NexTrade 站点（生成搬家口令），或把别站分享的内容一键拉到本站，实现快速开店。
-          支付渠道、各类 API 密钥、站点身份与会员/订单/财务数据不在分享范围内，不会被复制；营销只搬活动模板（不搬已发放的券/卡）、店铺只搬基础资料壳（不搬商户账号/资金/费率）；导入设置前会自动留存快照，可一键回滚。对方站不在线时可用「离线包」兜底（密钥行上导出、导入侧上传验签）。
-        </Paragraph>
-      </Card>
-
-      <Card title="我要分享">
-        <Space style={{ marginBottom: 12 }}>
-          <Button theme="solid" onClick={openCreate}>生成搬家密钥</Button>
-          <Button onClick={() => { void loadKeys(); void loadLogs(); }}>刷新</Button>
-        </Space>
-        <Table columns={keyColumns} dataSource={keys} loading={keysLoading} pagination={false} rowKey="keyId" />
-        <Title heading={6} style={{ marginTop: 20 }}>拉取审计（最近 20 条）</Title>
-        <Table columns={logColumns} dataSource={logs} pagination={false} rowKey="logId" size="small" />
-      </Card>
-
-      <Card title="我要导入">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 760 }}>
-          <Text strong>搬家口令</Text>
-          <TextArea
-            value={token}
-            onChange={setToken}
-            placeholder="粘贴对方给的搬家口令（MV1. 开头一整段）"
-            rows={3}
-          />
-          <Text type="tertiary">或手动填写（与口令二选一）：</Text>
-          <Space>
-            <Input value={manualOrigin} onChange={setManualOrigin} placeholder="来源站地址，如 https://example.com" style={{ width: 280 }} />
-            <Input value={manualKeyId} onChange={setManualKeyId} placeholder="密钥 ID（mv_ 开头）" style={{ width: 200 }} />
-            <Input value={manualSecret} onChange={setManualSecret} placeholder="密钥 Secret" mode="password" style={{ width: 200 }} />
-          </Space>
-          <Space align="center">
-            <Text>承接店铺：</Text>
-            <InputNumber value={targetShopId} onChange={(v) => setTargetShopId(Number(v ?? 0))} min={0} style={{ width: 140 }} />
-            <Text type="tertiary">0 = 平台自营店</Text>
-            <Button theme="solid" loading={previewLoading} onClick={() => void handlePreview()}>获取分享内容</Button>
-          </Space>
-          <Space align="center">
-            <Text>离线包（对方站不在线时用）：</Text>
-            <input
-              id="site-clone-offline-file"
-              type="file"
-              accept=".json,application/json"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                void handleOfflineFile(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <Button
-              onClick={() => document.getElementById('site-clone-offline-file')?.click()}
-            >
-              上传离线包文件
+    <div className="clone-page">
+      <section className="clone-intro">
+        <div className="clone-actions">
+          <button className="clone-action" onClick={openCreate}>
+            <TransferArt incoming={false} />
+            <strong>分享本站</strong>
+            <span>选择分享内容，生成搬家口令。</span>
+            <b><KeyRound size={16}/>生成搬家密钥<ArrowRight size={16}/></b>
+          </button>
+          <button className="clone-action clone-in" onClick={() => setImportOpen(true)}>
+            <TransferArt incoming />
+            <strong>导入到本站</strong>
+            <span>粘贴口令预览，或上传离线包。</span>
+            <b><Download size={16}/>导入数据<ArrowRight size={16}/></b>
+          </button>
+        </div>
+        <details className="clone-info">
+          <summary><ShieldCheck size={17}/>支付凭据、会员、订单及财务数据不会迁移，覆盖设置前自动保存快照。<b>搬家说明</b></summary>
+          <p>站点身份、API 密钥、商户账号和费率不随店铺资料迁移。营销只分享活动模板，不含已发放的券或卡。</p>
+          <p>无法在线连接时，在分享密钥列表导出离线包，将文件和对应口令通过可信渠道交给对方。目标站点可在「导入数据」中选择离线包。</p>
+        </details>
+      </section>
+      <section className="clone-records">
+        <div className="clone-bar">
+          <div className="clone-tabs">
+            {records.map(({ label, icon: Icon }, index) => (
+              <button key={label} aria-pressed={tab === index} onClick={() => setTab(index)}>
+                <Icon size={16}/>{label}
+              </button>
+            ))}
+          </div>
+          <div className="clone-tools"><span>{current.hint}</span>
+            <Button icon={<RefreshCw size={15}/>} loading={refreshing} onClick={refresh}>刷新</Button>
+          </div>
+        </div>
+        {hasRows ? <div className="clone-table">
+          {tab === 0 && <Table columns={keyColumns} dataSource={keys} loading={keysLoading} pagination={false} rowKey="keyId" scroll={{ x: 928 }} />}
+          {tab === 1 && <Table columns={logColumns} dataSource={logs} pagination={false} rowKey="logId" scroll={{ x: 1100 }} />}
+          {tab === 2 && <Table columns={jobColumns} dataSource={jobs} pagination={false} rowKey="jobId" scroll={{ x: 1150 }} />}
+          {tab === 3 && <Table columns={snapshotColumns} dataSource={snapshots} pagination={false} rowKey="snapshotId" scroll={{ x: 870 }} />}
+        </div> : <div className="clone-empty">
+          {refreshing || (tab === 0 && keysLoading) ? <Spin/> : <>
+            <i><RecordIcon size={29} strokeWidth={1.6}/></i>
+            <strong>暂无{current.label}</strong>
+            <span>{current.empty}</span>
+          </>}
+        </div>}
+      </section>
+      <Modal title="导入到本站" visible={importOpen} width="min(800px, 94vw)" footer={null}
+        className="clone-dialog" onCancel={() => {
+          if (busy) return;
+          setImportOpen(false);
+          clearFile();
+          setToken('');
+          setManualSecret('');
+        }}>
+        <fieldset className="clone-fields" disabled={busy}>
+          <div className="clone-modes">
+            {['在线导入', '离线包导入'].map((label, i) => (
+              <button key={label} aria-pressed={offline === !!i} onClick={() => {
+                if (offline !== !!i) { clearFile(); setOffline(!!i); }
+              }}>{label}</button>
+            ))}
+          </div>
+          <div className="clone-bar">
+            <Text strong>{manual ? '来源站凭据' : '搬家口令'}</Text>
+            <Button theme="borderless" onClick={() => { clearPreview(); setManual(!manual); }}>
+              {manual ? '使用搬家口令' : '手动填写凭据'}
             </Button>
-            {offlinePkg != null && (
-              <>
-                <Tag color="blue">{offlineName}</Tag>
-                <Button
-                  size="small"
-                  onClick={() => {
-                    setOfflinePkg(null);
-                    setOfflineName('');
-                  }}
-                >
-                  清除
-                </Button>
-              </>
-            )}
+          </div>
+          {manual ? <div className="clone-credentials">
+            <Input value={manualOrigin} onChange={v => { clearPreview(); setManualOrigin(v); }} placeholder="来源站地址，如 https://example.com"/>
+            <Input value={manualKeyId} onChange={v => { clearPreview(); setManualKeyId(v); }} placeholder="密钥 ID（mv_ 开头）"/>
+            <Input value={manualSecret} onChange={v => { clearPreview(); setManualSecret(v); }} placeholder="密钥 Secret" mode="password"/>
+          </div> : <TextArea value={token} onChange={v => { clearPreview(); setToken(v); }}
+            placeholder="粘贴来源站生成的完整口令（MV1. 开头）" rows={3}/>}
+          <Space wrap>
+            <Text strong>目标店铺 ID</Text>
+            <InputNumber value={targetShopId} onChange={v => { clearPreview(); setTargetShopId(Number(v ?? 0)); }} min={0} style={{ width: 120 }}/>
+            <Text type="tertiary">填 0 导入平台自营店</Text>
           </Space>
+          {offline ? <div className="clone-upload">
+            <input id="site-clone-offline-file" type="file" accept=".json,application/json" hidden
+              onChange={e => { void handleOfflineFile(e.target.files?.[0]); e.target.value = ''; }}/>
+            {offlinePkg != null ? <Space wrap><Text>{offlineName}</Text><Button onClick={clearFile}>移除</Button></Space> :
+              <Button icon={<Upload size={16}/>} onClick={() => document.getElementById('site-clone-offline-file')?.click()}>选择 JSON 离线包</Button>}
+            <Text type="tertiary">离线包需与凭据匹配，不支持在线预览。</Text>
+          </div> : <Button theme="solid" disabled={!ready || busy} loading={previewLoading}
+            onClick={() => void handlePreview()}>预览分享内容</Button>}
           {offlinePkg != null && (
             <div style={{ border: '1px solid var(--semi-color-border)', padding: 12 }}>
               <Space wrap>
@@ -732,16 +833,12 @@ export default function SiteClone() {
               <Paragraph type="tertiary" style={{ margin: '8px 0' }}>
                 离线导入会先校验包内每个文件的 sha256 与整包签名（须与上方口令同一把密钥），验签通过后与在线导入走同一流程；设置组按默认口径（非费率组）导入。
               </Paragraph>
-              <Button theme="solid" type="primary" loading={executing} onClick={() => void handleExecute()}>
-                开始导入（离线包）
-              </Button>
+              {confirmImport}
             </div>
           )}
-        </div>
-
         {preview && (
           <div style={{ marginTop: 16, borderTop: '1px solid var(--semi-color-border)', paddingTop: 16 }}>
-            <Space style={{ marginBottom: 8 }}>
+            <Space wrap style={{ marginBottom: 8 }}>
               <Text strong>来源站：{preview.sourceLabel || preview.sourceOrigin}</Text>
               <Tag color="blue">导出版本 {preview.exporterVersion}</Tag>
               {preview.keyDomains.map((d) => (
@@ -765,7 +862,7 @@ export default function SiteClone() {
               邮件/消息模板 {preview.mailTemplateTotal} 条（按代码覆盖，覆盖前自动快照）；
               店铺壳 {preview.shopShellTotal} 个（已建壳 {preview.shopsAlreadyImported} 个，新建壳默认暂停运营、不带商户账号与资金）。
             </Paragraph>
-            <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
+            <div className="clone-preview">
               <div>
                 <Space align="center">
                   <Switch checked={importProducts} onChange={setImportProducts} />
@@ -797,7 +894,6 @@ export default function SiteClone() {
                         setSelectedGroups((prev) =>
                           checked ? [...prev, g.key] : prev.filter((k) => k !== g.key),
                         );
-                        if (g.risk && checked) setIncludeRisk(true);
                       }}
                     >
                       {g.label}（{g.fieldCount} 项）{g.risk ? '（费率类）' : ''}
@@ -844,16 +940,11 @@ export default function SiteClone() {
               </div>
             </div>
             <Space style={{ marginTop: 14 }}>
-              <Button theme="solid" type="primary" loading={executing} onClick={() => void handleExecute()}>
-                开始导入
-              </Button>
-              {executing && (
-                <Space>
-                  <Spin size="small" />
-                  <Text type="tertiary">导入执行中（商品逐条创建，可能需要数分钟），请不要关闭页面</Text>
-                </Space>
-              )}
+              {confirmImport}
             </Space>
+          </div>
+        )}
+        {executing && <Text>正在导入，可能需要数分钟，请勿关闭页面。</Text>}
             {lastJob && (
               <div style={{ marginTop: 12 }}>
                 <Paragraph style={{ margin: 0 }}>
@@ -871,19 +962,10 @@ export default function SiteClone() {
                 )}
               </div>
             )}
-          </div>
-        )}
-      </Card>
+        </fieldset>
+      </Modal>
 
-      <Card title="导入记录">
-        <Table columns={jobColumns} dataSource={jobs} pagination={false} rowKey="jobId" />
-      </Card>
-
-      <Card title="导入前快照（保留最近 10 份）">
-        <Table columns={snapshotColumns} dataSource={snapshots} pagination={false} rowKey="snapshotId" />
-      </Card>
-
-      <Modal
+      <Modal className="clone-dialog" width="min(540px, 94vw)"
         title={editRow ? '编辑搬家密钥' : '生成搬家密钥'}
         visible={createVisible || !!editRow}
         onCancel={() => { setCreateVisible(false); setEditRow(null); }}
@@ -896,17 +978,15 @@ export default function SiteClone() {
             <Text style={{ width: 90 }}>名称</Text>
             <Input value={formName} onChange={setFormName} placeholder="如：给新站开店用" style={{ width: 300 }} />
           </Space>
-          <Space align="start" wrap>
-            <Text style={{ width: 90 }}>分享域</Text>
-            <Checkbox checked={formDomains.includes('products')} onChange={(e) => setFormDomains((p) => (e.target.checked ? [...p, 'products'] : p.filter((d) => d !== 'products')))}>商品</Checkbox>
-            <Checkbox checked={formDomains.includes('settings')} onChange={(e) => setFormDomains((p) => (e.target.checked ? [...p, 'settings'] : p.filter((d) => d !== 'settings')))}>设置</Checkbox>
-            <Checkbox checked={formDomains.includes('decorate')} onChange={(e) => setFormDomains((p) => (e.target.checked ? [...p, 'decorate'] : p.filter((d) => d !== 'decorate')))}>装修</Checkbox>
-            <Checkbox checked={formDomains.includes('assets')} onChange={(e) => setFormDomains((p) => (e.target.checked ? [...p, 'assets'] : p.filter((d) => d !== 'assets')))}>素材</Checkbox>
-            <Checkbox checked={formDomains.includes('marketing')} onChange={(e) => setFormDomains((p) => (e.target.checked ? [...p, 'marketing'] : p.filter((d) => d !== 'marketing')))}>营销模板</Checkbox>
-            <Checkbox checked={formDomains.includes('content')} onChange={(e) => setFormDomains((p) => (e.target.checked ? [...p, 'content'] : p.filter((d) => d !== 'content')))}>文章友链</Checkbox>
-            <Checkbox checked={formDomains.includes('mail')} onChange={(e) => setFormDomains((p) => (e.target.checked ? [...p, 'mail'] : p.filter((d) => d !== 'mail')))}>邮件模板</Checkbox>
-            <Checkbox checked={formDomains.includes('shops')} onChange={(e) => setFormDomains((p) => (e.target.checked ? [...p, 'shops'] : p.filter((d) => d !== 'shops')))}>店铺壳</Checkbox>
-          </Space>
+          <Text strong>分享范围 · 已选 {formDomains.length} 项</Text>
+          <div className="clone-options">
+            {Object.entries(DOMAIN_LABEL).map(([key, label]) => (
+              <Checkbox key={key} checked={formDomains.includes(key)}
+                onChange={e => setFormDomains(prev => e.target.checked ? [...prev, key] : prev.filter(d => d !== key))}>
+                {label}
+              </Checkbox>
+            ))}
+          </div>
           <Space align="center">
             <Text style={{ width: 90 }}>源店铺 ID</Text>
             <InputNumber value={formShopId} onChange={(v) => setFormShopId(Number(v ?? 0))} min={0} style={{ width: 160 }} />
@@ -945,7 +1025,7 @@ export default function SiteClone() {
         </div>
       </Modal>
 
-      <Modal
+      <Modal className="clone-dialog" width="min(540px, 94vw)"
         title="搬家口令（只显示这一次）"
         visible={!!secretResult}
         onCancel={() => setSecretResult(null)}
@@ -978,7 +1058,7 @@ export default function SiteClone() {
         visible={!!detailJob}
         onCancel={() => setDetailJob(null)}
         footer={<Button onClick={() => setDetailJob(null)}>关闭</Button>}
-        width={720}
+        width="min(720px, 94vw)" className="clone-dialog"
       >
         {detailJob && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
