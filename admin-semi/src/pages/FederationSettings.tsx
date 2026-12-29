@@ -1,53 +1,80 @@
-// 我方新增（万象互联 P1）：万象互联设置页（设置 → 商城设置 → 万象互联）。
 import { useEffect, useState } from 'react';
-import { Button, Card, Checkbox, Input, Spin, Switch, Toast } from '@douyinfe/semi-ui';
+import { Button, Input, Spin, Toast } from '@douyinfe/semi-ui';
+import {
+  ArrowDownLeft, ArrowUpRight, Check, CircleAlert, Copy, Globe, Network,
+  Package, ReceiptText, RotateCcw, Server, Users, Waypoints,
+} from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import {
   cacheFederationSettings,
   normalizeFederationSettings,
-  type FederationSettings as FederationSettingsValue,
+  type FederationSettings as Settings,
 } from '../federation';
+import './FederationSettings.css';
 
-/**
- * 万象互联设置（我方新增，原版无；原名「平台联邦」）：配置存后端 config `federationSettings`，
- * 后台读 GET /setting/config/federationSettings、写 POST /setting/config/saveFederationSettings
- * （整块保存）。本页不受总开关门控常驻——总开关关时正是从这里重新打开。
- * 保存 payload 必须带回 instanceUuid（从加载值原样回传，避免后端重生成）。
- *
- * 样式收敛（B 批）：本页未整页转 AutoConfigPage 引擎 def，而是 A1 式标记换壳
- * （保留全部状态/归一化/缓存逻辑逐字不动）。阻断点：load 与 save 都必须过
- * normalizeFederationSettings 白名单归一化（只留 6 个键、嵌套 capabilities/modules
- * 逐键布尔强转、未知键丢弃），且保存成功要用后端响应再归一化后回填并写本地缓存；
- * 引擎无 load/save 变换钩子（load 仅 {...defaults, ...result} 浅合并、save 提交
- * values 全量），复刻不了，硬转会改变 payload 键集与嵌套值类型。详见 notes。
- */
+const groups = [
+  {
+    key: 'capabilities', title: '互联能力',
+    rows: [
+      ['supplyOut', ArrowUpRight, '对外供货', '向其他实例提供商品和数据'],
+      ['supplyIn', ArrowDownLeft, '接入供货', '从其他实例引入商品'],
+      ['federation', Waypoints, '全联邦', '与其他实例配对并建立双向连接'],
+    ],
+  },
+  {
+    key: 'modules', title: '业务模块',
+    rows: [
+      ['product', Package, '商品模块', '支持跨实例商品流通'],
+      ['member', Users, '会员模块', '目前仅保存设置，会员互通暂未开放'],
+      ['order', ReceiptText, '订单模块', '支持跨实例订单协作'],
+    ],
+  },
+] as const;
+
 export default function FederationSettings() {
   const { t } = useI18n();
-  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [settings, setSettings] = useState<FederationSettingsValue>(() => normalizeFederationSettings(null));
+  const [saved, setSaved] = useState<Settings>();
+  const [settings, setSettings] = useState(() => normalizeFederationSettings(null));
 
   useEffect(() => {
-    (async () => {
-      try {
-        const data = await apiGet<Record<string, any>>('/setting/config/federationSettings');
-        setSettings(normalizeFederationSettings(data));
-      } catch {
-        Toast.error(t('加载万象互联设置失败'));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [t]);
+    let active = true;
+    apiGet<Settings>('/setting/config/federationSettings').then(data => {
+      if (!active) return;
+      const next = normalizeFederationSettings(data);
+      setSaved(next);
+      setSettings(next);
+    }).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => { active = false; };
+  }, [attempt]);
+
+  if (failed) return (
+    <div className="fed-message" role="alert">
+      <CircleAlert size={18} /> {t('加载万象互联设置失败')}
+      <Button onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>{t('重新加载')}</Button>
+    </div>
+  );
+  if (!saved) return <div className="fed-message"><Spin size="large" /></div>;
+
+  const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
+  const address = settings.instanceBaseUrl.trim();
+  const invalid = address !== saved.instanceBaseUrl && !!address &&
+    (!/^https?:\/\//i.test(address) || !URL.canParse(address));
 
   const save = async () => {
+    if (!dirty || saving || invalid) return;
     setSaving(true);
     try {
-      const saved = await apiPost<Record<string, any>>('/setting/config/saveFederationSettings', settings);
-      const next = normalizeFederationSettings(saved);
+      // 整块保存时必须原样带回 instanceUuid，并以服务端清洗后的结果为准。
+      const response = await apiPost<Settings>('/setting/config/saveFederationSettings', settings);
+      const next = normalizeFederationSettings(response);
       setSettings(next);
-      // 同步本地缓存，后台菜单门控刷新后即按新设置渲染
+      setSaved(next);
       cacheFederationSettings(next);
       Toast.success(t('保存成功，刷新页面后菜单按新设置显示'));
     } catch (error) {
@@ -57,120 +84,89 @@ export default function FederationSettings() {
     }
   };
 
-  if (loading) {
-    return (
-      <div style={{ padding: 40, textAlign: 'center' }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
-
-  const setCapability = (key: keyof FederationSettingsValue['capabilities'], value: boolean) =>
-    setSettings((current) => ({ ...current, capabilities: { ...current.capabilities, [key]: value } }));
-  const setModule = (key: keyof FederationSettingsValue['modules'], value: boolean) =>
-    setSettings((current) => ({ ...current, modules: { ...current.modules, [key]: value } }));
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(settings.instanceUuid);
+      Toast.success(t('已复制实例 UUID'));
+    } catch {
+      Toast.error(t('复制失败，请选中 UUID 手动复制'));
+    }
+  };
 
   return (
-    <Card className="auto-config-card" shadows="hover">
-      <div className="auto-config-section">
-        <h4>{t('总开关')}</h4>
-        <div className="auto-config-field">
-          <label>{settings.enabled ? t('已开启') : t('已关闭（默认）')}</label>
-          <div className="auto-config-control">
-            <Switch
-              checked={settings.enabled}
-              onChange={(checked) => setSettings((current) => ({ ...current, enabled: checked }))}
-            />
-            <p className="auto-config-field-help">
-              {t('关闭时「组织」菜单下「万象互联」栏不出现，「商品流通」栏一并隐藏，/hub/* 接口后端返回 404；本设置页常驻不受影响。')}
-            </p>
-          </div>
+    <div className="fed-settings">
+      <section className="fed-panel fed-header">
+        <div className="fed-brand"><Network size={26} /></div>
+        <div>
+          <h2>{t('互联总开关')}</h2>
+          <p>{settings.enabled
+            ? t('保存后，组织菜单将按以下配置显示互联与商品流通功能。')
+            : t('关闭后将隐藏万象互联和商品流通菜单，停用 /hub/* 接口。可提前配置下方选项。')}</p>
         </div>
+        <button type="button" className="fed-master" role="switch" aria-label={t('万象互联总开关')}
+          aria-checked={settings.enabled} disabled={saving}
+          onClick={() => setSettings({ ...settings, enabled: !settings.enabled })}>
+          {settings.enabled ? t('已开启') : t('已关闭')}<span className="fed-toggle" />
+        </button>
+      </section>
+
+      <div className="fed-groups">
+        {groups.map(group => {
+          const values: Record<string, boolean> = { ...settings[group.key] };
+          return (
+            <section className="fed-panel fed-group" key={group.key}>
+              <h3>{t(group.title)}<small>{Object.values(values).filter(Boolean).length} / {group.rows.length}</small></h3>
+              {group.rows.map(([key, Icon, label, help]) => (
+                <button key={key} type="button" className="fed-row" role="switch"
+                  aria-checked={values[key]} aria-label={t(label)} aria-describedby={'fed-' + key}
+                  disabled={saving} onClick={() => setSettings({
+                    ...settings, [group.key]: { ...values, [key]: !values[key] },
+                  })}>
+                  <span className="fed-icon"><Icon size={19} /></span>
+                  <span>{t(label)}<span className="fed-help" id={'fed-' + key}>{t(help)}</span></span>
+                  <span className="fed-toggle" />
+                </button>
+              ))}
+            </section>
+          );
+        })}
       </div>
 
-      <div className="auto-config-section">
-        <h4>{t('能力')}</h4>
-        <div className="auto-config-field">
-          <label>{t('对外供货（supplyOut）')}</label>
-          <div className="auto-config-control">
-            <Checkbox checked={settings.capabilities.supplyOut} onChange={(e) => setCapability('supplyOut', Boolean(e.target.checked))} />
-            <p className="auto-config-field-help">{t('本实例向外提供商品/数据')}</p>
+      <section className="fed-panel fed-instance">
+        <h3><Server size={17} />{t('本实例信息')}</h3>
+        <div className="fed-fields">
+          <div>
+            <label htmlFor="fed-name">{t('实例名称')}</label>
+            <Input id="fed-name" value={settings.instanceName} disabled={saving} maxLength={100}
+              onChange={instanceName => setSettings({ ...settings, instanceName })}
+              placeholder={t('如：华东中枢')} />
+          </div>
+          <div>
+            <label htmlFor="fed-url">{t('对外地址')}</label>
+            <Input id="fed-url" value={settings.instanceBaseUrl} disabled={saving} prefix={<Globe className="fed-globe" size={15} />}
+              onChange={instanceBaseUrl => setSettings({ ...settings, instanceBaseUrl })}
+              validateStatus={invalid ? 'error' : 'default'} placeholder="https://example.com" />
+            {invalid && <p role="alert">{t('请输入以 http:// 或 https:// 开头的完整地址')}</p>}
+          </div>
+          <div>
+            <label htmlFor="fed-uuid">{t('实例 UUID（只读）')}</label>
+            <Input id="fed-uuid" readOnly value={settings.instanceUuid} placeholder={t('首次开启并保存后自动生成')}
+              suffix={settings.instanceUuid && <Button aria-label={t('复制实例 UUID')} theme="borderless"
+                icon={<Copy size={15} />} onClick={copyId} />} />
           </div>
         </div>
-        <div className="auto-config-field">
-          <label>{t('接入供货（supplyIn）')}</label>
-          <div className="auto-config-control">
-            <Checkbox checked={settings.capabilities.supplyIn} onChange={(e) => setCapability('supplyIn', Boolean(e.target.checked))} />
-            <p className="auto-config-field-help">{t('本实例接入外部供货')}</p>
-          </div>
-        </div>
-        <div className="auto-config-field">
-          <label>{t('全联邦（federation）')}</label>
-          <div className="auto-config-control">
-            <Checkbox checked={settings.capabilities.federation} onChange={(e) => setCapability('federation', Boolean(e.target.checked))} />
-            <p className="auto-config-field-help">{t('实例间配对连接与互通')}</p>
-          </div>
-        </div>
-      </div>
+      </section>
 
-      <div className="auto-config-section">
-        <h4>{t('模块')}</h4>
-        <div className="auto-config-field">
-          <label>{t('商品模块')}</label>
-          <div className="auto-config-control">
-            <Checkbox checked={settings.modules.product} onChange={(e) => setModule('product', Boolean(e.target.checked))} />
-          </div>
-        </div>
-        <div className="auto-config-field">
-          <label>{t('会员模块')}</label>
-          <div className="auto-config-control">
-            <Checkbox checked={settings.modules.member} onChange={(e) => setModule('member', Boolean(e.target.checked))} />
-            <p className="auto-config-field-help">{t('P2 实现，本期仅开关')}</p>
-          </div>
-        </div>
-        <div className="auto-config-field">
-          <label>{t('订单模块')}</label>
-          <div className="auto-config-control">
-            <Checkbox checked={settings.modules.order} onChange={(e) => setModule('order', Boolean(e.target.checked))} />
-          </div>
-        </div>
-      </div>
-
-      <div className="auto-config-section">
-        <h4>{t('本实例信息')}</h4>
-        <div className="auto-config-field">
-          <label>{t('实例 UUID（只读）')}</label>
-          <div className="auto-config-control">
-            <Input value={settings.instanceUuid} disabled placeholder={t('保存后由后端生成')} />
-          </div>
-        </div>
-        <div className="auto-config-field">
-          <label>{t('实例名称')}</label>
-          <div className="auto-config-control">
-            <Input
-              value={settings.instanceName}
-              onChange={(value) => setSettings((current) => ({ ...current, instanceName: value }))}
-              placeholder={t('如：华东中枢')}
-            />
-          </div>
-        </div>
-        <div className="auto-config-field">
-          <label>{t('对外地址')}</label>
-          <div className="auto-config-control">
-            <Input
-              value={settings.instanceBaseUrl}
-              onChange={(value) => setSettings((current) => ({ ...current, instanceBaseUrl: value }))}
-              placeholder="https://example.com"
-            />
-          </div>
-        </div>
-      </div>
-
-      <div className="auto-config-actions">
-        <Button type="primary" theme="solid" loading={saving} onClick={save}>
-          {t('保存')}
+      <div className="fed-panel fed-actions">
+        <span role="status">{dirty
+          ? <><CircleAlert size={16} />{t('有未保存的修改')}</>
+          : <><Check size={16} />{t('已同步')}</>}</span>
+        <Button theme="borderless" type="tertiary" disabled={!dirty || saving}
+          icon={<RotateCcw size={15} />} onClick={() => setSettings(saved)}>{t('撤销修改')}</Button>
+        <Button type="primary" theme="solid" disabled={!dirty || invalid} loading={saving} onClick={save}>
+          {t('保存设置')}
         </Button>
       </div>
-    </Card>
+    </div>
   );
 }
