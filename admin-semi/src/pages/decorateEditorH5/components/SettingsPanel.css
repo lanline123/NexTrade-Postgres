@@ -25,36 +25,17 @@
 .dec-shell-root .dec-shell__props > .h5-editor-settings:has(> .ad-inspector) > .dec-edit-title h3 {
     font-size: 16px; line-height: 22px; color: #1c2a42; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs { top: 56px; padding: 0 12px; gap: 4px; }
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button { flex: 1; min-width: 0; padding: 12px 2px; font-size: 13px; }
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button[aria-selected=true]::after { inset-inline: 14%; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings:has(.ad-tabs) > .dec-edit-title {
+    padding-inline: 16px;
+    border-bottom: 0;
+}
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs { top: 56px; }
 .h5-editor-settings .h5-help { margin-left: auto; flex: none; color: #71819a; display: inline-flex; align-items: center; }
 .h5-editor-settings .h5-help:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
 .dec-shell-root .dec-shell__props > .h5-editor-settings:has(.a2-inspector) { background: #f5f7fb; }
 
 /* H5 模块设置 */
 .dec-shell-root .dec-shell__props > .h5-editor-settings:has(> .ad-inspector) { background: #f5f7fb; }
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs {
-    padding: 6px;
-    border: 8px solid white;
-    border-top-width: 5px;
-    border-radius: 18px;
-    background: #f0f3f8;
-    box-shadow: 0 4px 0 5px white, 0 7px 12px #243b600a;
-}
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button {
-    padding: 7px 2px;
-    border-radius: 7px;
-    color: #576882;
-    transition: background .16s, color .16s, box-shadow .16s;
-}
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button:hover { color: var(--accent); background: #ffffff90; }
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button[aria-selected=true] {
-    color: var(--accent);
-    background: white;
-    box-shadow: 0 1px 4px #2338561c;
-}
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs > button[aria-selected=true]::after { display: none; }
 .h5-editor-settings .ad-inspector :is(button, [tabindex="0"]):focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;

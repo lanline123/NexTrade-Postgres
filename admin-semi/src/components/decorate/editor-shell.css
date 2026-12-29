@@ -180,7 +180,7 @@
   text-align: left;
 }
 
-/* 页签样式收敛到 inspector.css 的 .ad-tabs（H5 现行下划线页签，两端共用），此处不再另写。 */
+/* H5 和 PC 的分段页签统一由 inspector.css 的 .ad-tabs 定义。 */
 
 /* 分段单选胶囊化（2026-11-19 统一）：Semi RadioGroup type=button（共享
    SegmentedRadio，各模块「显示/不显示」等开关均走它）此前在共享壳内无任何

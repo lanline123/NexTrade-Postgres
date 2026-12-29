@@ -7,14 +7,15 @@
  * 字段行/分组标题带等原语样式全部来自 editor-shell.css，勿另写。
  */
 import type { ReactNode } from "react";
-import { IconGridStroked, IconImageStroked, IconMarginStroked, IconSettingStroked, IconTextStroked } from "@douyinfe/semi-icons";
+import { IconGridStroked, IconImageStroked, IconMarginStroked, IconSettingStroked, IconStarStroked, IconTextStroked } from "@douyinfe/semi-icons";
 import { useI18n } from "../../i18n";
 import "./editor-shell.css";
 import "./inspector.css";
 
 /** 页签 icon 口径（H5 SettingsTabs 与 PC DecSettingsPanel 共用一份，禁止两套）：
- *  标题=文字、图片=图片、边距/扩展=边距、样式/设置/外观=齿轮，其余=网格。 */
+ *  主推商品=星标、标题=文字、图片=图片、边距/扩展=边距、样式/设置/外观=齿轮，其余=网格。 */
 export function settingsTabIcon(label: string) {
+    if (label === "主推商品") return IconStarStroked;
     if (label.includes("标题")) return IconTextStroked;
     if (label.includes("图片")) return IconImageStroked;
     if (/边距|边框|间距|扩展/.test(label)) return IconMarginStroked;
@@ -81,16 +82,16 @@ export default function DecSettingsPanel({
                                 else if (e.key === "End") next = tabs.length - 1;
                                 else return;
                                 e.preventDefault();
+                                const group = e.currentTarget.parentElement;
                                 onTabChange?.(tabs[next].key);
                                 window.requestAnimationFrame(() => {
-                                    const group = e.currentTarget.parentElement;
                                     (group?.children[next] as HTMLElement | undefined)?.focus();
                                 });
                             }}
                         >
                             {typeof tab.label === "string" ? (() => {
                                 // 与 H5 同呈现：去掉「设置」后缀（内容设置→内容），
-                                // 页签数 <=3 时带 icon，选中蓝字+主题蓝下划线走 inspector.css。
+                                // 页签数 <=3 时带 icon，分段样式统一走 inspector.css。
                                 const Icon = settingsTabIcon(tab.label);
                                 const text = tab.label.replace(/设置$/, "") || tab.label;
                                 return <>{tabs.length <= 3 && <Icon />}{t(text)}</>;
