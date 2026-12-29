@@ -33,32 +33,22 @@ export default function EvaluateCard({ productId, overseas = false, gallery }: P
         return Number(value.toFixed(1));
     }, [commentInfo.goodPercent]);
 
-    const fetchComment = async () => {
-        try {
-            const result = await getComment(productId);
-            setCommentInfo(result);
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    const fetchCommentList = async () => {
-        try {
-            const result = await getCommentList(productId, { type: 1, page: 1 });
-            setCommentList(result.records.slice(0, gallery ? 10 : 2));
-        } catch (error) {
-            console.error(error);
-        }
-    };
-
-    // 旧 watchEffect(() => { if (props.productId) { fetchComment(); fetchCommentList(); } })
+    const [status, setStatus] = useState("loading");
     useEffect(() => {
+        let active = true;
+        setCommentInfo({ total: 0 });
+        setCommentList([]);
+        setStatus("loading");
         if (productId) {
-            void fetchComment();
-            void fetchCommentList();
+            void getComment(productId).then(info => {
+                if (active) { setCommentInfo(info); setStatus("ready"); }
+            }).catch(() => { if (active) setStatus("error"); });
+            void getCommentList(productId, { type: 1, page: 1 }).then(result => {
+                if (active) setCommentList(result.records.slice(0, gallery ? 10 : 2));
+            }).catch(() => {});
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [productId]);
+        return () => { active = false; };
+    }, [productId, gallery]);
 
     const handleToComment = (isHasComment: boolean) => {
         if (isHasComment) {
@@ -77,7 +67,12 @@ export default function EvaluateCard({ productId, overseas = false, gallery }: P
         </View>
     );
 
-    if (gallery && hasComment) {
+    if (gallery && !hasComment) {
+        return <View className="pd-section pd-gallery"><View className="pd-line">
+            <Text>{t("商品评价")}</Text><Text>{t(status === "ready" ? "暂无评价" : status === "error" ? "评价加载失败" : "加载中")}</Text>
+        </View></View>;
+    }
+    if (gallery) {
         const photos = commentList.flatMap(item => Array.isArray(item.showPics) ? item.showPics : [])
             .map(pic => imageFormat(typeof pic === "string" ? pic : pic?.picThumb || pic?.picUrl || "")).filter(Boolean).slice(0, 4);
         const tags = Array.from(new Set(commentList.flatMap(item => Array.isArray(item.commentTag) ? item.commentTag : [])

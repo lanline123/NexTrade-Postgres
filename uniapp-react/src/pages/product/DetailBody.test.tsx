@@ -51,10 +51,10 @@ describe("商品详情版式", () => {
         expect(page.container.querySelector(".pd-subnav")?.textContent).toBe("商品介绍");
     });
 
-    it("标准版没有问答时隐藏入口，有问答时展示总数和前两项", async () => {
+    it("标准版没有问答时保留提问入口，有问答时展示总数和前两项", async () => {
         const fetch = vi.mocked(getProductConsultationList);
         fetch.mockResolvedValueOnce({ total: 0, records: [] }).mockResolvedValueOnce({
-            total: 3, records: [{ content: "问题一" }, { content: "问题二" }, { content: "问题三" }]
+            total: 3, records: ["问题一", "问题二", "问题三"].map((content, id) => ({ content, id, answerCount: id }))
         });
         const props = { cards: true, blocks: makeBlocks(["questions"]), config: {}, style: "A1", image: null, description: null, price: null };
         const data = (productId: number) => ({
@@ -62,9 +62,10 @@ describe("商品详情版式", () => {
         } as unknown as React.ComponentProps<typeof DetailBody>["data"]);
         const page = render(<DetailBody {...props} data={data(1)} />);
         await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
-        expect(screen.queryByText("问大家")).toBeNull();
+        expect(await screen.findByText("去提问 ›")).toBeTruthy();
         page.rerender(<DetailBody {...props} data={data(2)} />);
         expect(await screen.findByText("共3个问答 ›")).toBeTruthy();
+        expect(screen.getByText("1个回答")).toBeTruthy();
         expect(page.container.textContent).toContain("问题二");
         expect(page.container.textContent).not.toContain("问题三");
     });

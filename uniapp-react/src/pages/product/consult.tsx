@@ -1,300 +1,143 @@
-import { convertInlineRpx } from "@/utils/inlineRpxH5";
 import { useEffect, useRef, useState } from "react";
 import { Image, Text, Textarea, View } from "@tarojs/components";
-import Taro, { useReachBottom, useRouter } from "@tarojs/taro";
+import Taro, { useRouter } from "@tarojs/taro";
 import TigPopup from "@/components/tig/tig-popup/TigPopup";
-
 import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import FixedPlaceholder from "@/components/tig/tig-fixed-placeholder/FixedPlaceholder";
-import TigButton2 from "@/components/tig/tig-button2/TigButton2";
-import FormatPrice from "@/components/format-price/FormatPrice";
 import { productImage } from "@/utils/format";
-import { getProductConsultationList, getProductDetail, addConsultation } from "@/api/product/product";
-import type { ProductConsultationItem, ProductConsultationListParams, ProductItem } from "@/types/product/product";
-import { staticResource } from "@/utils";
+import { getProductConsultationList, getProductDetail, publishProductQuestion } from "@/api/product/product";
+import type { ProductConsultationItem, ProductItem } from "@/types/product/product";
+import { useUserStore } from "@/store/user";
+import { handleLogin } from "@/utils/handleLogin";
 import { t } from "@/utils/i18n";
-
 import "./consult.scss";
 
-/**
- * 商品咨询页（自旧 pages/product/consult.vue 移植）
- * - 展示商品的用户咨询问答列表
- * - 支持发布新咨询问题
- * - 显示商家回复内容
- * - 新版按 productId + shopId 拉取咨询，详情接口用于解析真实 shopId
- */
-export default function ProductConsultPage() {
-    const router = useRouter();
-    const productIdRef = useRef<number | undefined>(undefined);
-    const shopIdRef = useRef<number | undefined>(undefined);
-
-    const [product, setProduct] = useState<ProductItem>({
-        productId: 0,
-        productStock: 0
-    });
-    const [loading, setLoading] = useState(false);
-    const [page, setPage] = useState<number>(1);
-    const size = 10;
+function useDiscussion(productId: number, questionId?: number) {
+    const [items, setItems] = useState<ProductConsultationItem[]>([]);
     const [total, setTotal] = useState(0);
-    const [, setLoaded] = useState(false);
-    const [consultationLoading, setConsultationLoading] = useState(false);
-    const [consultationMessage, setConsultationMessage] = useState<string>("");
-    const [consultationList, setConsultationList] = useState<ProductConsultationItem[]>([]);
-    const [, setConsultationTotal] = useState(0);
-    const [textareaFocus, setTextareaFocus] = useState(false);
-
-    const __getProductDetail = async (id: number, requestedShopId: number) => {
-        try {
-            const result = await getProductDetail({ id, shopId: requestedShopId });
-            setProduct(result.item);
-            const detailShopId = result.item.shopId ?? (result as any).shopId;
-            shopIdRef.current =
-                typeof detailShopId === "number" && Number.isFinite(detailShopId) ? detailShopId : undefined;
-            return shopIdRef.current !== undefined;
-        } catch (error: any) {
-            shopIdRef.current = undefined;
-            Taro.showToast({
-                title: error.message,
-                icon: "none"
-            });
-            return false;
-        }
-    };
-
-    const fetchConsultation = async (reset = false, pageArg?: number) => {
-        const pid = productIdRef.current;
-        const sid = shopIdRef.current;
-        if (pid === undefined || sid === undefined) return;
-
-        const targetPage = reset ? 1 : pageArg ?? page;
-        if (reset) {
-            setPage(1);
-        }
-        if (targetPage > 1) {
-            setLoaded(true);
-        }
-        Taro.showLoading({
-            title: t("加载中")
-        });
-        if (targetPage === 1) {
-            setConsultationList([]);
-        }
-        try {
-            const params: ProductConsultationListParams = {
-                productId: pid,
-                page: targetPage,
-                size: size,
-                shopId: sid
-            };
-            const result = await getProductConsultationList(params);
-            setConsultationList((prev) => (targetPage === 1 ? [...result.records] : [...prev, ...result.records]));
-            setTotal(result.total);
-            setConsultationTotal(result.total);
-        } catch (error: any) {
-            Taro.showToast({
-                title: error.message,
-                icon: "none"
-            });
-        } finally {
-            setLoaded(false);
-            Taro.hideLoading();
-        }
-    };
-
-    // 对应旧 onLoad
+    const [page, setPage] = useState(1);
+    const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+    const [retry, setRetry] = useState(0);
     useEffect(() => {
-        void (async () => {
-            const parsedProductId = Number(router.params.id);
-            const hasShopId = router.params.shopId !== undefined && router.params.shopId !== "";
-            const parsedShopId = hasShopId ? Number(router.params.shopId) : undefined;
-            if (
-                Number.isFinite(parsedProductId) &&
-                parsedProductId > 0 &&
-                parsedShopId !== undefined &&
-                Number.isFinite(parsedShopId) &&
-                parsedShopId >= 0
-            ) {
-                productIdRef.current = parsedProductId;
-                const hasResolvedShop = await __getProductDetail(parsedProductId, parsedShopId);
-                if (hasResolvedShop) {
-                    await fetchConsultation(true);
-                }
-            }
-        })();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    const customerService = () => {
-        setConsultationLoading(true);
-        setTimeout(() => {
-            setTextareaFocus(true);
-        }, 100); // 延迟以确保弹窗已渲染
-    };
-
-    const [submitting, setSubmitting] = useState(false);
-
-    const submitConsultation = async () => {
-        if (submitting) return;
-        const pid = productIdRef.current;
-        const sid = shopIdRef.current;
-        if (pid === undefined || sid === undefined) return;
-
-        if (!consultationMessage.trim()) {
-            Taro.showToast({
-                title: t("请输入咨询内容"),
-                icon: "none"
+        let active = true;
+        setStatus("loading");
+        void getProductConsultationList({ productId, questionId, page, size: 10 }).then(result => {
+            if (!active) return;
+            setItems(prev => {
+                const rows = page === 1 ? result.records : prev.concat(result.records);
+                return Array.from(new Map(rows.map(row => [row.id, row])).values());
             });
-            return;
-        }
-        setSubmitting(true);
+            setTotal(result.total);
+            setStatus("ready");
+        }).catch(() => { if (active) setStatus("error"); });
+        return () => { active = false; };
+    }, [productId, questionId, page, retry]);
+    const footer = status === "error" ? <View className="qa-more" onClick={() => setRetry(n => n + 1)}>{t("加载失败，点击重试")}</View>
+        : status === "loading" ? <View className="qa-more">{t("加载中")}</View>
+        : items.length < total ? <View className="qa-more" onClick={() => setPage(n => n + 1)}>{t("加载更多")}</View> : null;
+    return { items, setItems, total, footer, refresh: () => { setPage(1); setRetry(n => n + 1); } };
+}
+
+function Answers({ productId, questionId }: { productId: number; questionId: number }) {
+    const { items, footer } = useDiscussion(productId, questionId);
+    return <View>
+        {items.map(item => <View className="qa-answer" key={item.id}>
+            <Text className="qa-mark">{t("答")}</Text>
+            <View>{item.content}<View className="qa-date">{item.addTime}</View></View>
+        </View>)}
+        {footer}
+    </View>;
+}
+
+function requireMember() {
+    if (useUserStore.getState().token || Taro.getStorageSync("token")) return true;
+    handleLogin();
+    return false;
+}
+
+export default function ProductConsultPage() {
+    const { params } = useRouter();
+    const productId = Number(params.id);
+    const shopId = Number(params.shopId) || 0;
+    const [product, setProduct] = useState<ProductItem>();
+    const questions = useDiscussion(productId);
+    const [expanded, setExpanded] = useState<number>();
+    const [target, setTarget] = useState<ProductConsultationItem | null>();
+    const [content, setContent] = useState("");
+    const [saving, setSaving] = useState(false);
+    const pending = useRef(false);
+    useEffect(() => {
+        let active = true;
+        void getProductDetail({ id: productId, shopId }).then(result => {
+            if (active) setProduct(result.item);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [productId, shopId]);
+
+    const open = (question: ProductConsultationItem | null) => {
+        if (!requireMember()) return;
+        setContent("");
+        setTarget(question);
+    };
+    const submit = async () => {
+        const text = content.trim();
+        if (!text || pending.current || target === undefined || !requireMember()) return;
+        pending.current = true;
+        setSaving(true);
         try {
-            await addConsultation({
-                productId: pid,
-                shopId: sid,
-                content: consultationMessage,
-                type: 2 // 2表示商品咨询
-            });
-            setConsultationMessage("");
-            setConsultationLoading(false);
-            Taro.showToast({
-                title: t("请您耐心等待客服人员的回复，您可在会员中心查看留言回复消息动态")
-            });
-            void fetchConsultation(true);
+            await publishProductQuestion({ productId, questionId: target?.id, content: text });
+            setTarget(undefined);
+            if (target) {
+                questions.setItems(rows => rows.map(row => row.id === target.id
+                    ? { ...row, answerCount: row.answerCount + 1, latestAnswer: text } : row));
+                setExpanded(target.id);
+            } else {
+                questions.refresh();
+                setExpanded(undefined);
+                void Taro.pageScrollTo({ scrollTop: 0, duration: 0 });
+            }
+            Taro.eventCenter?.trigger("productQAChanged", productId);
+            Taro.showToast({ title: t("发布成功"), icon: "success" });
         } catch (error: any) {
-            Taro.showToast({
-                title: error.message,
-                icon: "none"
-            });
+            Taro.showToast({ title: error?.message || t("发布失败，请重试"), icon: "none" });
         } finally {
-            setSubmitting(false);
+            pending.current = false;
+            setSaving(false);
         }
     };
-
-    const handleIcon = () => {
-        setConsultationLoading(false);
-    };
-
-    useReachBottom(() => {
-        if (page < Math.ceil(total / size)) {
-            const nextPage = page + 1;
-            setPage(nextPage);
-            void fetchConsultation(false, nextPage);
-        }
-    });
-
-    return (
-        <TigLayout title={t("商品咨询")}>
-            <View className="product-info flex">
-                <View className="product-info-img">
-                    <Image lazyLoad className="product-img" src={productImage(product)} />
+    return <TigLayout title={t("问大家")}>
+        <View className="product-qa">
+            {product && <View className="qa-product"><Image src={productImage(product)} mode="aspectFill" />{product.productName}</View>}
+            <View className="qa-heading">{t("全部问题")} ({questions.total})</View>
+            {questions.items.map(item => <View className="qa-card" key={item.id}>
+                <View className="qa-title"><Text className="qa-mark">{t("问")}</Text><View>{item.content}</View></View>
+                {expanded === item.id ? <Answers key={item.answerCount} productId={productId} questionId={item.id} />
+                    : item.latestAnswer && <View className="qa-answer"><Text className="qa-mark">{t("答")}</Text><View>{item.latestAnswer}</View></View>}
+                <View className="qa-actions">
+                    {item.answerCount > 0 ? <Text onClick={() => setExpanded(expanded === item.id ? undefined : item.id)}>
+                        {expanded === item.id ? t("收起回答") : t("查看全部") + item.answerCount + t("个回答") + " ›"}
+                    </Text> : <Text>{t("暂无回答")}</Text>}
+                    <Text className="qa-write" onClick={() => open(item)}>{t("写回答")}</Text>
                 </View>
-                <View>
-                    <View className="product-info-title line2">{product.productName}</View>
-                    {product.marketPrice && Number(product.marketPrice) > 0 ? (
-                        <View className="product-info-price">
-                            <FormatPrice displayPrice isBottom={false} priceData={product.marketPrice} />
-                        </View>
-                    ) : null}
+            </View>)}
+            {questions.footer || (!questions.items.length && <View className="qa-more">{t("还没有问题，来问第一个吧")}</View>)}
+        </View>
+        <FixedPlaceholder backgroundColor="#fff">
+            <View className="qa-primary" onClick={() => open(null)}>{t("去提问")}</View>
+        </FixedPlaceholder>
+        <TigPopup position="bottom" visible={target !== undefined} closeable={false} onClose={() => { if (!saving) setTarget(undefined); }}>
+            <View className="qa-editor">
+                <View className="qa-actions">
+                    <Text onClick={() => { if (!saving) setTarget(undefined); }}>{t("取消")}</Text>
+                    <Text className="qa-heading">{t(target ? "写回答" : "向大家提问")}</Text>
+                    <Text className={content.trim() && !saving ? "qa-submit" : ""} onClick={submit}>{t(saving ? "发布中" : "发布")}</Text>
                 </View>
+                {target && <View className="qa-context">{target.content}</View>}
+                <Textarea focus={target !== undefined} maxlength={200} value={content} disabled={saving}
+                    placeholder={t(target ? "分享你的使用体验" : "关于这件商品，你想了解什么？")}
+                    onInput={e => setContent(e.detail.value)} />
+                <View className="qa-actions"><Text>{t("内容公开可见，请勿填写个人信息")}</Text><Text>{content.length}/200</Text></View>
             </View>
-            <View className="product-consult-card">
-                {consultationList.map((item, index) => (
-                    <View key={index} className="consult-item">
-                        <View className="consult-item-tit flex justify-between">
-                            <View className="time">{item.addTime}</View>
-                            <View className="product-consult-name">{item.username}</View>
-                        </View>
-                        <View className="consult-con line1">
-                            <Text>Q</Text>
-                            {item.content}
-                        </View>
-                        {item.reply ? (
-                            <View className="consult-con line1 reply">
-                                <Text>A</Text>
-                                {item.reply.content}
-                            </View>
-                        ) : null}
-                    </View>
-                ))}
-            </View>
-            <FixedPlaceholder backgroundColor="#fff">
-                <View className="product-consult-btn-box">
-                    <TigButton2 className="btn" onClick={customerService}>
-                        {t("咨询客服")}
-                    </TigButton2>
-                </View>
-            </FixedPlaceholder>
-            <TigPopup
-                position="bottom"
-                visible={consultationLoading}
-                closeable={false}
-                onClose={() => setConsultationLoading(false)}
-                style={{ borderRadius: convertInlineRpx("20rpx 20rpx 0 0") }}
-            >
-                <View className="product-consult-popup-content">
-                    <View className="popup-header">
-                        <View className="flex">
-                            <View className="product-Slot">
-                                {/* 旧 slot name="left" 默认内容 */}
-                                <View className="iconfont icon-houtui" onClick={handleIcon} />
-                            </View>
-                            <View className="product-info-img">
-                                <Image lazyLoad className="product-img" src={productImage(product)} />
-                            </View>
-                            <View className="product-info-title">{t(product.productName || "")}</View>
-                        </View>
-                        <View className="popup-footer">
-                            <TigButton2
-                                className="btn"
-                                loading={submitting}
-                                disabled={!consultationMessage.trim() || submitting}
-                                style={{
-                                    background: consultationMessage.trim() ? "#C3A769" : "#e6e6e6",
-                                    color: consultationMessage.trim() ? "#fff" : "#f7f7f7",
-                                    borderColor: "transparent"
-                                }}
-                                onClick={submitConsultation}
-                            >
-                                {t("提交")}
-                            </TigButton2>
-                        </View>
-                    </View>
-                    <View className="popup-body">
-                        <View className="popup-item">
-                            <View className="popup-item-title">{t("咨询内容")}:</View>
-                            {/* 旧 up-textarea → Taro Textarea（input-align=right → textAlign: right） */}
-                            <Textarea
-                                value={consultationMessage}
-                                onInput={(e) => setConsultationMessage(e.detail.value)}
-                                style={{ textAlign: "right", height: "120px", background: "#f5f5f5" }}
-                                placeholder={t("您可以对商品包装、规格、支付、发票、退换货和物流配送类的问题咨询客服")}
-                                maxlength={200}
-                                focus={textareaFocus}
-                            />
-                            <View className="popup-item-footer"> {consultationMessage.length}/200 </View>
-                        </View>
-                    </View>
-                </View>
-            </TigPopup>
-            {page > 1 ? (
-                <View className="product-consult-loading-box">
-                    {loading ? (
-                        <View className="bottomLoading">
-                            <Image lazyLoad className="product-consult-loading" src={staticResource("common/loading.gif")} />
-                        </View>
-                    ) : null}
-                </View>
-            ) : null}
-            <View className="product-consult-loading-box">
-                {consultationList.length < 1 ? (
-                    <View className="empty-box">
-                        <View className="pictrue">
-                            <Image src={staticResource("common/data_empty.png")} />
-                        </View>
-                        <View className="txt">{t("暂无咨询")}</View>
-                    </View>
-                ) : null}
-            </View>
-        </TigLayout>
-    );
+        </TigPopup>
+    </TigLayout>;
 }

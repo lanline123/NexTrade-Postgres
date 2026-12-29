@@ -1,3 +1,3 @@
 export default definePageConfig({
-    navigationBarTitleText: "商品咨询"
+    navigationBarTitleText: "问大家"
 });

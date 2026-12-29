@@ -11,6 +11,7 @@ pub mod upstream_source;
 pub mod product_manage;
 pub mod product_manage_client;
 pub mod product_raw_image;
+pub mod product_qa;
 pub mod product_search;
 pub mod search_admin;
 
@@ -38,6 +39,7 @@ pub fn routes(state: &PublicState) -> Router<PublicState> {
 pub fn public_routes() -> Router<PublicState> {
     Router::new()
         .merge(category_all::public_routes())
+        .merge(product_qa::public_routes())
 }
 
 /// 匿名可访问路由（需要 state，外层不套 require_auth）。
@@ -52,6 +54,7 @@ pub fn anonymous_routes(state: &PublicState) -> Router<PublicState> {
 pub fn authorized_routes() -> Router<PublicState> {
     Router::new()
         .merge(category_all::authorized_routes())
+        .merge(product_qa::authorized_routes())
 }
 
 /// 本域已实现路由（覆盖率统计用）。
@@ -68,6 +71,7 @@ pub fn implemented_routes() -> Vec<nextrade_openapi::RouteDoc> {
     out.extend(upstream_source::implemented_routes());
     out.extend(product_manage::implemented_routes());
     out.extend(product_manage_client::implemented_routes());
+    out.extend(product_qa::implemented_routes());
     out.extend(product_search::implemented_routes());
     out.extend(search_admin::implemented_routes());
     out

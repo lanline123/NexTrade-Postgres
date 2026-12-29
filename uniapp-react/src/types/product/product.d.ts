@@ -386,9 +386,10 @@ export interface ProductCouponListData {
 //商品咨询
 export interface ProductConsultationItem {
     addTime?: string;
-    username?: string;
-    content?: string;
-    reply?: any;
+    id: number;
+    content: string;
+    answerCount: number;
+    latestAnswer?: string | null;
 }
 export interface ProductConsultationList {
     data: ProductConsultationData;
@@ -402,6 +403,7 @@ export interface ProductConsultationData {
 }
 
 export interface ProductConsultationListParams {
+    questionId?: number;
     productId: number;
     shopId?: number;
     page?: number;

@@ -26,6 +26,7 @@ const whiteList = [
     "/pages/cart/index",
     "/pages/member/index",
     "/pages/product/index",
+    "/pages/product/consult",
     "/pages/shop/index",
     "/pages/shop/list",
     "/pages/im/index",

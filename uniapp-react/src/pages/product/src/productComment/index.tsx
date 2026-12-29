@@ -5,7 +5,7 @@ import Taro, { useLoad } from "@tarojs/taro";
 
 import { imageFormat } from "@/utils/format";
 import { getComment, getCommentList, getProductConsultationList } from "@/api/product/product";
-import type { CommentDetail, CommentItem, ProductConsultationItem } from "@/types/product/product";
+import type { CommentDetail, CommentItem } from "@/types/product/product";
 import { t } from "@/utils/i18n";
 
 import "./index.scss";
@@ -42,8 +42,8 @@ export default function ProductComment({ productId, shopId }: Props) {
         });
     };
     const toConsultation = () => {
-        if (productId <= 0 || shopId === undefined) return;
-        toPage(`/pages/product/consult?id=${productId}&shopId=${shopId}`);
+        if (productId <= 0) return;
+        toPage(`/pages/product/consult?id=${productId}&shopId=${shopId ?? 0}`);
     };
     const imagePreview = (url: string) => {
         Taro.previewImage({
@@ -78,18 +78,7 @@ export default function ProductComment({ productId, shopId }: Props) {
             setLoading(false);
         }
     };
-    const [consultationList] = useState<ProductConsultationItem[]>([]);
     const [consultationTotal, setConsultationTotal] = useState(0);
-    const fetchConsultation = async (productId: number, shopId: number) => {
-        try {
-            const result = await getProductConsultationList({ productId, shopId, page: page, size: size });
-            setConsultationTotal(result.total);
-        } catch (error: any) {
-            console.log(error);
-        } finally {
-            setLoading(false);
-        }
-    };
 
     // 旧 onLoad((option) => { ... })：从页面路由参数取 id 后拉取评论（useLoad 在组件内注册页面 onLoad）
     useLoad((option: Record<string, any> | undefined) => {
@@ -102,13 +91,21 @@ export default function ProductComment({ productId, shopId }: Props) {
         }
     });
 
-    // 旧 watch([productId, shopId], ..., { immediate: true })
     useEffect(() => {
-        if (productId > 0 && shopId !== undefined) {
-            void fetchConsultation(productId, shopId);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [productId, shopId]);
+        if (productId <= 0) return;
+        let active = true;
+        const refresh = (id: number) => {
+            if (productId !== id) return;
+            void getProductConsultationList({ productId, page: 1, size: 1 })
+                .then(result => { if (active) setConsultationTotal(result.total); }).catch(() => {});
+        };
+        refresh(productId);
+        Taro.eventCenter?.on("productQAChanged", refresh);
+        return () => {
+            active = false;
+            Taro.eventCenter?.off("productQAChanged", refresh);
+        };
+    }, [productId]);
 
     /* 原 uni-rate（readonly）→ NutUI Rate 只读态（value=commentRank、size 14px、灰色未选中/橙色选中） */
     const renderRate = (value: number) => (
@@ -206,7 +203,7 @@ export default function ProductComment({ productId, shopId }: Props) {
                 >
                     <Text className="iconfont-h5 icon-chatboxes" style={{ fontSize: convertInlineRpx("36rpx"), height: convertInlineRpx("26rpx"), color: "#333" }} />
                     <Text>
-                        {t("购买咨询")}({consultationTotal ?? 0})
+                        {t("问大家")}({consultationTotal ?? 0})
                     </Text>
                 </View>
             </View>

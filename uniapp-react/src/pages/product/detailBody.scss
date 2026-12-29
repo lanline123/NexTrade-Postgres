@@ -12,7 +12,9 @@
     &.pd-offer { padding-block: 4rpx; }
     .pd-coupon-entry { margin: 0; }
     &.pd-questions { margin-top: 16rpx; }
-    .pd-question { padding-top: 14rpx; }
+    .pd-question { display: flex; align-items: center; padding-top: 14rpx; }
+    .pd-question .line1 { flex: 1; min-width: 0; }
+    .pd-question > :last-child { color: #888; margin-left: 16rpx; font-size: 24rpx; }
     .pd-question > :first-child { color: var(--product-price-color); margin-right: 12rpx; }
 }
 .product-detail-page .pd-line {

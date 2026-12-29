@@ -1533,7 +1533,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 </Buy>
             </View>
         );
-    } else if (productType === 1 || (grouponEnable && isGroupon)) {
+    } else if (productType === 1 || (productType === 3 && !quickPurchase) || (grouponEnable && isGroupon)) {
         if (grouponEnable && isGroupon) {
             footerInner = (
                 <View className="groupon-btn">

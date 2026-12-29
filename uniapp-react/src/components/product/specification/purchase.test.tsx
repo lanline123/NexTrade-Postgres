@@ -24,8 +24,8 @@ vi.mock("./PurchaseAddress", () => ({ default: () => <div>选择收货地址</di
 vi.mock("@/api/upstream", () => ({}));
 vi.mock("@/api/product/product", () => ({
     addToCart: vi.fn(async () => ({ flowType: 1 })),
-    getProductDetail: async () => ({
-        item: { productName: "签字笔", productType: 1, productStock: 8, isShopDelivery: 1, isShopPickup: 1 },
+    getProductDetail: async ({ id }: { id: number }) => ({
+        item: { productName: "签字笔", productType: Number(id) === 33 ? 3 : 1, productStock: 8, isShopDelivery: 1, isShopPickup: 1 },
         attrList: { spe: [{ attrName: "颜色", attrList: ["黑", "红"].map((attrValue, i) => ({
             attrName: "颜色", attributesId: i + 1, attrValue
         })) }] },
@@ -74,4 +74,16 @@ it("自购配送选项随结算跳转，送礼切换后隐藏配送方式", asyn
     fireEvent.click(screen.getByText("立即购买"));
     fireEvent.click(screen.getByText("确定"));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ url: "/pages/order/check?flowType=1&deliveryType=2" }));
+});
+
+it("卡密商品按选中的规格和数量加购，不跳到立即结算", async () => {
+    const navigate = vi.spyOn(Taro, "navigateTo");
+    render(<Specification productId={33} purchaseSheet grouponEnable={false}>打开</Specification>);
+    fireEvent.click(screen.getByText("打开"));
+    fireEvent.click(await screen.findByText("红"));
+    await screen.findByText("¥2");
+    fireEvent.click(screen.getByText("+"));
+    fireEvent.click(screen.getByText("加入购物车"));
+    await waitFor(() => expect(addToCart).toHaveBeenCalledWith(expect.objectContaining({ id: 33, skuId: 11, number: 2, isQuick: 0 })));
+    expect(navigate).not.toHaveBeenCalled();
 });

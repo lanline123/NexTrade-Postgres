@@ -23,17 +23,28 @@ function Questions({ productId, shopId }: { productId: number; shopId: number })
     const [data, setData] = useState<ProductConsultationData>();
     useEffect(() => {
         let active = true;
+        let requestId = 0;
         setData(undefined);
-        if (productId > 0 && shopId >= 0) {
-            void getProductConsultationList({ productId, shopId, page: 1, size: 2 })
-                .then(result => { if (active) setData(result); }).catch(() => {});
-        }
-        return () => { active = false; };
-    }, [productId, shopId]);
-    if (!data?.records?.length) return null;
+        const refresh = (id: number) => {
+            if (id !== productId || id <= 0) return;
+            const current = ++requestId;
+            void getProductConsultationList({ productId, page: 1, size: 2 })
+                .then(result => { if (active && requestId === current) setData(result); }).catch(() => {});
+        };
+        refresh(productId);
+        Taro.eventCenter?.on("productQAChanged", refresh);
+        return () => {
+            active = false;
+            Taro.eventCenter?.off("productQAChanged", refresh);
+        };
+    }, [productId]);
+    if (!productId) return null;
     return <View className="pd-section pd-questions" onClick={() => Taro.navigateTo({ url: `/pages/product/consult?id=${productId}&shopId=${shopId}` })}>
-        <View className="pd-line"><Text>{t("问大家")}</Text><Text>{t("共")}{data.total}{t("个问答")} ›</Text></View>
-        {data.records.slice(0, 2).map((item, i) => <View className="pd-question line1" key={i}><Text>{t("问")}</Text>{item.content}</View>)}
+        <View className="pd-line"><Text>{t("问大家")}</Text><Text>{data?.total ? t("共") + data.total + t("个问答") : t(data ? "去提问" : "查看问答")} ›</Text></View>
+        {data?.records.slice(0, 2).map(item => <View className="pd-question" key={item.id}>
+            <Text>{t("问")}</Text><Text className="line1">{item.content}</Text>
+            <Text>{item.answerCount ? item.answerCount + t("个回答") : t("待回答")}</Text>
+        </View>)}
     </View>;
 }
 

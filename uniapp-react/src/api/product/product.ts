@@ -125,16 +125,15 @@ export const addToCart = (params: AnyObject) => {
     });
 };
 
-/**
- * @description 获取商品咨询列表
- * @param params 包含商品ID、分页参数
- * @returns 咨询列表
- */
+// 公开问答与会员私密反馈分开存储。
+export const publishProductQuestion = (data: { productId: number; questionId?: number; content: string }) =>
+    request<{ code: number; message: string; data: number }>({ url: "product/qa/publish", method: "post", data });
+
 export const getProductConsultationList = (params: ProductConsultationListParams) => {
     return request<ProductConsultationList>({
-        url: "user/feedback/list",
+        url: "product/qa/list",
         method: "get",
-        params: normalizeProductQuery(params, isO2o()),
+        params,
         noSkipLogin: true
     });
 };
