@@ -41,6 +41,8 @@ import {
   Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
+import { Cloud, SlidersHorizontal, Images, Monitor, Smartphone, PanelsTopLeft, TabletSmartphone, Check, ShieldCheck, RefreshCw, ScanSearch } from 'lucide-react';
+import './ImageSearchManage.css';
 import { IconPlus, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost } from '../api';
 import { formatMoney } from '../framework/valueFormat';
@@ -1204,7 +1206,8 @@ interface ImageSearchSettings {
 }
 
 interface ImageSearchJob {
-  id: number;
+  id?: number;
+  taskId?: number;
   state?: 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED';
   indexName?: string;
   kind?: string;
@@ -1259,20 +1262,6 @@ const JOB_STATE_MAP: Record<string, { label: string; color: 'orange' | 'blue' | 
   FAILED: { label: '失败', color: 'red' },
 };
 
-const FieldRow = ({ label, required, children }: { label: string; required?: boolean; children: ReactNode }) => (
-  <div style={{ display: 'flex', marginBottom: 18 }}>
-    <span style={{ width: 140, textAlign: 'right', paddingRight: 16, paddingTop: 6, flexShrink: 0 }}>
-      {required && <span style={{ color: 'var(--semi-color-danger)' }}>* </span>}
-      {label}
-    </span>
-    <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
-  </div>
-);
-
-/**
- * 图像搜索设置：对应原版 views/setting/imageSearch/Index.vue。
- * 上半配置表单（detail 回显 / regions / save / check），下半图库构建（build / task 轮询 / retry）。
- */
 export function ImageSearchManage() {
   const { t } = useI18n();
   const [loading, setLoading] = useState(true);
@@ -1284,9 +1273,9 @@ export function ImageSearchManage() {
   const [form, setForm] = useState<ImageSearchSettings>(emptySettings());
   const [regions, setRegions] = useState<{ label: string; value: string }[]>([]);
   const [job, setJob] = useState<ImageSearchJob | null>(null);
-  const [tipVisible, setTipVisible] = useState(true);
-  const [secretField, setSecretField] = useState<'accessKeyId' | 'accessKeySecret' | null>(null);
-  const [secretValue, setSecretValue] = useState('');
+  const [connection, setConnection] = useState<'idle' | 'success' | 'failed'>('idle');
+  const [pollFailed, setPollFailed] = useState(false);
+  const [regionsFailed, setRegionsFailed] = useState(false);
 
   // 检测、建库要求后端已保存的总开关为开启（与表单里未保存的开关无关）
   const savedEnabledRef = useRef(false);
@@ -1298,14 +1287,16 @@ export function ImageSearchManage() {
   const watchJob = (next: ImageSearchJob | null) => {
     if (disposedRef.current) return;
     setJob(next);
+    setPollFailed(false);
+    const taskId = next?.taskId ?? next?.id;
     if (pollRef.current) {
       clearTimeout(pollRef.current);
       pollRef.current = null;
     }
     // 任务未结束且后端开关开启时继续轮询
-    if (next && (next.state === 'PENDING' || next.state === 'RUNNING') && savedEnabledRef.current) {
+    if (taskId && next && (next.state === 'PENDING' || next.state === 'RUNNING') && savedEnabledRef.current) {
       pollRef.current = setTimeout(() => {
-        void refreshJob(next.id);
+        void refreshJob(taskId);
       }, POLL_INTERVAL_MS);
     }
   };
@@ -1315,6 +1306,8 @@ export function ImageSearchManage() {
       const next = await apiGet<ImageSearchJob>('/setting/imageSearch/task', { taskId });
       watchJob(next ?? null);
     } catch {
+      if (disposedRef.current) return;
+      setPollFailed(true);
       // 查询失败即停止轮询，避免反复报错
       if (pollRef.current) {
         clearTimeout(pollRef.current);
@@ -1325,7 +1318,8 @@ export function ImageSearchManage() {
 
   const applyDetail = (data: ImageSearchDetail) => {
     const settings: ImageSearchSettings = { ...emptySettings(), ...(data.settings || {}) };
-    settings.maxResults = data.settings?.maxResults ?? MAX_RESULTS_LIMIT;
+    settings.provider ||= 'aliyun';
+    settings.maxResults = data.settings?.maxResults || MAX_RESULTS_LIMIT;
     const aliyun = data.settings?.aliyun;
     settings.aliyun = {
       ...emptySettings().aliyun,
@@ -1360,12 +1354,16 @@ export function ImageSearchManage() {
 
   const loadRegions = async () => {
     try {
-      const list = await apiGet<any>('/setting/imageSearch/regions', { provider: 'aliyun' });
+      const list = await apiGet<{ regionName?: string; regionId?: string; label?: string; value?: string }[]>('/setting/imageSearch/regions', { provider: 'aliyun' });
       if (!disposedRef.current) {
-        setRegions(Array.isArray(list) ? list : []);
+        const options = list.map(item => ({
+          label: item.regionName || item.label || '', value: item.regionId || item.value || '',
+        })).filter(item => item.value && item.label);
+        setRegions(options);
+        setRegionsFailed(!options.length);
       }
     } catch {
-      if (!disposedRef.current) setRegions([]);
+      if (!disposedRef.current) setRegionsFailed(true);
     }
   };
 
@@ -1394,10 +1392,12 @@ export function ImageSearchManage() {
         maxResults: Number(settings.maxResults) || MAX_RESULTS_LIMIT,
         aliyun: {
           ...settings.aliyun,
-          // 原样提交掩码值或留空，后端都保留原值；securityToken 页面不维护，始终保留
-          accessKeyId: settings.aliyun.accessKeyId || null,
-          accessKeySecret: settings.aliyun.accessKeySecret || null,
-          securityToken: null,
+          // Rust 按字段写入，省略未修改的凭据，避免写回掩码或 null。
+          accessKeyId: settings.aliyun.accessKeyId !== detail.settings.aliyun.accessKeyId
+            ? settings.aliyun.accessKeyId || undefined : undefined,
+          accessKeySecret: settings.aliyun.accessKeySecret !== detail.settings.aliyun.accessKeySecret
+            ? settings.aliyun.accessKeySecret || undefined : undefined,
+          securityToken: undefined,
         },
       },
     });
@@ -1431,7 +1431,7 @@ export function ImageSearchManage() {
       Toast.error({ content: err });
       return;
     }
-    if (loadFailed) return;
+    if (loadFailed || saving) return;
     setSaving(true);
     let version = detail.version;
     let disabledOld = false;
@@ -1439,17 +1439,22 @@ export function ImageSearchManage() {
       if (savedEnabledRef.current && isChangingTarget()) {
         // 先用旧目标保存关闭，再取新版本号保存新配置
         await saveSettings({ ...detail.settings, enabled: false, aliyun: { ...detail.settings.aliyun } }, version);
+        disabledOld = true;
+        savedEnabledRef.current = false;
+        setConnection('idle');
         const latest = await apiGet<ImageSearchDetail>('/setting/imageSearch/detail');
         version = latest.version;
-        disabledOld = true;
+        setDetail(prev => ({ ...prev, version, settings: { ...prev.settings, enabled: false } }));
       }
-      await saveSettings(form, version);
+      await saveSettings({ ...form, indexName: form.indexName.trim() }, version);
+      if (connectionChanged) setConnection('idle');
       Toast.success({ content: t('保存成功') });
       // 保存不返回新版本号，重新读取后才能继续编辑
       await loadSettings();
     } catch (error) {
       toastError(error, t('保存失败'));
       if (disabledOld) {
+        if (version === detail.version) setLoadFailed(true);
         Toast.warning({
           content: t('原配置已关闭，新配置保存失败，图像搜索当前处于关闭状态。请检查新配置后重新提交'),
           duration: 5,
@@ -1471,9 +1476,11 @@ export function ImageSearchManage() {
     setChecking(true);
     try {
       const result = await apiPost<{ reachable: boolean }>('/setting/imageSearch/check');
+      setConnection(result?.reachable ? 'success' : 'failed');
       if (result?.reachable) Toast.success({ content: t('连接正常') });
       else Toast.error({ content: t('连接失败') });
     } catch (error) {
+      setConnection('failed');
       toastError(error, t('连接失败'));
     } finally {
       setChecking(false);
@@ -1500,343 +1507,151 @@ export function ImageSearchManage() {
   };
 
   const onRetry = async () => {
-    if (!job?.id) return;
+    if (!currentTaskId || building) return;
+    setBuilding(true);
     try {
       // 原版 retry 以 query 参数传 taskId
-      await apiPost(`/setting/imageSearch/retry?taskId=${job.id}`);
+      await apiPost(`/setting/imageSearch/retry?taskId=${currentTaskId}`);
       Toast.success({ content: t('已重新发起构建') });
-      void refreshJob(job.id);
+      await refreshJob(currentTaskId);
     } catch (error) {
       toastError(error, t('重试失败'));
+    } finally {
+      setBuilding(false);
     }
   };
 
-  const applySecret = () => {
-    if (!secretField) return;
-    updateAliyun({ [secretField]: secretValue.trim() } as Partial<ImageSearchAliyun>);
-    setSecretField(null);
-    setSecretValue('');
-  };
-
-  const jobProgress =
-    job && job.maxProductId
-      ? Math.min(100, Math.round(((job.cursorId || 0) / job.maxProductId) * 100))
-      : 0;
+  const currentTaskId = job?.taskId ?? job?.id;
+  const saved = detail.settings;
+  const dirty = JSON.stringify(saved) !== JSON.stringify(form);
+  const connectionChanged = form.enabled !== saved.enabled || form.indexName !== saved.indexName ||
+    JSON.stringify(form.aliyun) !== JSON.stringify(saved.aliyun);
+  const locked = loading || saving || loadFailed;
+  const unavailable = locked || !saved.enabled || connectionChanged;
+  const terminals = [
+    ['h5Enabled', TabletSmartphone, t('H5 / 小程序')],
+    ['appEnabled', Smartphone, 'App'],
+    ['pcEnabled', Monitor, 'PC'],
+  ] as const;
+  const status = checking ? t('检测中') : unavailable || connection === 'idle' ? t('待检测')
+    : connection === 'success' ? t('连接正常') : t('连接失败');
 
   return (
-    <div>
-      {tipVisible && (
-        <Banner
-          type="warning"
-          closeIcon={null}
-          style={{ marginBottom: 16 }}
-          description={t('保存配置不会自动构建图库。首次启用或更换实例后，请按顺序操作：保存并开启图像搜索 → 连接检测 → 构建图库至完成 → 勾选终端并保存')}
-        />
-      )}
-      {loadFailed && (
-        <Banner
-          type="danger"
-          closeIcon={null}
-          style={{ marginBottom: 16 }}
-          description={t('读取图像搜索配置失败，请刷新页面重试')}
-        />
-      )}
-
+    <div className="image-search-settings">
+      <div className="iss-hero">
+        <div className="iss-art" aria-hidden="true">
+          <div><Images size={35} strokeWidth={1.6} /></div>
+          <ScanSearch size={32} />
+        </div>
+        <div className="iss-copy">
+          <h2>{t('图像搜索')}</h2>
+          <p>{t('用户可拍照或上传图片，在商城中查找相似商品。')}</p>
+        </div>
+        <div className="iss-toggle">
+          <span>{loading || loadFailed ? '—' : form.enabled ? t('已开启') : t('已关闭')}</span>
+          <Switch aria-label={t('图像搜索')} disabled={locked} checked={form.enabled}
+            onChange={enabled => update({ enabled })} />
+        </div>
+      </div>
+      {loadFailed && <Banner type="danger" closeIcon={null} description={
+        <>{t('读取图像搜索配置失败')} <Button onClick={loadSettings}>{t('重新加载')}</Button></>
+      } />}
       <Spin spinning={loading}>
-        <Card
-          title={t('图像搜索')}
-          style={{ marginBottom: 16 }}
-          headerExtraContent={
-            <Space>
-              <Switch checked={form.enabled} onChange={(checked: boolean) => update({ enabled: checked })} />
-              <Text type="tertiary">{form.enabled ? t('已开启') : t('已关闭')}</Text>
-            </Space>
-          }
-        >
-          <Text type="tertiary" size="small">
-            {t('开启后，用户可通过拍照或上传图片搜索相似商品。关闭不会清空已保存的配置')}
-          </Text>
-        </Card>
-
-        {form.enabled && (
-          <>
-            <Card title={t('连接配置')} style={{ marginBottom: 16 }}>
-              <FieldRow label={t('接口服务')}>
-                <RadioGroup
-                  value={form.provider}
-                  onChange={(event: any) => update({ provider: String(event.target.value) })}
-                >
-                  <Radio value="aliyun">{t('阿里云')}</Radio>
-                </RadioGroup>
-              </FieldRow>
-
-              <FieldRow label={t('开启终端')}>
+        <div className="iss-grid" ref={node => { if (node) node.inert = locked; }}>
+          <div className="iss-column">
+            <section>
+              <h3><Cloud />{t('连接配置')}<small>{t('阿里云')}</small></h3>
+              <div className="iss-fields">
                 <div>
-                  <Space>
-                    <Checkbox
-                      checked={form.h5Enabled}
-                      onChange={(event) =>
-                        update({ h5Enabled: Boolean((event.target as HTMLInputElement).checked) })
-                      }
-                    >
-                      {t('H5 / 小程序')}
-                    </Checkbox>
-                    <Checkbox
-                      checked={form.appEnabled}
-                      onChange={(event) =>
-                        update({ appEnabled: Boolean((event.target as HTMLInputElement).checked) })
-                      }
-                    >
-                      App
-                    </Checkbox>
-                    <Checkbox
-                      checked={form.pcEnabled}
-                      onChange={(event) =>
-                        update({ pcEnabled: Boolean((event.target as HTMLInputElement).checked) })
-                      }
-                    >
-                      PC
-                    </Checkbox>
-                  </Space>
-                  <div style={{ marginTop: 6 }}>
-                    <Text type="tertiary" size="small">
-                      {t('首次启用时可先不勾选终端，待连接检测通过并完成图库构建后再勾选')}
-                    </Text>
-                  </div>
+                  <label htmlFor="iss-index">{t('实例名称')}</label>
+                  <Input id="iss-index" value={form.indexName} placeholder={t('请输入实例名称')}
+                    onChange={indexName => update({ indexName })} />
+                  <p>{t('1～20 位字母、数字、下划线或短横线')}</p>
                 </div>
-              </FieldRow>
-
-              <FieldRow label="AccessKey ID">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Text style={{ maxWidth: 380 }} ellipsis={{ showTooltip: true }}>
-                    {form.aliyun.accessKeyId || '--'}
-                  </Text>
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      setSecretField('accessKeyId');
-                      setSecretValue('');
-                    }}
-                  >
-                    {t('编辑')}
-                  </Button>
-                </div>
-                <div style={{ marginTop: 4 }}>
-                  <Text type="tertiary" size="small">
-                    {t('编辑完成后，点击下方提交按钮确认修改，请确保填写正确的AccessKeyId')}
-                  </Text>
-                </div>
-              </FieldRow>
-
-              <FieldRow label="AccessKey Secret">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Text style={{ maxWidth: 380 }} ellipsis={{ showTooltip: true }}>
-                    {form.aliyun.accessKeySecret || '--'}
-                  </Text>
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      setSecretField('accessKeySecret');
-                      setSecretValue('');
-                    }}
-                  >
-                    {t('编辑')}
-                  </Button>
-                </div>
-                <div style={{ marginTop: 4 }}>
-                  <Text type="tertiary" size="small">
-                    {t('编辑完成后，点击下方提交按钮确认修改，请确保填写正确的AccessKeySecret')}
-                  </Text>
-                </div>
-              </FieldRow>
-
-              <FieldRow label={t('实例名称')} required>
                 <div>
-                  <Input
-                    style={{ width: 400 }}
-                    value={form.indexName}
-                    placeholder={t('请输入实例名称')}
-                    onChange={(value) => update({ indexName: value })}
-                  />
-                  <div style={{ marginTop: 4 }}>
-                    <Text type="tertiary" size="small">
-                      {t('请填写阿里云后台图片搜索的实例名称（1～20 位字母、数字、下划线或短横线）')}
-                    </Text>
-                  </div>
+                  <label id="iss-region">{t('实例地域')}</label>
+                  <Select aria-labelledby="iss-region" placeholder={t('请选择实例地域')} filter showClear
+                    optionList={regions} value={form.aliyun.regionId || undefined}
+                    onChange={value => updateAliyun({ regionId: String(value || '') })} />
+                  {regionsFailed ? <Button theme="borderless" size="small" onClick={loadRegions}>{t('重新加载地域')}</Button>
+                    : <p>{t('需与阿里云实例所在地域一致')}</p>}
                 </div>
-              </FieldRow>
-
-              <FieldRow label={t('实例地域')} required>
-                <div>
-                  <Select
-                    style={{ width: 400 }}
-                    placeholder={t('请选择实例地域')}
-                    filter
-                    showClear
-                    optionList={regions.map((item) => ({ label: item.label, value: item.value }))}
-                    value={form.aliyun.regionId || undefined}
-                    onChange={(value) => updateAliyun({ regionId: String(value || '') })}
-                  />
-                  <div style={{ marginTop: 4 }}>
-                    <Text type="tertiary" size="small">
-                      {t('选择阿里云商品图片搜索实例所在地域，实例地域不可变更，地域不一致将调用失败。')}
-                    </Text>
+                {(['accessKeyId', 'accessKeySecret'] as const).map(key => (
+                  <div key={key}>
+                    <label htmlFor={key}>{key === 'accessKeyId' ? 'AccessKey ID' : 'AccessKey Secret'}</label>
+                    <Input id={key} mode="password" autoComplete="new-password"
+                      placeholder={saved.aliyun[key] ? t('已配置，输入新值可替换') : t('请输入凭据')}
+                      value={form.aliyun[key] === saved.aliyun[key] ? '' : form.aliyun[key] || ''}
+                      onChange={value => updateAliyun({ [key]: value.trim() || saved.aliyun[key] })} />
                   </div>
-                </div>
-              </FieldRow>
-
-              <FieldRow label={t('相似度阈值')}>
-                <div>
-                  <InputNumber
-                    style={{ width: 160 }}
-                    min={0}
-                    max={100}
-                    precision={0}
-                    value={form.similarityPercent}
-                    onChange={(value: number | string) => update({ similarityPercent: Number(value) || 0 })}
-                    addonAfter="%"
-                  />
-                  <div style={{ marginTop: 4 }}>
-                    <Text type="tertiary" size="small">
-                      {t('填写相似度分数阈值后，只返回图片相似度分数大于等于阈值的图片信息，不填默认为0%。')}
-                    </Text>
-                  </div>
-                </div>
-              </FieldRow>
-
-              <FieldRow label={t('查询结果')}>
-                <div>
-                  <InputNumber
-                    style={{ width: 160 }}
-                    min={1}
-                    max={MAX_RESULTS_LIMIT}
-                    precision={0}
-                    value={form.maxResults}
-                    onChange={(value: number | string) =>
-                      update({ maxResults: Number(value) || MAX_RESULTS_LIMIT })
-                    }
-                    addonAfter={t('条')}
-                  />
-                  <div style={{ marginTop: 4 }}>
-                    <Text type="tertiary" size="small">
-                      {t('图片搜索结果最大支持500条数据，考虑系统性能压力，建议调小查询结果数量')}
-                    </Text>
-                  </div>
-                </div>
-              </FieldRow>
-
-              <Button theme="solid" type="primary" loading={saving} onClick={submit}>
-                {t('提 交')}
-              </Button>
-            </Card>
-
-            <Card title={t('图库')} style={{ marginBottom: 16 }}>
-              <FieldRow label={t('连接检测')}>
-                <div>
-                  <Button loading={checking} onClick={onCheck}>
-                    {t('检测')}
-                  </Button>
-                  <div style={{ marginTop: 4 }}>
-                    <Text type="tertiary" size="small">
-                      {t('检测通过只代表可以访问服务，不代表图库已构建完成')}
-                    </Text>
-                  </div>
-                </div>
-              </FieldRow>
-
-              <FieldRow label={t('构建图库')}>
-                <div>
-                  <Button
-                    theme="solid"
-                    type="primary"
-                    loading={building}
-                    disabled={jobActive}
-                    onClick={onBuild}
-                    icon={<IconPlus />}
-                  >
-                    {jobActive ? t('构建中') : t('开始构建')}
-                  </Button>
-                  <div style={{ marginTop: 4 }}>
-                    <Text type="tertiary" size="small">
-                      {t('按当前商品重新对账图库，会新增、更新并删除已不需要的图片，商品较多时耗时较长')}
-                    </Text>
-                  </div>
-                </div>
-              </FieldRow>
-
-              {job && (
-                <div
-                  style={{
-                    background: 'var(--semi-color-fill-0)',
-                    borderRadius: 6,
-                    padding: 16,
-                    marginTop: 8,
-                  }}
-                >
-                  <Space style={{ marginBottom: 10 }}>
-                    <Tag color={JOB_STATE_MAP[job.state || '']?.color || 'grey'}>
-                      {t(JOB_STATE_MAP[job.state || '']?.label || job.state || '未知')}
-                    </Tag>
-                    <Text type="tertiary" size="small">
-                      {t('任务')} #{job.id} {job.indexName ? `· ${job.indexName}` : ''}
-                    </Text>
-                    {job.state === 'FAILED' && (
-                      <Button size="small" onClick={onRetry}>
-                        {t('重试')}
-                      </Button>
-                    )}
-                  </Space>
-                  {jobActive && (
-                    <Progress percent={jobProgress} style={{ marginBottom: 10 }} showInfo />
-                  )}
-                  <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
-                    <Text type="secondary" size="small">
-                      {t('扫描商品：')}{job.scanned ?? 0}
-                    </Text>
-                    <Text type="secondary" size="small">
-                      {t('新增图片：')}{job.added ?? 0}
-                    </Text>
-                    <Text type="secondary" size="small">
-                      {t('跳过图片：')}{job.skipped ?? 0}
-                    </Text>
-                    <Text type="secondary" size="small">
-                      {t('删除图片：')}{job.deleted ?? 0}
-                    </Text>
-                    {Number(job.attempts) > 0 && job.state === 'PENDING' && (
-                      <Text type="warning" size="small">
-                        {t('连续失败 {count} 次，自动重试中', { count: Number(job.attempts) })}
-                      </Text>
-                    )}
-                  </div>
-                  {job.lastError && (
-                    <div style={{ marginTop: 8 }}>
-                      <Text type="danger" size="small">
-                        {job.lastError}
-                      </Text>
-                    </div>
-                  )}
-                </div>
-              )}
-            </Card>
-          </>
-        )}
+                ))}
+              </div>
+              <p className="iss-hint"><ShieldCheck size={16} />{t('已保存的凭据不会显示，留空可保留原值。')}</p>
+            </section>
+            <section>
+              <h3><SlidersHorizontal />{t('搜索规则')}</h3>
+              <div className="iss-rule">
+                <div><b>{t('相似度阈值')}</b><p>{t('阈值越高，返回的商品越相似。')}</p></div>
+                <InputNumber aria-label={t('相似度阈值')} min={0} max={100} precision={0} addonAfter="%"
+                  value={form.similarityPercent} onChange={value => update({ similarityPercent: Number(value) || 0 })} />
+              </div>
+              <input className="iss-slider" type="range" aria-label={t('调整相似度阈值')} min="0" max="100"
+                value={form.similarityPercent} onChange={e => update({ similarityPercent: Number(e.target.value) })} />
+              <div className="iss-rule">
+                <div><b>{t('结果数量上限')}</b><p>{t('每次搜索最多返回 500 条商品。')}</p></div>
+                <InputNumber aria-label={t('结果数量上限')} min={1} max={MAX_RESULTS_LIMIT} precision={0} addonAfter={t('条')}
+                  value={form.maxResults} onChange={value => update({ maxResults: Number(value) || MAX_RESULTS_LIMIT })} />
+              </div>
+            </section>
+          </div>
+          <div className="iss-column">
+            <section>
+              <h3><Images />{t('商品图库')}</h3>
+              <div className="iss-step">
+                <i>1</i><div><b>{t('连接检测')}</b><p role="status" className={unavailable ? '' : connection}>{status}</p></div>
+                <Button disabled={unavailable || building} loading={checking} onClick={onCheck}>{t('检测连接')}</Button>
+              </div>
+              <div className="iss-step">
+                <i>2</i><div><b>{t('构建图库')}</b><p>{job ? t(JOB_STATE_MAP[job.state || '']?.label || job.state || '未知') : t('暂无构建记录')}</p></div>
+                <Button disabled={unavailable || jobActive || checking} loading={building} onClick={job?.state === 'FAILED' ? onRetry : onBuild}>
+                  {jobActive ? t('构建中') : job?.state === 'FAILED' ? t('重试') : t('开始构建')}
+                </Button>
+              </div>
+              {job && <div className="iss-job">
+                <div>{t('任务')} #{currentTaskId} {job.indexName}</div>
+                {jobActive && !!job.maxProductId && <Progress showInfo percent={Math.min(100, Math.round((job.cursorId || 0) / job.maxProductId * 100))} />}
+                <div className="iss-counts">{(['scanned','added','skipped','deleted'] as const).map((key, i) =>
+                  <span key={key}>{[t('扫描商品'),t('新增图片'),t('跳过图片'),t('删除图片')][i]}<strong>{job[key] ?? 0}</strong></span>)}</div>
+                {job.state === 'PENDING' && Number(job.attempts) > 0 &&
+                  <p>{t('连续失败 {count} 次，自动重试中', { count: Number(job.attempts) })}</p>}
+                {job.lastError && <p className="failed">{job.lastError}</p>}
+                {pollFailed && currentTaskId && <Button icon={<RefreshCw size={14} />} onClick={() => refreshJob(currentTaskId)}>{t('重新获取进度')}</Button>}
+              </div>}
+              <p className="iss-note">{unavailable ? t('开启并保存连接配置后，先检测连接，再构建图库。') : t('保存配置不会自动构建图库。首次启用或更换实例后，请检测连接并构建图库。')}</p>
+            </section>
+            <section>
+              <h3><PanelsTopLeft />{t('开放终端')}<small>{terminals.filter(([key]) => form[key]).length} / 3</small></h3>
+              <p>{t('建议在图库构建完成后，选择展示搜索入口的终端。')}</p>
+              <div className="iss-devices">
+                {terminals.map(([key, Icon, name]) =>
+                  <button key={key} type="button" aria-pressed={form[key]} onClick={() => update({ [key]: !form[key] })}>
+                    <Icon size={23} strokeWidth={1.7} />{name}
+                    {form[key] && <Check className="iss-check" size={14} />}
+                  </button>)}
+              </div>
+            </section>
+          </div>
+        </div>
       </Spin>
-
-      <Modal
-        title={secretField === 'accessKeyId' ? 'AccessKey ID' : 'AccessKey Secret'}
-        visible={Boolean(secretField)}
-        onOk={applySecret}
-        onCancel={() => setSecretField(null)}
-      >
-        <Input
-          value={secretValue}
-          placeholder={t('输入新值，留空表示保留原值')}
-          onChange={(value) => setSecretValue(value)}
-        />
-      </Modal>
+      <div className="iss-footer" data-dirty={dirty}>
+        <span role="status">{dirty ? t('有未保存的更改') : saved.enabled ? t('配置已保存') : t('关闭服务会保留配置')}</span>
+        {dirty && <Button disabled={locked} theme="borderless" onClick={() => setForm(saved)}>{t('撤销更改')}</Button>}
+        <Button theme="solid" loading={saving} disabled={locked || !dirty || checking || building} onClick={submit}>{t('保存配置')}</Button>
+      </div>
     </div>
   );
 }
+
 
 /* ============================== 5. 资金概览 ============================== */
 
