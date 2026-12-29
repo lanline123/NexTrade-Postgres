@@ -19,7 +19,8 @@ use nextrade_core::{Error, Result};
 
 const SOURCE_COLS: &str = "id, name, source_type, base_url, api_key_enc, api_key_nonce, enabled, sync_interval_mins, balance_alert_threshold, balance_vnd, balance_usdt, rate_vnd, last_sync_time, add_time, update_time";
 const PRODUCT_COLS: &str = "id, source_id, upstream_product_id, name, name_zh, name_zh_source, description, description_zh, desc_zh_source, price_vnd, price_usdt, stock, status, enabled, last_synced_at, add_time, update_time";
-const BINDING_COLS: &str = "id, product_id, sku_id, upstream_product_id, display_name, sale_price, sort, enabled, fulfillment_type, fulfillment_mode, quota_field, quota_per_unit, link_valid_days, form_schema::text AS form_schema, submit_template::text AS submit_template, result_mapping::text AS result_mapping, add_time, update_time";
+// 初始建库脚本的时间列为 integer，增量迁移为 bigint。统一按 i64 回读。
+const BINDING_COLS: &str = "id, product_id, sku_id, upstream_product_id, display_name, sale_price, sort, enabled, fulfillment_type, fulfillment_mode, quota_field, quota_per_unit, link_valid_days, form_schema::text AS form_schema, submit_template::text AS submit_template, result_mapping::text AS result_mapping, add_time::bigint AS add_time, update_time::bigint AS update_time";
 const LOG_COLS: &str = "id, local_order_id, local_order_sn, order_item_id, user_id, binding_id, source_id, upstream_product_id, fulfillment_type, fulfillment_mode, quantity, currency, cost_amount, status, form_values::text AS form_values, orders_text, batch_id, upstream_order_group, items_enc, items_nonce, result_text, error_en, error_zh, quota_total, retry_count, add_time, update_time";
 const LINK_COLS: &str = "id, order_log_id, order_id, user_id, token_hash, token_enc, token_nonce, status, expires_at, add_time, update_time";
 const SUB_COLS: &str = "id, link_id, order_log_id, line_no, form_values::text AS form_values, orders_text, quota_used, batch_id, status, result_text, error_en, error_zh, submitted_at, started_at, finished_at";
@@ -565,6 +566,15 @@ impl UpstreamSourceRepository {
         .fetch_optional(&self.pool)
         .await
         .map_err(map_err)
+    }
+
+    /// 只取绑定校验需要的字段，避免依赖整行商品的列和类型。
+    pub async fn product_card_group(&self, product_id: i32) -> Result<Option<i32>> {
+        sqlx::query_scalar("SELECT card_group_id::integer FROM product WHERE product_id = $1")
+            .bind(product_id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(map_err)
     }
 
     /// SKU 归属与 SKU 级卡券组（2026-12-09 双层改造）：返回

@@ -665,14 +665,7 @@ impl UpstreamSourceService {
                 }
             }
         }
-        let group = self
-            .repos
-            .catalog
-            .product
-            .find_by_id(product_id)
-            .await?
-            .map_or(0, |p| p.card_group_id);
-        Ok(group)
+        Ok(self.repo().product_card_group(product_id).await?.unwrap_or(0))
     }
 
     /// 取绑定统一解析（双层口径，2026-12-09）：SKU 级绑定优先，
@@ -708,11 +701,7 @@ impl UpstreamSourceService {
             self.repo().find_product(dto.upstream_product_ref).await?
         }.ok_or_else(|| Error::biz(404, "货源不存在或卡券组不可用"))?;
         // 商品须存在（SKU 挂靠）。
-        self.repos
-            .catalog
-            .product
-            .find_by_id(dto.product_id)
-            .await?
+        let product_group = self.repo().product_card_group(dto.product_id).await?
             .ok_or_else(|| Error::biz(404, MSG_PRODUCT_NOT_FOUND))?;
         let ftype = if dto.fulfillment_type == FULFILL_BUFF {
             FULFILL_BUFF
@@ -826,10 +815,12 @@ impl UpstreamSourceService {
             // 有效卡券组（SKU 级 ?? 商品级）> 0 时同层不可再挂启用绑定，
             // 否则支付后本地发卡与上游采购双发。旧路径新建 SKU 的有效组
             // 恒为商品级回落，按商品级组判定。
-            let group = self
-                .effective_card_group(dto.product_id, target_sku_id)
-                .await?;
-            if group > 0 {
+            let sku_group = if target_sku_id > 0 {
+                self.repo().find_sku_owner(target_sku_id).await?.map_or(0, |(_, group)| group)
+            } else {
+                0
+            };
+            if sku_group > 0 || product_group > 0 {
                 return Err(Error::biz(
                     400,
                     if target_sku_id > 0 {
@@ -2265,3 +2256,6 @@ impl UpstreamSourceService {
         }
     }
 }
+
+#[cfg(test)]
+mod binding_tests;
