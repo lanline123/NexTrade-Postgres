@@ -95,8 +95,14 @@
         padding-inline: 12rpx 28rpx;
         .product-action-buttons { min-width: 0; padding-left: 12rpx; }
         .product-action-button { font-size: 27rpx; font-weight: 600; height: 76rpx; line-height: 76rpx; border: none; color: #fff; }
-        .product-action-cart { background: linear-gradient(100deg, #f9d076, #f5aa4a); }
-        .product-action-buy, .other-products-btn { color: #fff; background: linear-gradient(100deg, #ef933f, #ee5b28); }
+        .product-action-cart {
+            color: var(--product-cart-text, #fff);
+            background: var(--product-cart-bg, linear-gradient(100deg, #f9d076, #f5aa4a));
+        }
+        .product-action-buy, .other-products-btn {
+            color: #fff;
+            background: var(--product-buy-bg, linear-gradient(100deg, #ef933f, #ee5b28));
+        }
         .label { width: 76rpx; }
         .label-text { color: #707070; font-weight: 400; font-size: 21rpx; padding-top: 3rpx; }
         .pd-star { height: 40rpx; font-size: 46rpx; line-height: 37rpx; color: #111; }

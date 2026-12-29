@@ -52,7 +52,7 @@ function buildCustomVars(main: string, vice: string): ThemeVars {
 }
 
 type Scheme = { id: number; vars: ThemeVars };
-const names = ['晴空蓝', '暖阳红', '活力橙', '樱花粉', '炭灰红', '曜石黄', '薄荷青', '松柏绿', '春芽绿', '香槟金', '墨岩黑', '鸢尾紫', '朱砂红', '橙光流金'];
+const names = ['晴空蓝', '暖阳红', '活力橙', '樱花粉', '炭灰红', '曜石黄', '薄荷青', '松柏绿', '春芽绿', '香槟金', '墨岩黑', '鸢尾紫', '朱砂红', '橙光流金', '暮云鎏金'];
 const schemes = THEME_PALETTES.map(item => ({ id: item.themeId, vars: paletteVars(item) }));
 const keyOf = (s: Scheme) => JSON.stringify([s.id, Object.entries(s.vars).sort()]);
 const serialize = (s: Scheme) => JSON.stringify({ ...s.vars, themeId: s.id });
