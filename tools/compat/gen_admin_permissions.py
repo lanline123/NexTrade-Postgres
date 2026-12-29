@@ -54,6 +54,8 @@ ALLOWLIST = {
 
 # 审计点名敏感域显式覆盖：(method,path) 或 ("*",path) / ("PREFIX",prefix)
 OVERRIDES = [
+    ("GET", "/adminapi/setting/config/invoiceSettings", ["config", "configManage"]),
+    ("POST", "/adminapi/setting/config/saveInvoiceSettings", ["saveSettingShoppingManage"]),
     # FIX 合并对账：AI 接待配置 + FIX2-B 新端点显式登记
     ("GET", "/im/aiKefu/receptionConfig", ["kefuManage", "kefuSystemSetting"]),
     ("POST", "/im/aiKefu/receptionConfig", ["kefuManage", "kefuSystemSetting"]),
@@ -128,7 +130,7 @@ def scan_routes():
             if not f.endswith(".rs"):
                 continue
             p = os.path.join(dp, f)
-            rel = os.path.relpath(p, ADMIN)
+            rel = os.path.relpath(p, ADMIN).replace(os.sep, "/")
             if "generated_permissions" in rel or "supplemental_permissions" in rel:
                 continue
             s = open(p, errors="ignore").read()

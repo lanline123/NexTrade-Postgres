@@ -6,6 +6,7 @@ pub mod app_version_admin;
 pub mod area_code;
 pub mod cache_manage;
 pub mod config_basic;
+mod invoice_settings;
 pub mod price_display;
 pub mod paid_cancel_refund;
 pub mod buy_style;
