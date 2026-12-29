@@ -358,10 +358,16 @@ export default function AdminLayout({ page, layout = 'default', logo, mallUrl: m
   );
   useEffect(() => {
     let alive = true;
+    const applySavedMode = (event: Event) => {
+      alive = false;
+      setPlatformMode((event as CustomEvent<PlatformModeSettings>).detail);
+    };
+    window.addEventListener('admin-platform-mode-saved', applySavedMode);
     void fetchPlatformMode().then((settings) => {
       if (alive) setPlatformMode(settings);
     });
     return () => {
+      window.removeEventListener('admin-platform-mode-saved', applySavedMode);
       alive = false;
     };
   }, []);
