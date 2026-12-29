@@ -185,6 +185,15 @@ function StorePreview({ vars, comparing }: { vars: ThemeVars; comparing: boolean
 
 export function ThemeStyle() {
   const { t } = useI18n();
+  const [cards, setCards] = useState(() => {
+    try { return localStorage.getItem('admin.themeStyle.view') === 'cards'; }
+    catch { return false; }
+  });
+  function switchView(showCards: boolean) {
+    setCards(showCards);
+    try { localStorage.setItem('admin.themeStyle.view', showCards ? 'cards' : 'swatches'); }
+    catch { /* 禁用本地存储时仍可切换本页视图。 */ }
+  }
   const [saved, setSaved] = useState<Scheme | null>(null);
   const [draft, setDraft] = useState<Scheme>(schemes[0]);
   const [loading, setLoading] = useState(true);
@@ -260,21 +269,36 @@ export function ThemeStyle() {
       <div className="ts-controls">
         <div className="ts-heading">
           <h3>{t('配色方案')}</h3>
+          <div className="ts-mode" role="group" aria-label={t('配色展示方式')}>
+            <button type="button" aria-pressed={!cards} onClick={() => switchView(false)}>{t('色块')}</button>
+            <button type="button" aria-pressed={cards} onClick={() => switchView(true)}>{t('卡片')}</button>
+          </div>
           {saved && dirty && <button aria-pressed={compare} onClick={() => setCompare(!compare)}>{t(compare ? '返回新配色' : '查看已保存配色')}</button>}
           <span><i style={{ background: main }} />{t('当前选择')} · {title(draft)}</span>
         </div>
-        <div className="ts-grid">
+        <div className={cards ? 'ts-grid ts-cards' : 'ts-grid'}>
           {schemes.map(s => {
             const primary = s.vars['--main-bg'], secondary = s.vars['--vice-bg'], tag = s.vars['--tag-bg'];
-            return <button key={s.id} aria-pressed={draft.id === s.id} onClick={() => select(s)}
+            const buy = s.vars['--product-buy-bg'] || primary, cart = s.vars['--product-cart-bg'] || secondary;
+            return <button key={s.id} aria-label={title(s)} aria-pressed={draft.id === s.id} onClick={() => select(s)}
               title={`${title(s)} · ${primary} / ${secondary} / ${tag}`}>
-              <span className="ts-swatches" aria-hidden="true">
-                <span style={{ background: s.vars['--product-buy-bg'] || primary }} />
-                <span style={{ background: s.vars['--product-cart-bg'] || secondary }} />
+              {!cards && <span className="ts-swatches" aria-hidden="true">
+                <span style={{ background: buy }} />
+                <span style={{ background: cart }} />
                 <span style={{ backgroundColor: tag }} />
-              </span>
-              <span className="ts-name">{title(s)}{draft.id === s.id && <IconTick />}</span>
-              <span className="ts-codes"><span>{primary}</span><span>{secondary.replace(/^(#.{6})ff$/i, '$1')}</span></span>
+              </span>}
+              <span className="ts-name">{cards && <i style={{ background: primary }} />}{title(s)}{draft.id === s.id && <IconTick />}</span>
+              {cards ? <>
+                <span className="ts-card-price" aria-hidden="true" style={{ color: s.vars['--tag-text'] }}>
+                  <strong style={{ color: s.vars['--price'] }}>¥ 299</strong>
+                  <span style={{ background: tag }}>{t('满减优惠')}</span>
+                  <span style={{ background: tag }}>{t('免运费')}</span>
+                </span>
+                <span className="ts-card-actions" aria-hidden="true">
+                  <span style={{ background: cart, color: s.vars['--product-cart-text'] || s.vars['--vice-text'] }}>{t('加入购物车')}</span>
+                  <span style={{ background: buy, color: s.vars['--main-text'] }}>{t('立即购买')}</span>
+                </span>
+              </> : <span className="ts-codes"><span>{primary}</span><span>{secondary.replace(/^(#.{6})ff$/i, '$1')}</span></span>}
             </button>;
           })}
           <ColorPicker usePopover alpha={false} defaultFormat="hex" value={toColorPickerValue(main)} onChange={c => customize(c.hex, vice)}>
