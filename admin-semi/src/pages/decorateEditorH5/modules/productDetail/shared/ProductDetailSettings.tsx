@@ -1,3 +1,4 @@
+import PriceBannerSettings from "./PriceBannerSettings";
 import DetailOrder from "./DetailOrder";
 import { readBlocks, resolveDetailStyle } from "../../../../../../../shared/product-detail/layout";
 import { SettingsTabs } from "../../../shared/SettingsTabs";
@@ -96,6 +97,7 @@ export default function ProductDetailSettings({ data, onChange, showPriceColor, 
 <SettingsTabs key={blocks ? "blocks" : "legacy"} tabs={blocks ? ["页面模块","商品信息","购买按钮","图片与背景"] : ["预览与图片","商品信息","购买按钮","布局"]}>
 {blocks ? <DetailOrder blocks={blocks} change={detailBlocks => onChange({ detailBlocks })} /> : photo}
 <>
+{blocks?.some(b => b.key === "price") && <PriceBannerSettings value={data.priceBanners} onChange={priceBanners => onChange({ priceBanners })} />}
 <SettingGroup title={t("商品标题及价格")}>
                 <SettingRow label={t("标题大小")}>
                     <SegmentedRadio

@@ -29,7 +29,7 @@
     padding-inline: 16px;
     border-bottom: 0;
 }
-.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs { top: 56px; }
+.dec-shell-root .dec-shell__props > .h5-editor-settings .ad-tabs:not(.ad-tabs--inline) { top: 56px; }
 .h5-editor-settings .h5-help { margin-left: auto; flex: none; color: #71819a; display: inline-flex; align-items: center; }
 .h5-editor-settings .h5-help:focus-visible { outline: 2px solid var(--accent); border-radius: 4px; }
 .dec-shell-root .dec-shell__props > .h5-editor-settings:has(.a2-inspector) { background: #f5f7fb; }

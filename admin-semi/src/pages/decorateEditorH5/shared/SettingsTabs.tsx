@@ -2,7 +2,15 @@ import {useId, useLayoutEffect, useRef, useState, type ReactNode} from "react";
 import {useI18n} from "../../../i18n";
 import {settingsTabIcon as tabIcon} from "../../../components/decorate/DecSettingsPanel";
 
-export function SettingsTabs({tabs, children}: {tabs: string[]; children: ReactNode[]}) {
+interface SettingsTabsProps {
+    tabs: string[];
+    children: ReactNode[];
+    /** 分组内的二级页签复用公共外观和键盘交互，不接管整个属性栏的滚动位置。 */
+    inline?: boolean;
+    label?: string;
+}
+
+export function SettingsTabs({tabs, children, inline = false, label = "模块设置"}: SettingsTabsProps) {
     const {t} = useI18n();
     const [active, setActive] = useState(0);
     const id = useId();
@@ -10,12 +18,13 @@ export function SettingsTabs({tabs, children}: {tabs: string[]; children: ReactN
     const tabsRef = useRef<HTMLDivElement>(null);
     const positions = useRef<number[]>([]);
     useLayoutEffect(() => {
+        if (inline) return;
         const panel = tabsRef.current?.closest(".dec-shell__props");
         if (panel) panel.scrollTop = positions.current[active] ?? 0;
-    }, [active]);
+    }, [active, inline]);
 
     function select(index: number, button: HTMLButtonElement) {
-        const panel = button.closest(".dec-shell__props");
+        const panel = inline ? null : button.closest(".dec-shell__props");
         if (panel) positions.current[active] = panel.scrollTop;
         if (index === active && panel) panel.scrollTop = 0;
         setActive(index);
@@ -23,7 +32,7 @@ export function SettingsTabs({tabs, children}: {tabs: string[]; children: ReactN
     }
     return (
         <>
-            <div ref={tabsRef} className="ad-tabs" role="tablist" aria-label={t("模块设置")}>
+            <div ref={tabsRef} className={inline ? "ad-tabs ad-tabs--inline" : "ad-tabs"} role="tablist" aria-label={t(label)}>
                 {tabs.map((label, i) => {
                     const Icon = tabIcon(label);
                     const text = label.replace(/设置$/, "") || label;
@@ -45,7 +54,7 @@ export function SettingsTabs({tabs, children}: {tabs: string[]; children: ReactN
                     </button>
                 ); })}
             </div>
-            <div className="ad-content" role="tabpanel" id={id} aria-labelledby={id + active}>
+            <div className={inline ? undefined : "ad-content"} role="tabpanel" id={id} aria-labelledby={id + active}>
                 {children[active]}
             </div>
         </>

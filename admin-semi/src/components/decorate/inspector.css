@@ -118,6 +118,14 @@
     border-radius: 10px;
     background: #f1f4f8;
 }
+.dec-settings-panel .ad-tabs.ad-tabs--inline {
+    position: relative;
+    z-index: auto;
+    padding: 3px;
+    margin-block: 12px;
+    box-shadow: none;
+}
+.dec-settings-panel .ad-tabs.ad-tabs--inline::before { inset: 0; }
 .dec-settings-panel .ad-tabs > button {
     /* 等宽分配，避免选中加粗时挤动相邻页签。 */
     flex: 1 1 0;

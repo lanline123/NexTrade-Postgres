@@ -12,7 +12,7 @@ import { useConfigStore } from "@/store/config";import { productImage } from "@/
 import { isO2o } from "@/utils";
 import { setPageMeta, setJsonLd, extractDescription, clearJsonLd } from "@/utils/seo";
 import type { ProductActiveStyleVO } from "@/types/product/productStyle";
-import type { PicList, ProductItem, AttrList, SkuList, ServiceList, RankDetail, DescArr, SkuPromotion, VideoList } from "@/types/product/product";
+import type { GrouponDetail, PicList, ProductItem, AttrList, SkuList, ServiceList, RankDetail, DescArr, SkuPromotion, VideoList } from "@/types/product/product";
 import type { ShopDetailItem } from "@/types/shop/shop";
 import type { StoreDetailData } from "@/types/store/store";
 
@@ -70,6 +70,7 @@ export function useProductDetail(options: UseProductDetailOptions = {}) {
     const [productPrice, setProductPrice] = useState<string>("0");
     const [productStock, setProductStock] = useState<number>(0);
     const [exchangeIntegral, setExchangeIntegral] = useState<number>(0);
+    const [grouponDetail, setGrouponDetail] = useState<GrouponDetail>();
     const [promotionList, setPromotionList] = useState<SkuPromotion[]>([]);
 
     // 店铺 / 门店
@@ -184,6 +185,7 @@ export function useProductDetail(options: UseProductDetailOptions = {}) {
                 setRawImageContext(createRawImageContext(result.item.productId, params));
                 setProductId(String(result.item.productId ?? ""));
                 setProduct(result.item);
+                setGrouponDetail(result.grouponDetail);
                 setAttrList(result.attrList);
                 setPicList(result.picList);
                 setVideoList(result.videoList);
@@ -330,6 +332,7 @@ export function useProductDetail(options: UseProductDetailOptions = {}) {
         setProductStock,
         exchangeIntegral,
         setExchangeIntegral,
+        grouponDetail,
         promotionList,
         setPromotionList,
         // 店铺 / 门店

@@ -1,0 +1,16 @@
+.pd-banner-options button, .pd-banner-reset {
+    font: inherit; font-size: 12px; padding: 6px 0; cursor: pointer; color: var(--semi-color-text-1); border: 1px solid transparent; background: none; border-radius: 6px;
+}
+.pd-banner-options { display: grid; margin: 12px 0; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+.pd-banner-options button { padding: 5px; border-color: var(--semi-color-border); }
+.pd-banner-options button:hover, .pd-banner-options button[aria-pressed=true] { border-color: var(--semi-color-primary); color: var(--semi-color-primary); background: var(--semi-color-primary-light-default); }
+.pd-banner-options span { height: 30px; padding: 0 6px; border-radius: 5px; margin-bottom: 4px; color: #ed6c30; background: white; display: flex; align-items: center; font-size: 10px; }
+.pd-banner-options b { font-size: 14px; margin-left: 1px; }
+.pd-banner-options i { width: 22px; height: 10px; border-radius: 3px; margin-left: auto; }
+.pd-banner-demo { border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; gap: 8px; overflow-wrap: anywhere; }
+.pd-banner-demo > :last-child { text-align: right; flex: none; }
+.pd-banner-demo s { opacity: .72; }
+.pd-banner-demo b { display: inline-block; padding: 2px 4px; border-radius: 5px; margin: 4px 0 0 4px; }
+.pd-banner-hint { font-size: 12px; line-height: 1.6; margin: 8px 0 12px; color: var(--semi-color-text-2); }
+.pd-banner-select { font: inherit; font-size: 13px; color: var(--semi-color-text-0); background: var(--semi-color-fill-0); border: 0; border-radius: 5px; max-width: 100%; width: 100%; height: 32px; padding: 0 6px; }
+.pd-banner-reset { color: var(--semi-color-primary); }

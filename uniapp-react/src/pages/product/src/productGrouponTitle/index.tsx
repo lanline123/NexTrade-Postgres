@@ -1,3 +1,4 @@
+import { activityTime as dateStringToTimestamp } from "../../../../../../shared/product-detail/priceBanner";
 import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "@tarojs/components";
 
@@ -21,15 +22,6 @@ interface Props {
 
 const mainPriceColor = "#fff";
 const originPriceColor = "#fff";
-
-/** 转时间戳（与旧 dateStringToTimestamp 同逻辑：仅支持 "YYYY-MM-DD HH:mm:ss"） */
-const dateStringToTimestamp = (dateString: any) => {
-    const dateParts = String(dateString || "").split(" ");
-    const [year, month, day] = dateParts[0].split("-");
-    const [hour, minute, second] = dateParts[1].split(":");
-    const date = new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second));
-    return date.getTime();
-};
 
 const isActivityStart = (datetime: string) => {
     const startTime = dateStringToTimestamp(datetime);

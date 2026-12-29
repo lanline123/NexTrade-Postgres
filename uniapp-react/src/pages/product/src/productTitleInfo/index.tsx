@@ -6,6 +6,8 @@ import type { ProductItem, SkuPromotion } from "@/types/product/product";
 import type { PresaleInfo } from "@/types/presale/presale";
 import { getCollectProduct, delCollectProduct, updateCollectProduct } from "@/api/product/product";
 import FormatPrice from "@/components/format-price/FormatPrice";
+import PriceBanner from "../../PriceBanner";
+import type { PriceBanners } from "../../../../../../shared/product-detail/priceBanner";
 import ProductShare from "../productShare";
 import ProductCouponEntry from "../productCouponEntry";
 import ActivityCard, { isActivityVisible } from "@/components/masonry/ActivityCard";
@@ -33,6 +35,8 @@ export interface ProductTitleInfoRef {
 
 interface Props {
     /** The modular page renders name, brief and coupons independently. Keep the share ref mounted without a price. */
+    priceBanners?: PriceBanners;
+    onBannerSku?: () => void;
     displayMode?: "full" | "price" | "share";
     productInfo?: ProductItem;
     productPrice?: string | number;
@@ -96,6 +100,8 @@ interface Props {
 const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function ProductTitleInfo(
     {
         displayMode = "full",
+        priceBanners,
+        onBannerSku,
         productInfo = {} as ProductItem,
         productPrice = "0",
         priceOverrideText = "",
@@ -376,7 +382,18 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
         >
             {/* 批发态：隐藏零售价与营销标题，价格改由详情页外部 WholesalePriceTable 渲染 */}
             {displayMode !== "share" && !isWholesaleMode && (
-                <>
+                <PriceBanner
+                    config={displayMode === "price" && !priceOverrideText && !showB2bText && !isPresale &&
+                        !isSubCard && !isCycleBuy && type !== "exchange" ? priceBanners : undefined}
+                    id={productInfo.productId}
+                    price={productPrice}
+                    original={isGroupon || isSeckill || isDiscount ? productOriginPrice : showMarketPrice ? normalStrikePrice : null}
+                    group={isGroupon ? grouponValue : undefined}
+                    flash={isSeckill ? seckillValue : undefined}
+                    discount={isDiscount ? discountValue : undefined}
+                    onSku={onBannerSku}
+                    onCoupon={visiblePromotionList.length ? handleCoupon : undefined}
+                >
                     {!!isSeckill && !isPresale && (
                         <ProductSeckillTitle
                             productInfo={productInfo}
@@ -565,7 +582,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                             )}
                         </>
                     )}
-                </>
+                </PriceBanner>
             )}
 
             <ProductShare

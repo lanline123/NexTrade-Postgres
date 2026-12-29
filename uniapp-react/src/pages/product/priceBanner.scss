@@ -1,0 +1,81 @@
+.pd-price-banner {
+    margin-bottom: 12rpx;
+    .pd-price-band {
+        box-sizing: border-box;
+        position: relative;
+        overflow: hidden;
+        min-height: 104rpx;
+        padding: 16rpx 22rpx;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12rpx;
+        border-radius: 18rpx 18rpx 0 0;
+        &::before, &::after {
+            position: absolute;
+            content: "";
+            pointer-events: none;
+            width: 166rpx;
+            height: 78rpx;
+            border-radius: 12rpx;
+            transform: rotate(-33deg);
+            background: linear-gradient(105deg, rgba(255,255,255,.12), rgba(255,255,255,.01));
+            top: 65%;
+            left: 49%;
+        }
+        &::after { left: 65%; top: -42%; }
+    }
+    .pd-price-main { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+    .pd-price-amount, .pd-price-activity { display: flex; align-items: baseline; gap: 10rpx; flex-wrap: wrap; }
+    .pd-price-amount { line-height: 1.15; }
+    .pd-price-strike { opacity: .69; text-decoration: line-through; }
+    .pd-price-activity { font-size: 22rpx; line-height: 30rpx; font-weight: 600; margin-bottom: 3rpx; }
+    .pd-price-activity > :nth-child(2) { border-left: 1px solid currentColor; padding-left: 10rpx; line-height: 22rpx; }
+    .pd-price-chip, .pd-price-clock {
+        margin-left: auto;
+        position: relative;
+        z-index: 1;
+        font-size: 23rpx;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+    }
+    .pd-price-chip { display: flex; align-items: center; padding: 8rpx 18rpx; border-radius: 12rpx; }
+    .pd-price-arrow { margin-left: 10rpx; font-size: 33rpx; line-height: 25rpx; }
+    .pd-price-clock { text-align: right; font-size: 21rpx; }
+    .pd-price-digits { display: flex; align-items: center; gap: 5rpx; font-size: 22rpx; margin-top: 4rpx; font-variant-numeric: tabular-nums; }
+    .pd-price-digits > * { min-width: 37rpx; text-align: center; line-height: 37rpx; border-radius: 11rpx; font-size: 21rpx; font-weight: 600; }
+    .pd-price-note { padding: 16rpx 22rpx 4rpx; font-size: 25rpx; line-height: 1.5; overflow-wrap: anywhere; }
+}
+.pd-cards .pd-group-intro:has(> .pd-part-price:first-child .pd-price-banner) { padding-top: 0; }
+.pd-cards .pd-group-intro .pd-price-banner .pd-price-band { border-radius: 0; }
+.product-title-info:has(.pd-price-banner) { margin: 0; padding: 0; }
+
+.product-detail-page .productDetail-content .group-card-row.pd-team {
+    margin: 0;
+    padding: 24rpx 22rpx;
+    .group-desc { font-size: 24rpx; color: #888; white-space: nowrap; }
+    .group { padding: 8rpx 0 0; }
+    .group-item { padding: 21rpx 0; align-items: center; }
+    .group-item-info { min-width: 0; }
+    .info-image { flex: none; }
+    .group-item-operation { flex: none; gap: 20rpx; }
+    .operation-time { gap: 6rpx; }
+    .operation-time .num { color: var(--pd-team-color); }
+    .operation-time .countdown-box { font-size: 21rpx; }
+    .group-item .join-btn {
+        width: 120rpx;
+        height: 54rpx;
+        font-size: 25rpx;
+        border-radius: 40rpx;
+        background: var(--pd-team-bg);
+        color: var(--pd-team-text);
+    }
+    .instructions {
+        padding: 18rpx 0 0;
+        font-size: 24rpx;
+        .process { margin-top: 12rpx; color: #777; }
+        .process-item:not(:last-child)::after, .process-image { display: none; }
+        .process-item > * { font-weight: 400; font-size: 23rpx; line-height: 1.5; height: auto; width: auto; white-space: nowrap; }
+    }
+}

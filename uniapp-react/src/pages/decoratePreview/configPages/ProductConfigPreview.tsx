@@ -10,7 +10,7 @@ import { useConfigStore } from "@/store/config";
 import { isMerchant } from "@/utils";
 import { t } from "@/utils/i18n";
 
-import { useProductDetail, useProductStyle } from "@/pages/product/composables";
+import { useProductDetail, useProductStyle, useProductType } from "@/pages/product/composables";
 import ProductImg from "@/pages/product/src/productImg";
 import ProductImgDecorate from "@/pages/product/src/productImgDecorate";
 import ProductTitleInfo from "@/pages/product/src/productTitleInfo";
@@ -171,18 +171,42 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
     const blocks = readBlocks(config.detailBlocks);
     const hasBuy = !blocks || blocks.some(b => b.key === "buy" && b.visible);
     const showOffers = blocks?.some(b => b.key === "coupon" && b.visible);
-    const { skuId, setPromotionList } = detail;
+    const { skuId, setPromotionList, grouponDetail } = detail;
+    const { isPresale } = useProductType({ product, isSubCard: detail.isSubCard });
+    const showBanner = !!config.priceBanners && !isPresale && !detail.isSubCard && !detail.isCycleBuy && blocks?.some(b => b.key === "price" && b.visible);
+    const [skuPrice, setSkuPrice] = useState<Awaited<ReturnType<typeof getProductSkuDetail>>>();
+    const group = useMemo(() => {
+        if (!showBanner || !grouponDetail?.productId) return;
+        // The purchase sheet prefers the cheapest eligible tier for the selected SKU.
+        const available = grouponDetail.grouponPromotionDetails?.filter(item => Number(item.isJoin) === 1) ?? [];
+        const chosen = available.filter(item => Number(item.skuId) === Number(skuId));
+        const tiers = (chosen.length ? chosen : available).flatMap(item => {
+            try {
+                const values = JSON.parse(item.groupPrice || "[]");
+                return Array.isArray(values) ? values : [];
+            } catch { return []; }
+        }).filter(item => item?.price != null && Number.isFinite(Number(item.price)));
+        const tier = tiers.sort((a, b) => Number(a.price) - Number(b.price))[0];
+        if (!tier) return grouponDetail.grouponPrice != null ? grouponDetail : undefined;
+        const count = grouponDetail.groupNums?.find(n => n.groupNumKey === tier.groupNumKey)?.groupNum;
+        return { ...grouponDetail, grouponPrice: tier.price, currentGroupNum: count ?? grouponDetail.currentGroupNum };
+    }, [showBanner, grouponDetail, skuId]);
+    const flash = showBanner && skuPrice?.promotion?.find(p => Number(p.type) === 1 && p.canJoin !== false);
+    const discount = showBanner && skuPrice?.promotion?.find(p => Number(p.type) === 6 && p.canJoin !== false);
     useEffect(() => {
         let active = true;
         setPromotionList([]);
-        if (showOffers && detailLoaded && product.productId) {
+        setSkuPrice(undefined);
+        if ((showOffers || showBanner) && detailLoaded && product.productId) {
             void getProductSkuDetail({ id: product.productId, skuId: skuId || undefined, shopId: shopId >= 0 ? shopId : undefined })
                 .then(res => {
-                    if (active) setPromotionList((res.promotion || []).filter(p => ![1, 6, 7, 8].includes(Number(p.type))));
+                    if (!active) return;
+                    setSkuPrice(res);
+                    setPromotionList(group ? [] : (res.promotion || []).filter(p => ![1, 6, 7, 8].includes(Number(p.type))));
                 }).catch(() => {});
         }
         return () => { active = false; };
-    }, [showOffers, detailLoaded, product.productId, skuId, shopId, setPromotionList]);
+    }, [showOffers, showBanner, group, detailLoaded, product.productId, skuId, shopId, setPromotionList]);
     const pdResolution = resolvePdSortBlocks(config.moduleSortList);
     const pdSpecNode =
         (isVortmallStyle || isOverseasStyle) && attrList.normal?.length > 0 ? (
@@ -269,6 +293,15 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
     );
     const titleNode = (
         <ProductTitleInfo
+            priceBanners={showBanner ? config.priceBanners : undefined}
+            onBannerSku={() => {}}
+            isGroupon={group ? 1 : 0}
+            grouponValue={group}
+            isSeckill={!group && flash ? 1 : 0}
+            seckillValue={flash ? flash.data : undefined}
+            isDiscount={!group && !flash && discount ? 1 : 0}
+            discountValue={discount ? { discountEndTime: discount.data?.item?.endTime, discountPrice: discount.data?.item?.discountPrice } : undefined}
+            productOriginPrice={group ? productPrice : showBanner ? skuPrice?.sku?.marketPrice ?? skuPrice?.marketPrice ?? skuPrice?.originPrice ?? product.marketPrice ?? undefined : undefined}
             displayMode={blocks ? "price" : "full"}
             layoutStyle={productStyle}
             titleColor={config.titleColor || ""}
@@ -278,7 +311,7 @@ export default function ProductConfigPreview({ module, type, previewProductId }:
             titleMaxLines={config.titleMaxLines || 0}
             promotionList={promotionList}
             productInfo={product}
-            productPrice={productPrice}
+            productPrice={showBanner ? skuPrice?.price ?? productPrice : productPrice}
             productStock={productStock}
             activityBgImage={activityBgImage}
             soldCount={product.virtualSales || 0}

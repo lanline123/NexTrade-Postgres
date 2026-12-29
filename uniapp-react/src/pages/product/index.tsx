@@ -1,3 +1,4 @@
+import { bannerKind, bannerStyle, type PriceBanners } from "../../../../shared/product-detail/priceBanner";
 import DetailBody from "@/pages/product/DetailBody";
 import { readBlocks, resolveDetailStyle } from "../../../../shared/product-detail/layout";
 import { rpxToStyleLength } from "@/utils/styleLength";
@@ -82,6 +83,7 @@ interface ProductDecorateConfig {
     cardSettings?: Record<string, unknown>;
     showCollect?: boolean;
     detailBlocks?: unknown;
+    priceBanners?: PriceBanners;
     /** 展示风格：A1-标准 / A2-门店 / A3-跨境 */
     decorateStyle?: ProductStyle;
     /** 主图比例 */
@@ -1022,13 +1024,20 @@ export default function ProductIndex() {
             );
     })();
     // 活动信息（拼团卡片行；规格快捷入口按当前装修方案保留不展示）
+    const groupTheme = blocks && bannerKind(decorateConfig.priceBanners, product.productId, "group")
+        ? bannerStyle("group", decorateConfig.priceBanners) : undefined;
     const pdActivityNode = !isWholesaleMode && !!isGroupon && !!totalGroupCount ? (
-            <View className={`group-card-row ${isVortmallStyle ? "group-card-row--vortmall" : ""}`}>
+            <View className={`group-card-row ${isVortmallStyle ? "group-card-row--vortmall" : ""} ${groupTheme ? "pd-team" : ""}`}
+                style={groupTheme ? {
+                    "--pd-team-color": groupTheme.accent,
+                    "--pd-team-text": groupTheme.color,
+                    "--pd-team-bg": `linear-gradient(110deg, ${groupTheme.start}, ${groupTheme.end})`
+                } as React.CSSProperties : undefined}>
                 <View className="flex justify-between align-center">
-                    <View className="group-num">{grouponValue.joinNumCount + t("人在拼单，可直接参与")}</View>
+                    <View className="group-num">{grouponValue.joinNumCount > 0 ? grouponValue.joinNumCount + t("人在拼单，可直接参与") : t("正在拼团")}</View>
                     <View className="flex align-center group-desc" onClick={handleShowMore}>
                         {t("查看更多")}
-                        <View className="iconfont-h5 icon-gengduo1 more" />
+                        {groupTheme ? <Text className="more">›</Text> : <View className="iconfont-h5 icon-gengduo1 more" />}
                     </View>
                 </View>
                 <View className="group">
@@ -1280,6 +1289,8 @@ export default function ProductIndex() {
     );
     const titleNode = (
         <ProductTitleInfo
+            priceBanners={decorateConfig.priceBanners}
+            onBannerSku={() => onShowSpecification()}
             displayMode={!blocks ? "full" : hasPrice ? "price" : "share"}
             ref={titleInfoRef}
             layoutStyle={productStyle}

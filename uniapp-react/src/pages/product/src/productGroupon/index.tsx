@@ -1,3 +1,4 @@
+import { activityTime as dateStringToTimestamp } from "../../../../../../shared/product-detail/priceBanner";
 import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "@tarojs/components";
 
@@ -30,15 +31,6 @@ interface Props {
 export default function ProductGroupon({ groups = [], padding = "0 40rpx", bottomBorder = false, vortmall = false, onJoinClick }: Props) {
     const configStore = useConfigStore();
     const userStore = useUserStore();
-
-    /* 时间字符串转时间戳（与旧 dateStringToTimestamp 同逻辑） */
-    const dateStringToTimestamp = (dateString: any) => {
-        const dateParts = dateString.split(" ");
-        const [year, month, day] = dateParts[0].split("-");
-        const [hour, minute, second] = dateParts[1].split(":");
-        const date = new Date(year, month - 1, day, hour, minute, second);
-        return date.getTime();
-    };
 
     const formatTime = (time: string): string => {
         return time?.toString().padStart(2, "0") || "00";
@@ -180,12 +172,6 @@ export default function ProductGroupon({ groups = [], padding = "0 40rpx", botto
                             <View
                                 className="join-btn"
                                 style={{
-                                    width: "136rpx",
-                                    height: "59rpx",
-                                    borderRadius: "6rpx",
-                                    fontSize: "28rpx",
-                                    background: "var(--main-bg)",
-                                    color: "#fff",
                                     display: "flex",
                                     alignItems: "center",
                                     justifyContent: "center",
