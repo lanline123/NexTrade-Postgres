@@ -1,0 +1,138 @@
+.nbi {
+    --subtle: #67778f;
+    --soft: #f6f8fc;
+    --blue: var(--accent, #2467ef);
+}
+.nbi .nbi-card, .nbi .nbi-card *, .nbi .nbi-card *::before, .nbi .nbi-card *::after { box-sizing: border-box; }
+.nbi .nbi-card { min-width: 0; padding: 14px 16px 16px; box-shadow: 0 2px 5px #203a6105; }
+.nbi .nbi-card > header { min-height: 28px; margin-bottom: 13px; gap: 6px; }
+.nbi .nbi-card h4, .nbi .nbi-action, .nbi .nbi-tools, .nbi .nbi-link, .nbi .nbi-link button,
+.nbi .nbi-add, .nbi .nbi-slot { display: flex; align-items: center; }
+.nbi .nbi-card h4 { gap: 8px; font-size: 14px; letter-spacing: .15px; }
+.nbi .nbi-card h4 svg { width: 17px; height: 17px; color: var(--blue); stroke-width: 1.9; }
+.nbi .nbi-card svg { flex: none; }
+.nbi .nbi-card button:not(.ad-reset, .pchead-alpha-color__trigger) {
+    min-width: 0;
+    font-family: inherit;
+    cursor: pointer;
+    transition: color .16s, background-color .16s, border-color .16s, box-shadow .16s, transform .16s;
+}
+.nbi .nbi-card button:not(.ad-reset, .pchead-alpha-color__trigger):disabled { opacity: .37; cursor: default; }
+.nbi .nbi-action, .nbi .nbi-count {
+    justify-content: center;
+    padding: 0 9px;
+    gap: 4px;
+    height: 28px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--tint);
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 28px;
+}
+.nbi .nbi-action:enabled:hover { background: #e2edff; }
+.nbi .nbi-card button:enabled:active { transform: scale(.97); }
+.nbi .nbi-note { margin: 12px 0 0; font-size: 12px; color: var(--subtle); line-height: 1.65; }
+.nbi .nbi-slots, .nbi .nbi-schemes, .nbi .nbi-tickets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nbi .nbi-slot {
+    position: relative;
+    aspect-ratio: 1;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 5px;
+    background: white;
+    color: #8090a7;
+    overflow: hidden;
+}
+.nbi .nbi-card .nbi-slot[draggable=true] { cursor: grab; }
+.nbi .nbi-slot img { width: 100%; height: 100%; position: absolute; inset: 0; padding: 6px; object-fit: contain; }
+.nbi .nbi-slot small {
+    position: absolute;
+    inset: 3px auto auto 3px;
+    border-radius: 5px;
+    color: #52637c;
+    background: #eef2f8ed;
+    font: 600 10px/16px system-ui, sans-serif;
+    width: 16px;
+}
+.nbi .nbi-empty, .nbi .nbi-add { border: 1px dashed #cbd6e6; background: #f9fbfe; }
+.nbi .nbi-add { justify-content: center; gap: 6px; width: 100%; height: 54px; border-radius: 9px; color: var(--blue); font-size: 13px; }
+.nbi :is(.nbi-slot,.nbi-tickets button,.nbi-add,.nbi-schemes button):hover { border-color: #94b8fd; box-shadow: 0 2px 6px #2467ef12; color: var(--blue); }
+.nbi :is(.nbi-slot,.nbi-tickets button,.nbi-schemes button)[aria-pressed=true], .nbi .nbi-slot[data-over=true] {
+    border-color: var(--blue);
+    box-shadow: inset 0 0 0 1px var(--blue), 0 0 0 2px #2467ef0d;
+    color: var(--blue);
+}
+.nbi .nbi-slot[aria-pressed=true] small { color: white; background: var(--blue); }
+.nbi .nbi-slot[data-over=true] { background: #ecf4ff; }
+.nbi .nbi-tools { gap: 2px; margin: 11px 0 13px; padding-block: 0 11px; border-bottom: 1px solid #edf0f6; }
+.nbi .nbi-tools strong, .nbi .nbi-link button span, .nbi .nbi-tickets span, .nbi .nbi-tickets strong {
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.nbi .nbi-tools strong { flex: 1; font-weight: 500; font-size: 13px; }
+.nbi .nbi-tools button, .nbi .nbi-link button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--subtle);
+}
+.nbi .nbi-tools button svg { width: 15px; height: 15px; }
+.nbi .nbi-tools button:enabled:hover { background: var(--tint); color: var(--blue); }
+.nbi .nbi-tools button.nbi-remove:hover, .nbi .nbi-link button + button:hover { color: #cf3948; background: #fff1f2; }
+.nbi .nbi-field, .nbi .nbi-color { display: grid; gap: 10px; align-items: center; grid-template-columns: 62px minmax(0,1fr); margin: 0; color: #44536a; font-size: 13px; }
+.nbi .nbi-field + .nbi-field, .nbi .nbi-add + .nbi-field { margin-top: 12px; }
+.nbi .nbi-field input, .nbi .nbi-link {
+    margin: 0; width: 100%; min-width: 0; height: 36px;
+    border: 1px solid #dde4ee; border-radius: 8px; background: #fff;
+    color: var(--ink); padding: 0 10px; font: inherit; outline: none;
+    transition: box-shadow .16s, border-color .16s;
+}
+.nbi .nbi-field input::placeholder { color: #8a99ae; }
+.nbi .nbi-field input:hover, .nbi .nbi-link:hover { border-color: #aac2eb; }
+.nbi .nbi-field input:focus, .nbi .nbi-link:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px #2467ef12; }
+.nbi .nbi-link { padding-right: 5px; }
+.nbi .nbi-link button:first-child { flex: 1; justify-content: flex-start; height: 100%; gap: 7px; color: var(--blue); font-size: 13px; }
+.nbi .nbi-link button span { text-align: left; flex: 1; }
+.nbi .nbi-tickets { grid-template-columns: 1.85fr repeat(3,1fr); gap: 6px; }
+.nbi .nbi-tickets button {
+    position: relative; padding: 8px 1px; border: 1px solid var(--line); border-radius: 9px;
+    background: var(--soft); color: #6a7891; font-size: 11px; overflow: hidden;
+}
+.nbi .nbi-tickets button[aria-pressed=true] { background: var(--tint); }
+.nbi .nbi-tickets strong { display: block; font-size: 13px; line-height: 22px; height: 22px; font-weight: 600; }
+.nbi .nbi-tickets strong svg { vertical-align: middle; }
+.nbi .nbi-tickets span { display: block; margin: 4px 0 0; font-size: 10.5px; border-top: 1px dashed #c9d6e8; padding-top: 5px; }
+.nbi .nbi-coupon { gap: 3px; padding: 7px 4px 7px 8px; margin: 0 0 7px; border: 0; border-radius: 8px; background: var(--soft); }
+.nbi .nbi-coupon[draggable=true] { cursor: grab; }
+.nbi .nbi-coupon[data-over=true] { background: var(--tint); box-shadow: inset 0 0 0 1px var(--blue); }
+.nbi .nbi-coupon > svg { color: #95a5be; }
+.nbi .nbi-coupon b { margin-inline: 2px 5px; color: #d84943; font-weight: 600; font-size: 13px; }
+.nbi .nbi-coupon strong { font-size: 12px; }
+.nbi .nbi-coupon + .nbi-field { margin-top: 14px; }
+.nbi .nbi-schemes button { padding: 4px 4px 6px; border: 1px solid var(--line); background: white; border-radius: 10px; color: #44536a; font-size: 12px; line-height: 16px; }
+.nbi .nbi-schemes button span {
+    display: grid; position: relative; grid-template-columns: repeat(4,1fr); gap: 3px;
+    padding: 8px 6px 6px; margin-bottom: 6px; border-radius: 6px;
+}
+.nbi .nbi-schemes i, .nbi .nbi-schemes em { grid-column: 1/-1; border-radius: 4px; height: 6px; }
+.nbi .nbi-schemes i { width: 46%; height: 3px; }
+.nbi .nbi-schemes b { height: 17px; background: white; border-radius: 3px; }
+.nbi .nbi-schemes svg { position: absolute; top: -2px; right: -2px; padding: 2px; border-radius: 50%; background: var(--blue); color: #fff; stroke-width: 3; }
+.nbi .nbi-color { grid-template-columns: 86px minmax(0,1fr); padding: 7px 0; }
+.nbi .nbi-color + .nbi-color { border-top: 1px solid #f0f3f8; }
+.nbi .nbi-color .ad-color { font-family: ui-monospace, Consolas, monospace; text-transform: uppercase; }
+@media (prefers-reduced-motion: no-preference) {
+    .nbi .nbi-edit, .nbi .nbi-card { animation: nbi-in .18s ease-out; }
+    @keyframes nbi-in { from { opacity: .55; transform: translateY(3px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+    .nbi .nbi-card * { transition: none !important; transform: none !important; }
+}
