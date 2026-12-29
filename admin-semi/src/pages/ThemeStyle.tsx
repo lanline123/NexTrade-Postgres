@@ -52,8 +52,7 @@ function buildCustomVars(main: string, vice: string): ThemeVars {
 }
 
 type Scheme = { id: number; vars: ThemeVars };
-const names = ['晴空蓝', '暖阳红', '活力橙', '樱花粉', '炭灰红', '曜石黄', '薄荷青', '松柏绿', '春芽绿', '香槟金', '墨岩黑', '鸢尾紫', '朱砂红', '橙光流金', '暮云鎏金'];
-const schemes = THEME_PALETTES.map(item => ({ id: item.themeId, vars: paletteVars(item) }));
+const schemes = THEME_PALETTES.map(({ themeId, vars }) => ({ id: themeId, vars }));
 const keyOf = (s: Scheme) => JSON.stringify([s.id, Object.entries(s.vars).sort()]);
 const serialize = (s: Scheme) => JSON.stringify({ ...s.vars, themeId: s.id });
 const isColor = (v: unknown): v is string => typeof v === 'string' && CSS.supports('color', v) && !/var\(|currentcolor|inherit|initial|unset/i.test(v);
@@ -246,7 +245,7 @@ export function ThemeStyle() {
   if (loading) return <div className="ts-loader"><Spin size="large" /></div>;
   if (failed) return <div className="ts-loader">{t('无法读取主题配色')}<Button onClick={load}>{t('重新加载')}</Button></div>;
   const shown = compare && saved ? saved : draft;
-  const title = (s: Scheme) => t(names[s.id - 1] || '自定义配色');
+  const title = (s: Scheme) => t(THEME_PALETTES.find(item => item.themeId === s.id)?.name || '自定义配色');
   return <div className="theme-studio">
     <div className="ts-toolbar">
       <span role="status" className={dirty ? 'ts-pending' : ''}>{t(!saved ? '待设置' : dirty ? '未保存' : '已保存')}</span>
