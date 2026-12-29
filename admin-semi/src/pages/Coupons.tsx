@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Avatar,
   Button,
-  Card,
+  DatePicker,
+  Pagination,
   Checkbox,
   Input,
   InputNumber,
@@ -14,18 +15,16 @@ import {
   Spin,
   Switch,
   Table,
-  Tag,
-  TextArea,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconSearch } from '@douyinfe/semi-icons';
+import { ArrowRight, CircleAlert, Crown, Gift, JapaneseYen, Percent, RefreshCw, Search, Tickets, Trash2 } from 'lucide-react';
+import './Coupons.css';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
-import ListPage from '../framework/ListPage';
 import AdminPage from '../framework/AdminPage';
 import FormDrawer from '../framework/FormDrawer';
-import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
+import type { FormDrawerConfig } from '../framework/types';
 import ProductPicker from '../components/ProductPicker';
 import SendUserSelector from '../components/SendUserSelector';
 import MultilingualField from '../components/MultilingualField';
@@ -47,8 +46,10 @@ interface CouponRow {
   sendType?: number;
   delayDay?: number;
   useDay?: number;
-  useStartDate?: string;
-  useEndDate?: string;
+  useStartDate?: string | number;
+  useEndDate?: string | number;
+  receiveNum?: number;
+  sendNum?: number;
   status?: number;
   limitUserRank?: number[];
 }
@@ -60,22 +61,22 @@ interface CouponUser {
   mobile?: string;
 }
 
-const money = (value: unknown) => `${Number(value || 0)}`;
+const statuses = ['全部', '进行中', '未开始', '已过期'];
+const pageSize = 10;
+const initialQuery = { page: 1, status: 0, keyword: '' };
 
-const couponStatusText = (status?: number) => {
-  if (status === 2) return '未开始';
-  if (status === 3) return '过期';
-  return '进行中';
-};
-
-const isCouponExpired = (row: CouponRow) =>
-  row.useEndDate ? new Date(row.useEndDate).getTime() < Date.now() : false;
+// The backend parses coupon dates as UTC+8.
+function couponDate(value?: string | number) {
+  if (!value || value === '0') return '';
+  if (isNaN(Number(value))) return String(value);
+  return new Date((Number(value) + 8 * 3600) * 1000).toISOString().slice(0, 19).replace('T', ' ');
+}
 
 const QUICK_CARDS = [
-  { title: '满减券', desc: '例：满100元减20元，便于合理控制活动成本', preset: { couponType: 1, isNewUser: 0 } },
-  { title: '折扣券', desc: '例：满100元打9折，提高店铺销量和客单价', preset: { couponType: 2, isNewUser: 0 } },
-  { title: '新人专享券', desc: '仅店铺新客可领，提高新客首单转化', preset: { couponType: 1, isNewUser: 1 } },
-  { title: '会员专享券', desc: '限会员可领的优惠券，丰富会员权益，凸显会员身份价值', preset: { couponType: 1, isNewUser: 2 } },
+  { title: '满减券', desc: '满 100 元减 20 元', icon: JapaneseYen, preset: { couponType: 1, isNewUser: 0 } },
+  { title: '折扣券', desc: '满 100 元享 8 折', icon: Percent, preset: { couponType: 2, isNewUser: 0 } },
+  { title: '新人专享券', desc: '新客专享，每人限领一张', icon: Gift, preset: { couponType: 1, isNewUser: 1 } },
+  { title: '会员专享券', desc: '按会员等级设置权益', icon: Crown, preset: { couponType: 1, isNewUser: 2 } },
 ];
 
 const DEFAULT_FORM = {
@@ -105,8 +106,51 @@ const DEFAULT_FORM = {
 
 export default function Coupons() {
   const { t } = useI18n();
-  const [reloadKey, setReloadKey] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [query, setQuery] = useState(initialQuery);
+  const [search, setSearch] = useState('');
+  const [rows, setRows] = useState<CouponRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [updating, setUpdating] = useState<number[]>([]);
+  const [editing, setEditing] = useState<number>();
+  const filtered = !!(query.keyword || query.status);
+  const reload = () => setQuery(q => ({ ...q }));
+  const reset = () => { setSearch(''); setQuery(initialQuery); };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const keyword = search.trim();
+      setQuery(q => keyword === q.keyword ? q : { ...q, keyword, page: 1 });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let current = true;
+    setLoading(true);
+    setSelected([]);
+    setError('');
+    apiGet<{ records: CouponRow[]; total: number }>('/promotion/coupon/list', {
+      ...query, status: query.status || undefined, pageSize,
+    }).then(result => {
+      if (!current) return;
+      const lastPage = Math.max(1, Math.ceil(result.total / pageSize));
+      if (query.page > lastPage) {
+        setQuery({ ...query, page: lastPage });
+        return;
+      }
+      setRows(result.records);
+      setTotal(result.total);
+    }).catch(err => {
+      if (current) setError(err.message || t('加载失败'));
+    }).finally(() => {
+      if (current) setLoading(false);
+    });
+    return () => { current = false; };
+  }, [query]);
   const [drawerMode, setDrawerMode] = useState<'create' | 'edit'>('create');
   const [drawerInitial, setDrawerInitial] = useState<Record<string, any>>({ ...DEFAULT_FORM });
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -132,7 +176,6 @@ export default function Coupons() {
       .catch(() => undefined);
   }, []);
 
-  const reload = () => setReloadKey((key) => key + 1);
 
   const openCreate = (preset: Record<string, any>) => {
     setDrawerMode('create');
@@ -142,19 +185,23 @@ export default function Coupons() {
   };
 
   const openEdit = async (row: CouponRow) => {
-    setDrawerMode('edit');
-    setEditingId(row.couponId);
+    setEditing(row.couponId);
     try {
-      const detail = await apiGet<Record<string, any>>('/promotion/coupon/detail', { id: row.couponId });
-      setDrawerInitial({ ...DEFAULT_FORM, ...(detail || row) });
-    } catch {
-      setDrawerInitial({ ...DEFAULT_FORM, ...row });
+      const detail = await apiGet<CouponRow>('/promotion/coupon/detail', { id: row.couponId });
+      setDrawerMode('edit');
+      setEditingId(row.couponId);
+      setDrawerInitial({ ...DEFAULT_FORM, ...detail,
+        useStartDate: couponDate(detail.useStartDate), useEndDate: couponDate(detail.useEndDate) });
+      setDrawerOpen(true);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('加载失败') });
+    } finally {
+      setEditing(undefined);
     }
-    setDrawerOpen(true);
   };
 
   const drawerConfig: FormDrawerConfig = {
-      title: drawerMode === 'create' ? '添加优惠券' : '编辑优惠券',
+      title: drawerMode === 'create' ? '添加优惠券' : '优惠券',
       width: 760,
       labelWidth: 130,
       createApi: '/promotion/coupon/create',
@@ -284,8 +331,8 @@ export default function Coupons() {
               field: 'maxOrderAmount',
               label: t('优惠上限'),
               type: 'custom',
-              render: ({ formApi, values }) =>
-                Number(values.couponType) === 2 ? (
+              visibleWhen: (_, values) => Number(values.couponType) === 2,
+              render: ({ formApi, values }) => (
                   <div className="coupon-form-content">
                     <InputNumber
                       style={{ width: 180 }}
@@ -297,7 +344,7 @@ export default function Coupons() {
                       {t('最多可打折的金额, 默认 0 表示无限制')}
                     </Text>
                   </div>
-                ) : null,
+                ),
             },
             {
               field: 'sendType',
@@ -312,21 +359,17 @@ export default function Coupons() {
                     >
                       {t('固定时间段')}
                     </Radio>
-                    <Input
-                      size="small"
-                      style={{ width: 180 }}
-                      placeholder={t('开始时间 YYYY-MM-DD HH:mm:ss')}
+                    <DatePicker
+                      type="dateTimeRange"
+                      format="yyyy-MM-dd HH:mm:ss"
+                      placeholder={[t('开始时间'), t('结束时间')]}
                       disabled={Number(values.sendType) === 0}
-                      value={values.useStartDate || ''}
-                      onChange={(next) => formApi?.setValue('useStartDate', next)}
-                    />
-                    <Input
-                      size="small"
-                      style={{ width: 180 }}
-                      placeholder={t('结束时间 YYYY-MM-DD HH:mm:ss')}
-                      disabled={Number(values.sendType) === 0}
-                      value={values.useEndDate || ''}
-                      onChange={(next) => formApi?.setValue('useEndDate', next)}
+                      value={values.useStartDate && values.useEndDate ? [values.useStartDate, values.useEndDate] : []}
+                      onChange={(_, formatted) => {
+                        const [start, end] = Array.isArray(formatted) ? formatted : [];
+                        formApi?.setValue('useStartDate', start || '');
+                        formApi?.setValue('useEndDate', end || '');
+                      }}
                     />
                   </Space>
                   <Space>
@@ -391,8 +434,8 @@ export default function Coupons() {
               field: 'limitUserRank',
               label: t('会员等级'),
               type: 'custom',
-              render: ({ formApi, values }) =>
-                Number(values.isNewUser) === 2 ? (
+              visibleWhen: (_, values) => Number(values.isNewUser) === 2,
+              render: ({ formApi, values }) => (
                   <Select
                     placeholder={t('请选择')}
                     multiple
@@ -401,7 +444,7 @@ export default function Coupons() {
                     value={(values.limitUserRank as number[]) || []}
                     onChange={(next) => formApi?.setValue('limitUserRank', (next as number[]) || [])}
                   />
-                ) : null,
+                ),
             },
             {
               field: 'sendRange',
@@ -471,6 +514,10 @@ export default function Coupons() {
       Toast.error({ content: t('优惠券名称不能为空') });
       return;
     }
+    if (Number(payload.sendType) === 1 && (!payload.useStartDate || !payload.useEndDate)) {
+      Toast.warning({ content: t('请选择有效期') });
+      return;
+    }
     setSaving(true);
     try {
       const body = {
@@ -511,12 +558,15 @@ export default function Coupons() {
   };
 
   const updateField = async (row: CouponRow, field: string, value: unknown) => {
+    setUpdating(ids => [...ids, row.couponId]);
     try {
       await apiPost('/promotion/coupon/updateField', { id: row.couponId, field, value });
+      setRows(items => items.map(item => item.couponId === row.couponId ? { ...item, [field]: value } : item));
       Toast.success({ content: t('修改成功') });
-      reload();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('修改失败') });
+    } finally {
+      setUpdating(ids => ids.filter(id => id !== row.couponId));
     }
   };
 
@@ -598,170 +648,140 @@ export default function Coupons() {
     }
   };
 
-  const openLog = (row: CouponRow) => {
-    setLogTarget(row);
+  const [logError, setLogError] = useState('');
+  useEffect(() => {
+    if (!logTarget) return;
+    let current = true;
+    setLogError('');
+    setLogRows([]);
     setLogLoading(true);
-    apiGet<any>('/promotion/coupon/issue/log', { couponId: row.couponId, page: 1, size: 50 })
-      .then((result) => setLogRows(result?.records || result?.list || []))
-      .catch(() => setLogRows([]))
-      .finally(() => setLogLoading(false));
-  };
+    apiGet<any>('/promotion/coupon/issue/log', { couponId: logTarget.couponId, page: 1, size: 50 })
+      .then(result => { if (current) setLogRows(result?.records || result?.list || []); })
+      .catch(err => { if (current) setLogError(err.message || t('加载失败')); })
+      .finally(() => { if (current) setLogLoading(false); });
+    return () => { current = false; };
+  }, [logTarget]);
 
-  const columns: ColumnConfig<CouponRow>[] = [
-    {
-      title: '优惠券名称',
-      dataIndex: 'couponName',
-      width: 200,
-      render: (value: string) => <span>{value || '-'}</span>,
+  const batchDelete = () => confirmDelete({
+    title: t('确认删除选中的 {count} 张优惠券吗？', { count: selected.length }),
+    onOk: async () => {
+      try {
+        await apiPost('/promotion/coupon/batch', { ids: selected, type: 'del' });
+        Toast.success({ content: t('批量删除成功') });
+        reload();
+      } catch (error) {
+        Toast.error({ content: error instanceof Error ? error.message : t('批量删除失败') });
+      }
     },
-    {
-      title: '发放类型',
-      dataIndex: 'couponType',
-      width: 140,
-      render: (_: unknown, row: CouponRow) => (
-        <span>
-          {Number(row.couponType) === 1 ? t('满减券') : t('折扣券')}
-          {Number(row.isNewUser) === 1 ? <span className="coupon-tag-green">{t('（新人专享）')}</span> : null}
-          {(row.limitUserRank || []).length ? <span className="coupon-tag-green">{t('（会员专享）')}</span> : null}
-        </span>
-      ),
-    },
-    {
-      title: '优惠券金额(折扣)',
-      dataIndex: 'couponMoney',
-      width: 150,
-      render: (_: unknown, row: CouponRow) =>
-        Number(row.couponType) === 1 ? (
-          <span title={t('优惠券金额')}>{row.couponMoney || 0}</span>
-        ) : (
-          <span title={t('优惠券折扣')}>{row.couponDiscount || 0}{t('折')}</span>
-        ),
-    },
-    {
-      title: '优惠门槛',
-      dataIndex: 'minOrderAmount',
-      width: 130,
-      render: (_: unknown, row: CouponRow) =>
-        Number(row.reduceType) === 1 ? (
-          <span>
-            {row.minOrderAmount || 0}
-            {Number(row.couponUnit) === 1 ? t('元') : t('件')}
-          </span>
-        ) : (
-          <span>{t('无门槛券')}</span>
-        ),
-    },
-    {
-      title: '是否公开展示',
-      dataIndex: 'isShow',
-      width: 120,
-      render: (value: number, row: CouponRow) => (
-        <Switch
-          checked={Number(value) === 1}
-          onChange={(next) => updateField(row, 'isShow', next ? 1 : 0)}
-        />
-      ),
-    },
-    {
-      title: '活动时间',
-      dataIndex: 'time',
-      width: 240,
-      render: (_: unknown, row: CouponRow) =>
-        Number(row.sendType) === 0 ? (
-          <span>
-            {(row.delayDay ?? 0) === 0
-              ? t('领券后立即生效，有效期{day}天', { day: row.useDay ?? 0 })
-              : t('领券后{delay}天生效，有效期{day}天', { delay: row.delayDay ?? 0, day: row.useDay ?? 0 })}
-          </span>
-        ) : (
-          <span>
-            {row.useStartDate} - {row.useEndDate}
-          </span>
-        ),
-    },
-    {
-      title: '状态',
-      dataIndex: 'status',
-      width: 100,
-      render: (value: number) => {
-        const text = t(couponStatusText(value));
-        const color = value === 2 ? 'orange' : value === 3 ? 'grey' : 'green';
-        return <Tag color={color as never}>{text}</Tag>;
-      },
-    },
-  ];
+  });
 
   return (
     <AdminPage variant="list" width="fluid">
-      <Card>
-        <Text strong>{t('按使用场景快速创建')}</Text>
-        <div className="coupon-quick-cards">
-          {QUICK_CARDS.map((card) => (
-            <div className="coupon-quick-card" key={card.title}>
-              <div>
-                <div className="coupon-quick-title">{t(card.title)}</div>
-                <div className="coupon-quick-desc">{t(card.desc)}</div>
-              </div>
-              <Button type="primary" onClick={() => openCreate(card.preset)}>
-                {t('立即新建')}
-              </Button>
-            </div>
+      <div className="coupons">
+        <section className="cp-presets" aria-label={t('快速创建')}>
+          {QUICK_CARDS.map(({ title, desc, icon: Icon, preset }) => (
+            <button key={title} onClick={() => openCreate(preset)} disabled={!!editing}>
+              <span className="cp-art"><Icon size={26} strokeWidth={2.4} /></span>
+              <strong>{t(title)}</strong>
+              <small>{t(desc)}</small>
+              <span className="cp-create">{t('立即新建')} <ArrowRight size={15} /></span>
+            </button>
           ))}
-        </div>
-      </Card>
-
-      <ListPage<CouponRow>
-        key={reloadKey}
-        api="/promotion/coupon/list"
-        rowKey="couponId"
-        pageSize={10}
-        selectable
-        actionWidth={230}
-        filters={[
-          { field: 'keyword', label: '优惠券名称', type: 'input', placeholder: '输入优惠券名称', width: 240 },
-        ]}
-        columns={columns}
-        batchActions={(rows, clear) => (
-          <Button
-            size="small"
-            onClick={() => {
-              confirmDelete({
-                title: t('您确认要批量删除所选数据吗？'),
-                onOk: async () => {
-                  try {
-                    await apiPost('/promotion/coupon/batch', { ids: rows.map((row) => row.couponId), type: 'del' });
-                    Toast.success({ content: t('批量删除成功') });
-                    clear();
-                    reload();
-                  } catch (error) {
-                    Toast.error({ content: error instanceof Error ? error.message : t('批量删除失败') });
-                  }
-                },
-              });
-            }}
-          >
-            {t('批量删除')}
-          </Button>
-        )}
-        rowActions={(row) => (
-          <Space spacing={2}>
-            <Button theme="borderless" size="small" onClick={() => openEdit(row)}>
-              {t('编辑')}
-            </Button>
-            {!isCouponExpired(row) ? (
-              <Button theme="borderless" size="small" onClick={() => openIssue(row)}>
-                {t('发放')}
-              </Button>
-            ) : null}
-            <Button theme="borderless" size="small" onClick={() => openLog(row)}>
-              {t('发放记录')}
-            </Button>
-            <Button theme="borderless" type="danger" size="small" onClick={() => deleteCoupon(row)}>
-              {t('删除')}
-            </Button>
-          </Space>
-        )}
-      />
+        </section>
+        <section className="cp-panel">
+          <header>
+            <div className="cp-tabs">
+              {statuses.map((label, status) => (
+                <button key={status} aria-pressed={query.status === status}
+                  onClick={() => setQuery({ status, keyword: search.trim(), page: 1 })}>
+                  {t(label)}
+                </button>
+              ))}
+            </div>
+            <div className="cp-tools">
+              <Input prefix={<Search size={16} />} showClear placeholder={t('搜索优惠券名称')}
+                value={search} onChange={setSearch}
+                onEnterPress={() => setQuery({ ...query, keyword: search.trim(), page: 1 })} />
+              <Button theme="borderless" type="tertiary" icon={<RefreshCw size={16} />}
+                title={t('刷新')} aria-label={t('刷新')} onClick={reload} disabled={loading} />
+            </div>
+          </header>
+          <Spin spinning={loading}>
+            {!error && rows.length > 0 ? <>
+              <div className="cp-grid cp-head">
+                <Checkbox aria-label={t('全选本页')} checked={selected.length === rows.length}
+                  indeterminate={selected.length > 0 && selected.length < rows.length}
+                  onChange={e => setSelected(e.target.checked ? rows.map(r => r.couponId) : [])} />
+                {selected.length ? <div className="cp-batch">
+                  {t('已选 {count} 项', { count: selected.length })}
+                  <Button size="small" type="danger" onClick={batchDelete}>{t('批量删除')}</Button>
+                  <Button size="small" theme="borderless" onClick={() => setSelected([])}>{t('取消选择')}</Button>
+                </div> : ['优惠券', '有效期', '已领 / 总量', '状态', '公开展示', '操作'].map(label =>
+                  <span key={label}>{t(label)}</span>)}
+              </div>
+              {rows.map(row => {
+                const { couponId: id, couponName, receiveNum = 0, sendNum = 0 } = row;
+                const discount = Number(row.couponType) === 2;
+                const status = Number(row.status);
+                const checked = selected.includes(id);
+                const audience = row.isNewUser === 1 ? '新人专享' : row.isNewUser === 2 || row.limitUserRank?.length ? '会员专享' : '';
+                return <article key={id} className="cp-grid cp-row" data-selected={checked}>
+                  <Checkbox checked={checked} aria-label={couponName} onChange={e =>
+                    setSelected(ids => e.target.checked ? [...ids, id] : ids.filter(item => item !== id))} />
+                  <div className="cp-info">
+                    <div className="cp-ticket" data-discount={discount}>
+                      <b>{discount ? <>{Number(row.couponDiscount)}<small>{t('折')}</small></> : <><small>¥</small>{Number(row.couponMoney)}</>}</b>
+                      {t(discount ? '折扣券' : '满减券')}
+                    </div>
+                    <div>
+                      <strong title={couponName}>{couponName || '—'}</strong>
+                      <small>{row.reduceType === 1 ? <>{t('满')} {Number(row.minOrderAmount)} {t(row.couponUnit === 2 ? '件' : '元')}{t('可用')}</> : t('无门槛')}
+                        {audience && <em>{t(audience)}</em>}
+                      </small>
+                    </div>
+                  </div>
+                  <div className="cp-date">
+                    {row.sendType === 0 ? <>
+                      {row.delayDay ? t('领券后{delay}天生效', { delay: row.delayDay }) : t('领券后立即生效')}
+                      <small>{t('有效期{day}天', { day: row.useDay ?? 0 })}</small>
+                    </> : <>{couponDate(row.useStartDate) || '—'}<small>{t('至')} {couponDate(row.useEndDate) || '—'}</small></>}
+                  </div>
+                  <div className="cp-claims">
+                    <span><b>{receiveNum}</b> / {sendNum || t('不限量')}</span>
+                    {sendNum > 0 && <progress value={receiveNum} max={sendNum} aria-label={t('领取进度')} />}
+                  </div>
+                  <span className="cp-state" data-status={status}>{t(statuses[status] || '未知')}</span>
+                  <div className="cp-switch">
+                    <span>{t('公开展示')}</span>
+                    <Switch aria-label={t('公开展示')} checked={Number(row.isShow) === 1}
+                      loading={updating.includes(id)} onChange={next => updateField(row, 'isShow', next ? 1 : 0)} />
+                  </div>
+                  <div className="cp-actions">
+                    <Button theme="borderless" size="small" loading={editing === id} disabled={!!editing} onClick={() => openEdit(row)}>{t('编辑')}</Button>
+                    {status !== 3 && <Button theme="borderless" size="small" onClick={() => openIssue(row)}>{t('发放')}</Button>}
+                    <Button theme="borderless" size="small" onClick={() => setLogTarget(row)}>{t('发放记录')}</Button>
+                    <Button theme="borderless" size="small" type="danger" title={t('删除')} aria-label={t('删除')}
+                      icon={<Trash2 size={15} />} onClick={() => deleteCoupon(row)} />
+                  </div>
+                </article>;
+              })}
+              <footer>
+                {t('共 {count} 条', { count: total })}
+                <Pagination size="small" currentPage={query.page} pageSize={pageSize} total={total}
+                  onPageChange={page => setQuery({ ...query, page })} />
+              </footer>
+            </> : <div className="cp-empty">
+              {!loading && <>
+                {error ? <CircleAlert /> : <Tickets size={48} strokeWidth={1.4} />}
+                <strong>{error || t(filtered ? '没有符合条件的优惠券' : '暂无优惠券')}</strong>
+                {error ? <Button onClick={reload}>{t('重试')}</Button> : filtered
+                  ? <Button onClick={reset}>{t('清空筛选')}</Button>
+                  : <span>{t('选择上方券种，创建第一张优惠券')}</span>}
+              </>}
+            </div>}
+          </Spin>
+        </section>
+      </div>
 
       <FormDrawer
         visible={drawerOpen}
@@ -779,7 +799,8 @@ export default function Coupons() {
         confirmLoading={issueSubmitting}
         onOk={submitIssue}
         onCancel={() => setIssueTarget(null)}
-        width={620}
+        width="min(620px, 95vw)"
+        okText={t('预览发放')}
       >
         <div className="coupon-issue-form">
           <label>{t('发放对象')}</label>
@@ -798,7 +819,7 @@ export default function Coupons() {
                   value={issueUserKeyword}
                   onChange={setIssueUserKeyword}
                   onEnterPress={() => searchIssueUsers(issueUserKeyword)}
-                  style={{ width: 240 }}
+                  style={{ width: 'min(240px, 55vw)' }}
                 />
                 <Button onClick={() => searchIssueUsers(issueUserKeyword)}>{t('搜索')}</Button>
               </Space>
@@ -837,7 +858,7 @@ export default function Coupons() {
               optionList={rankOptions}
               value={issueRankIds}
               onChange={(next) => setIssueRankIds((next as number[]) || [])}
-              style={{ width: 320 }}
+              style={{ width: '100%' }}
             />
           )}
         </div>
@@ -848,7 +869,7 @@ export default function Coupons() {
         visible={Boolean(logTarget)}
         footer={null}
         onCancel={() => setLogTarget(null)}
-        width={640}
+        width="min(640px, 95vw)"
       >
         <Spin spinning={logLoading}>
           <Table
@@ -856,14 +877,15 @@ export default function Coupons() {
             pagination={false}
             rowKey={(record: any) => String(record.logId ?? record.id ?? record.userId)}
             dataSource={logRows}
+            empty={logLoading ? ' ' : logError || t('暂无发放记录')}
+            scroll={{ x: 510, y: 420 }}
             columns={[
               { title: t('会员'), dataIndex: 'nickname', render: (v: any, r: any) => v || r.username || r.userId },
               { title: t('手机号'), dataIndex: 'mobile' },
-              { title: t('发放时间'), dataIndex: 'createTime', render: (v: any, r: any) => v || r.sendTime || '-' },
-              { title: t('状态'), dataIndex: 'statusText', render: (v: any, r: any) => v || r.status || '-' },
+              { title: t('发放时间'), dataIndex: 'issueTime', width: 174, render: (v: number, r: any) => couponDate(v) || r.createTime || r.sendTime || '-' },
+              { title: t('状态'), dataIndex: 'used', render: (v: number, r: any) => v == null ? r.statusText || r.status || '-' : t(v ? '已使用' : '未使用') },
             ]}
           />
-          {!logRows.length && !logLoading ? <Text type="tertiary">{t('暂无发放记录')}</Text> : null}
         </Spin>
       </Modal>
     </AdminPage>
