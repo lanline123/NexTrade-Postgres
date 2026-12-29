@@ -83,7 +83,7 @@ impl ECardGroupRepository {
         let group = self.find_by_id(group_id).await?
             .ok_or_else(|| Error::Validation("电子卡券组不存在".into()))?;
         if group.link_url.is_some() {
-            return Err(Error::Validation("固定链接分组不支持添加或导入卡密".into()));
+            return Err(Error::Validation("固定内容分组不支持添加或导入卡密".into()));
         }
         Ok(())
     }
@@ -212,7 +212,7 @@ impl ECardGroupRepository {
             return Err(Error::Validation("分组不存在或卡券类型不匹配".into()));
         }
         if sync_history {
-            let url = link_url.ok_or_else(|| Error::Validation("请填写要同步的链接".into()))?;
+            let url = link_url.ok_or_else(|| Error::Validation("请填写要同步的发放内容".into()))?;
             sqlx::query("UPDATE e_card_link_delivery SET link_url=$2
                          WHERE group_id=$1 AND link_url <> $2")
                 .bind(group_id).bind(url).execute(&mut *tx).await.map_err(map_err)?;

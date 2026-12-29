@@ -30,7 +30,7 @@ use nextrade_core::{Error, Result};
 /// `e_card` 固定 SELECT 列清单（顺序与实体字段一致）。
 const CARD_SELECT: &str = "SELECT card_id, group_id, card_number, card_pwd, is_use, order_id, order_item_id, add_time, up_time FROM e_card";
 
-/// 同一订单行或有若干卡密，或只有一份固定链接。
+/// 同一订单行或有若干卡密，或只有一份固定内容。
 #[derive(sqlx::FromRow, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrderCard {

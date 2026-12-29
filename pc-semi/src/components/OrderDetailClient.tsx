@@ -754,10 +754,12 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
                 <div className="member-order__ecard-list">
                   {(item.eCard || []).map((card, cardIndex) => card.linkUrl ? (
                     <div key={cardIndex} className="member-order__ecard-item" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                      <a href={card.linkUrl} target="_blank" rel="noopener noreferrer" style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
-                        {card.linkUrl}
-                      </a>
-                      <Button size="small" style={{ flexShrink: 0 }} onClick={() => copyText(card.linkUrl!)}>{t('复制链接')}</Button>
+                      <span style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', minWidth: 0 }}>
+                        {/^https?:\/\/[^\s/]+\S*$/i.test(card.linkUrl)
+                          ? <a href={card.linkUrl} target="_blank" rel="noopener noreferrer">{card.linkUrl}</a>
+                          : card.linkUrl}
+                      </span>
+                      <Button size="small" style={{ flexShrink: 0 }} onClick={() => copyText(card.linkUrl!)}>{t('复制')}</Button>
                     </div>
                   ) : (
                     <div key={cardIndex} className="member-order__ecard-item">

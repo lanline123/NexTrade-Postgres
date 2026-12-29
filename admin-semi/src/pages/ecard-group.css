@@ -1,0 +1,48 @@
+.ecg-title, .ecg-footer, .ecg-option, .ecg-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ecg-title svg { color: var(--primary); }
+.ecg-form { padding: 24px clamp(18px, 5vw, 28px) 32px; color: var(--text); }
+.ecg-form fieldset { display: grid; gap: 26px; min-width: 0; border: 0; margin: 0; padding: 0; }
+.ecg-form label, .ecg-label, .ecg-switch { font-size: 14px; font-weight: 600; }
+.ecg-form small { display: block; margin-top: 5px; font-size: 13px; line-height: 1.5; font-weight: 400; color: var(--muted); }
+.ecg-label small, .ecg-form label[for] small { display: inline; margin-left: 10px; color: var(--text-tertiary); }
+.ecg-form b, .ecg-form [role=alert], .ecg-footer [role=alert], .ecg-form .ecg-warning { color: var(--danger); }
+.ecg-form input:not([type=radio]), .ecg-form textarea {
+  display: block;
+  width: 100%;
+  margin-top: 9px;
+  padding: 10px 13px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.ecg-form input:not([type=radio]), .ecg-form textarea, .ecg-option {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color .16s, background-color .16s, box-shadow .16s;
+}
+.ecg-form input:focus, .ecg-form textarea:focus, .ecg-option:focus-within {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.ecg-form [aria-invalid=true]:is(input, textarea) { border-color: var(--danger); }
+.ecg-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 12px; margin-top: 10px; }
+.ecg-option { position: relative; padding: 17px 14px; cursor: pointer; }
+.ecg-option input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ecg-option svg { flex: none; }
+.ecg-option svg:last-child { margin-left: auto; }
+.ecg-option:has(:checked) { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
+.ecg-option:has(:disabled) { cursor: default; }
+.ecg-option:hover { border-color: var(--primary); }
+.ecg-switch { padding: 16px; border-radius: 10px; background: var(--bg); justify-content: space-between; }
+.ecg-loading { padding: 64px 24px; text-align: center; }
+.ecg-footer { justify-content: flex-end; flex-wrap: wrap; }
+.ecg-footer button { min-width: 88px; }
+.ecg-footer [role=alert] { flex: 1 1 210px; overflow-wrap: anywhere; }

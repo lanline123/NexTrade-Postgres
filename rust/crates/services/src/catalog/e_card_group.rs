@@ -48,19 +48,13 @@ use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::repo::catalog::e_card_group::ECardGroupInsert;
 use nextrade_infrastructure::db::Repositories;
 
-fn validate_link(value: Option<&str>) -> Result<Option<&str>> {
-    let Some(url) = value.map(str::trim) else { return Ok(None) };
-    let valid = url.len() <= 8192
-        && !url.chars().any(|c| c.is_whitespace() || c.is_control() || c == '\\')
-        && url.split_once("://").is_some_and(|(_, rest)| !rest.starts_with('/'))
-        && reqwest::Url::parse(url).is_ok_and(|parsed| {
-            matches!(parsed.scheme(), "http" | "https") && parsed.has_host()
-                && parsed.username().is_empty() && parsed.password().is_none()
-        });
-    if !valid {
-        return Err(Error::Validation("请填写一个完整的 http:// 或 https:// 链接".into()));
+// link_url 是沿用的存储字段，内容也可以是兑换码或多行说明。
+fn validate_content(value: Option<&str>) -> Result<Option<&str>> {
+    let Some(content) = value.map(str::trim) else { return Ok(None) };
+    if content.is_empty() || content.contains('\0') || content.len() > 8192 {
+        return Err(Error::Validation("发放内容不能为空、包含空字符或超过 8192 字节".into()));
     }
-    Ok(Some(url))
+    Ok(Some(content))
 }
 
 /// 电子卡券组域服务。
@@ -124,7 +118,7 @@ impl ECardGroupService {
         }
         let now = now_seconds() as i32;
         let row = ECardGroupInsert {
-            link_url: validate_link(dto.link_url.as_deref())?.map(str::to_owned),
+            link_url: validate_content(dto.link_url.as_deref())?.map(str::to_owned),
             group_name: group_name.to_string(),
             shop_id,
             remark: dto.remark.clone(),
@@ -152,7 +146,7 @@ impl ECardGroupService {
                 group_name,
                 dto.remark.as_deref(),
                 now_seconds() as i32,
-                validate_link(dto.link_url.as_deref())?,
+                validate_content(dto.link_url.as_deref())?,
                 dto.sync_history,
             )
             .await?;
@@ -391,13 +385,16 @@ mod tests {
     }
 
     #[test]
-    fn link_validation_preserves_share_tokens_and_rejects_multiple_links() {
-        assert_eq!(validate_link(None).unwrap(), None);
+    fn shared_content_accepts_text_and_preserves_line_breaks() {
+        assert_eq!(validate_content(None).unwrap(), None);
         let url = "https://example.org/s/AbC?pwd=1234#文件";
-        assert_eq!(validate_link(Some(&format!("  {url} "))).unwrap(), Some(url));
-        for bad in ["", "javascript:alert(1)", "ftp://example.org", "https://",
-                    "https://user:pass@example.org", "https://a.test https://b.test"] {
-            assert!(validate_link(Some(bad)).is_err());
+        assert_eq!(validate_content(Some(&format!("  {url} "))).unwrap(), Some(url));
+        let text = "兑换码：VIP\n使用说明：https://example.org/help";
+        assert_eq!(validate_content(Some(text)).unwrap(), Some(text));
+        assert!(validate_content(Some(&"a".repeat(8192))).is_ok());
+        assert!(validate_content(Some(&"a".repeat(8193))).is_err());
+        for bad in ["", " \n ", "a\0b"] {
+            assert!(validate_content(Some(bad)).is_err());
         }
         let dto: ECardGroupUpdateDTO = serde_json::from_str(
             r#"{"groupId":1,"linkUrl":"https://example.org"}"#).unwrap();

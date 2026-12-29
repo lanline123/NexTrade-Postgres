@@ -228,15 +228,19 @@ export function OrderDetail() {
             </div>
           ))}
           {(d.items || []).map((it: any) => {
-            const url = it.eCard?.[0]?.linkUrl;
-            return url && (
+            const content = it.eCard?.[0]?.linkUrl;
+            return content && (
               <div key={it.itemId} style={{ margin: '12px 0', overflowWrap: 'anywhere' }}>
-                <strong>{it.productName} · 商品链接</strong>
-                <div><a href={url} target="_blank" rel="noopener noreferrer">{url}</a></div>
+                <strong>{it.productName} · 发放内容</strong>
+                <div style={{ whiteSpace: 'pre-wrap' }}>
+                  {/^https?:\/\/[^\s/]+\S*$/i.test(content)
+                    ? <a href={content} target="_blank" rel="noopener noreferrer">{content}</a>
+                    : content}
+                </div>
                 <button type="button" onClick={async () => {
-                  try { await navigator.clipboard.writeText(url); show('链接已复制'); }
-                  catch { show('请手动复制链接'); }
-                }}>复制链接</button>
+                  try { await navigator.clipboard.writeText(content); show('内容已复制'); }
+                  catch { show('请手动复制内容'); }
+                }}>复制内容</button>
               </div>
             );
           })}

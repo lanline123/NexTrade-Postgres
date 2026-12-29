@@ -998,20 +998,20 @@ export default function OrderInfo() {
                                 <View className="product-card1 user-order-info-card-space">
                                     {orderInfo.items.map((item) => {
                                         const cardKeyBase = item.itemId || item.productId;
-                                        const link = item.eCard?.[0]?.linkUrl;
-                                        if (link) {
+                                        const content = item.eCard?.[0]?.linkUrl;
+                                        if (content) {
                                             return (
                                                 <View className="user-order-info-item-box" key={cardKeyBase}>
                                                     <View className="user-order-info-virtualsample-box">
                                                         <View className="virtualsample-header">
-                                                            <View className="virtualsample-title">{item.productName} · {t("商品链接")}</View>
+                                                            <View className="virtualsample-title">{item.productName} · {t("发放内容")}</View>
                                                         </View>
                                                         <View className="virtualsample-card">
                                                             <View className="virtualsample-item">
-                                                                <Text selectable style={{ wordBreak: "break-all", flex: 1 }}>{link}</Text>
+                                                                <Text selectable style={{ wordBreak: "break-all", whiteSpace: "pre-wrap", flex: 1 }}>{content}</Text>
                                                                 <View className="virtualsample-view-btn" style={{ position: "static", transform: "none", marginLeft: 12 }}
-                                                                    onClick={() => copy(link, () => Taro.showToast({ title: t("链接已复制"), icon: "none" }))}>
-                                                                    <Text className="view-text">{t("复制链接")}</Text>
+                                                                    onClick={() => copy(content, () => Taro.showToast({ title: t("已复制"), icon: "none" }))}>
+                                                                    <Text className="view-text">{t("复制")}</Text>
                                                                 </View>
                                                             </View>
                                                         </View>

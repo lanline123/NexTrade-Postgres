@@ -279,10 +279,10 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
   }, [card, version]);
 
   const groupLabel = (group: Fields) => group.deliveryType === 'link'
-    ? group.groupName + ' · ' + t('固定链接') : group.groupName;
+    ? group.groupName + ' · ' + t('固定内容') : group.groupName;
   const supplyInfo = (row: Binding) => {
     if (row.localGroupId && groups.some(g => g.groupId === row.localGroupId && g.deliveryType === 'link')) {
-      return t('固定链接 · 可重复发放');
+      return t('固定内容 · 可重复发放');
     }
     return <>{t(row.localGroupId ? '本地卡密' : '上游货源')} · {t('库存')} {row.upstreamStock ?? t('保存后同步')}</>;
   };
