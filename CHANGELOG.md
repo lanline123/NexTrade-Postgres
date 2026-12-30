@@ -1,8 +1,8 @@
-## 2026-12-30 MCP 设置页去掉框架标题行【我方新增】
+## 2026-12-30 MCP 设置/导购配置页去掉框架标题行【我方新增】
 
-- 用户令：admin ?page=aiMcpSettings 左上角「MCP 设置」为框架 AdminLayout 自动渲染的标题行，去掉。
-- 修复：aiMcpSettings 加入框架 HIDE_PAGE_TITLE_PAGES 隐藏名单（与 kefuHistoryList、素材中心等先例同机制），菜单名与页签标题不受影响；页面无依赖标题行占位的高度公式，无需调整 calc。
-- 同类 sweep：只改这一页，aiMcpManage 等同组件入口未动。
+- 用户令：admin ?page=aiMcpSettings 左上角「MCP 设置」与 ?page=aiGuideSettings 左上角「导购配置」为框架 AdminLayout 自动渲染的标题行，去掉。
+- 修复：aiMcpSettings、aiGuideSettings 加入框架 HIDE_PAGE_TITLE_PAGES 隐藏名单（与 kefuHistoryList、素材中心等先例同机制），菜单名与页签标题不受影响；页面无依赖标题行占位的高度公式，无需调整 calc。
+- 同类 sweep：只改这两页，aiMcpManage 等同组件入口未动。
 
 ## 2026-12-30 迁移 101 时间口径修复【我方新增】
 
