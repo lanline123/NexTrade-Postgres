@@ -49,6 +49,8 @@ impl ShopRepository {
     pub async fn paginate(
         &self,
         keyword: Option<&str>,
+        main_account: Option<&str>,
+        corporate_name: Option<&str>,
         shop_type: Option<i32>,
         status: Option<i32>,
         add_start: Option<i64>,
@@ -67,7 +69,15 @@ impl ShopRepository {
               AND ($7 IS NULL OR store_parent_id = $8)
               AND ($9 IS NULL OR shop_region_id ILIKE CONCAT('%', $10, '%'))
               AND ($11 IS NULL OR add_time >= $12)
-              AND ($13 IS NULL OR add_time <= $14)";
+              AND ($13 IS NULL OR add_time <= $14)
+              AND ($15::text IS NULL OR EXISTS (
+                  SELECT 1 FROM admin_user_shop aus JOIN admin_user u ON u.admin_id = aus.admin_id
+                  WHERE aus.shop_id = shop.shop_id AND aus.is_admin = 1
+                    AND u.username ILIKE CONCAT('%', $15, '%')))
+              AND ($16::text IS NULL OR EXISTS (
+                  SELECT 1 FROM merchant m WHERE m.merchant_id = shop.merchant_id
+                    AND (m.corporate_name ILIKE CONCAT('%', $16, '%')
+                         OR m.company_name ILIKE CONCAT('%', $16, '%'))))";
         let order = order_by(
             sort_field,
             sort_order,
@@ -98,6 +108,8 @@ impl ShopRepository {
             .bind(add_start)
             .bind(add_end)
             .bind(add_end)
+            .bind(main_account)
+            .bind(corporate_name)
             .fetch_one(&self.pool)
             .await
             .map_err(map_err)?;
@@ -119,6 +131,8 @@ impl ShopRepository {
             .bind(add_start)
             .bind(add_end)
             .bind(add_end)
+            .bind(main_account)
+            .bind(corporate_name)
             .bind(limit)
             .bind(offset)
             .fetch_all(&self.pool)

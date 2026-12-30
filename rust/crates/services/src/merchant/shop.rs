@@ -54,6 +54,8 @@ impl ShopService {
             .repos.merchant.shop
             .paginate(
                 keyword,
+                q.main_account.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+                q.corporate_name.as_deref().map(str::trim).filter(|s| !s.is_empty()),
                 shop_type,
                 status,
                 add_start,

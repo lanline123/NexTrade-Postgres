@@ -61,6 +61,8 @@ pub fn shop_status_text(status: Option<i32>, shop_type: Option<i32>) -> String {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ShopListQuery {
+    pub main_account: Option<String>,
+    pub corporate_name: Option<String>,
     /// 关键字（`BasePage.keyword`），模糊匹配店铺名称。
     pub keyword: Option<String>,
     /// 店铺名称（`ShopListDTO.shopTitle`），与 `keyword` 取并集后取其一匹配。
