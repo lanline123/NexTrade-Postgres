@@ -4,13 +4,10 @@ import {
   Row,
   Col,
   Button,
-  Tabs,
-  TabPane,
   Input,
   Select,
   Tag,
   Typography,
-  Spin,
   Space,
   Switch,
   Toast,
@@ -18,7 +15,6 @@ import {
   Radio,
   RadioGroup,
   Form,
-  TextArea,
 } from '@douyinfe/semi-ui';
 import {
   IconArrowDown,
@@ -35,7 +31,6 @@ import DeleteIcon from '../components/DeleteIcon';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
-import ImageUploader from '../components/ImageUploader';
 import type { ColumnConfig } from '../framework/types';
 import { confirmDelete } from '../framework/confirm';
 
@@ -670,271 +665,7 @@ export function WechatKeywordReply() {
  * 契约对齐: java/view/admin/src/views/setting/wechat/autoReply/Index.vue
  * labels: 被关注回复, 登录成功回复, 收到消息回复
  * ========================================================================= */
-type AutoReplyTab = 'subscribe' | 'loginSuccess' | 'default';
-
-interface AutoReplyPayload {
-  msgType: number;
-  content: string;
-  newsTitle: string;
-  newsCoverUrl: string;
-  newsDescription: string;
-  newsUrl: string;
-}
-
-const AUTO_REPLY_HINTS: Record<AutoReplyTab, string> = {
-  subscribe: '当用户关注此公众号时，可自动回复一条消息',
-  loginSuccess: '当用户公众号登录时，可自动回复一条消息',
-  default: '当用户发送消息时，自动回复固定内容',
-};
-
-const AUTO_REPLY_DEFAULT: AutoReplyPayload = {
-  msgType: 1,
-  content: '',
-  newsTitle: '',
-  newsCoverUrl: '',
-  newsDescription: '',
-  newsUrl: '',
-};
-
-const AUTO_REPLY_VARIABLES = ['{nickname}', '{shopName}', '{date}'];
-
-export function WechatAutoReply() {
-  const { t } = useI18n();
-  const [activeTab, setActiveTab] = useState<AutoReplyTab>('subscribe');
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const loadedTabsRef = useRef<Set<AutoReplyTab>>(new Set());
-  const [formState, setFormState] = useState<Record<AutoReplyTab, AutoReplyPayload>>({
-    subscribe: { ...AUTO_REPLY_DEFAULT },
-    loginSuccess: { ...AUTO_REPLY_DEFAULT },
-    default: { ...AUTO_REPLY_DEFAULT },
-  });
-
-  const loadData = async (tab: AutoReplyTab) => {
-    if (loadedTabsRef.current.has(tab)) return;
-    setLoading(true);
-    try {
-      const res = await apiGet<any>(`/wechat/autoReply/${tab}`);
-      if (res) {
-        loadedTabsRef.current.add(tab);
-        setFormState((prev) => ({
-          ...prev,
-          [tab]: {
-            msgType: Number(res.msgType) === 2 ? 2 : 1,
-            content: res.content || '',
-            newsTitle: res.newsTitle || '',
-            newsCoverUrl: res.newsCoverUrl || '',
-            newsDescription: res.newsDescription || '',
-            newsUrl: res.newsUrl || '',
-          },
-        }));
-      }
-    } catch {
-      // 保持默认空状态
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData(activeTab);
-  }, [activeTab]);
-
-  const updateCurrent = (patch: Partial<AutoReplyPayload>) =>
-    setFormState((prev) => ({ ...prev, [activeTab]: { ...prev[activeTab], ...patch } }));
-
-  const insertVariable = (field: 'content' | 'newsTitle' | 'newsDescription', token: string) => {
-    const current = formState[activeTab][field] || '';
-    updateCurrent({ [field]: `${current}${token}` } as Partial<AutoReplyPayload>);
-  };
-
-  const onSave = async () => {
-    setSaving(true);
-    try {
-      const current = formState[activeTab];
-      const payload =
-        activeTab === 'loginSuccess' || Number(current.msgType) === 1
-          ? { msgType: 1, content: current.content || '' }
-          : {
-              msgType: 2,
-              newsTitle: current.newsTitle || '',
-              newsCoverUrl: current.newsCoverUrl || '',
-              newsDescription: current.newsDescription || '',
-              newsUrl: current.newsUrl || '',
-            };
-      await apiPost(`/wechat/autoReply/${activeTab}/save`, payload);
-      Toast.success(t('保存成功'));
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const current = formState[activeTab];
-  const textOnly = activeTab === 'loginSuccess';
-
-  const variableToolbar = (field: 'content' | 'newsTitle' | 'newsDescription') => (
-    <div className="wx-var-toolbar">
-      <div className="wx-var-toolbar__buttons">
-        {AUTO_REPLY_VARIABLES.map((token) => (
-          <button type="button" key={token} className="wx-var-btn" onClick={() => insertVariable(field, token)}>
-            {token}
-          </button>
-        ))}
-      </div>
-      <p className="wx-var-tip">
-        {t('已插入的变量将在发送时自动替换为真实内容，请勿改动大括号内字符，否则会被原样发送给用户。')}
-      </p>
-    </div>
-  );
-
-  return (
-    <div className="base-settings-list wx-auto-page">
-      <div className="wx-auto-shell">
-        <div className="wx-auto-tabbar">
-          <Tabs type="line" activeKey={activeTab} onChange={(key) => setActiveTab(key as AutoReplyTab)}>
-            <TabPane tab={t('被关注回复')} itemKey="subscribe" />
-            <TabPane tab={t('登录成功回复')} itemKey="loginSuccess" />
-            <TabPane tab={t('收到消息回复')} itemKey="default" />
-          </Tabs>
-        </div>
-
-        <div className="wx-auto-shell__body">
-          <div className="wx-auto-layout">
-        <div className="auto-config-section">
-          <h4>{t(
-            activeTab === 'subscribe'
-              ? '被关注回复'
-              : activeTab === 'loginSuccess'
-                ? '登录成功回复'
-                : '收到消息回复',
-          )}<span className="auto-config-section-count">{t('{count} 项', { count: !textOnly && Number(current.msgType) === 2 ? 6 : 3 })}</span></h4>
-          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t(AUTO_REPLY_HINTS[activeTab])}</Text>
-          {!textOnly && (
-            <div className="auto-config-field">
-              <label>{t('消息类型')}</label>
-              <div className="auto-config-control">
-                <RadioGroup
-                  value={current.msgType}
-                  onChange={(e) => updateCurrent({ msgType: Number(e.target.value) })}
-                >
-                  <Radio value={1}>{t('文字')}</Radio>
-                  <Radio value={2}>{t('图文')}</Radio>
-                </RadioGroup>
-              </div>
-            </div>
-          )}
-
-          {(textOnly || Number(current.msgType) === 1) && (
-            <div className="auto-config-field">
-              <label>{t('内容')}</label>
-              <div className="auto-config-control">
-                <TextArea
-                  rows={6}
-                  maxLength={600}
-                  value={current.content}
-                  onChange={(value) => updateCurrent({ content: value })}
-                  placeholder={t('请输入文本内容')}
-                />
-                {variableToolbar('content')}
-              </div>
-            </div>
-          )}
-
-          {!textOnly && Number(current.msgType) === 2 && (
-            <>
-              <div className="auto-config-field">
-                <label>{t('图文标题')}</label>
-                <div className="auto-config-control">
-                  <Input
-                    maxLength={64}
-                    value={current.newsTitle}
-                    onChange={(value) => updateCurrent({ newsTitle: value })}
-                    placeholder={t('请输入图文标题')}
-                  />
-                  {variableToolbar('newsTitle')}
-                </div>
-              </div>
-              <div className="auto-config-field">
-                <label>{t('图文摘要')}</label>
-                <div className="auto-config-control">
-                  <TextArea
-                    rows={3}
-                    maxLength={120}
-                    value={current.newsDescription}
-                    onChange={(value) => updateCurrent({ newsDescription: value })}
-                    placeholder={t('请输入图文摘要')}
-                  />
-                  {variableToolbar('newsDescription')}
-                </div>
-              </div>
-              <div className="auto-config-field">
-                <label>{t('封面图')}</label>
-                <div className="auto-config-control">
-                  <ImageUploader
-                    single
-                    value={current.newsCoverUrl ? [current.newsCoverUrl] : []}
-                    onChange={(next) => updateCurrent({ newsCoverUrl: next[0] || '' })}
-                  />
-                  <p className="auto-config-field-help">{t('建议比例 2.35 : 1（如 900 × 383）')}</p>
-                </div>
-              </div>
-              <div className="auto-config-field">
-                <label>{t('跳转链接')}</label>
-                <div className="auto-config-control">
-                <Input
-                  value={current.newsUrl}
-                  onChange={(value) => updateCurrent({ newsUrl: value })}
-                  placeholder="https://..."
-                />
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="auto-config-section">
-          <h4>{t('效果预览')}<span className="auto-config-section-count">{t('{count} 项', { count: 1 })}</span></h4>
-          <Text type="tertiary" size="small" style={{ display: 'block', marginBottom: 12 }}>{t('公众号消息发送后的展示效果。')}</Text>
-          <div className="wx-auto-phone">
-            <div className="wx-auto-phone__head">{t('公众号')}</div>
-            <div className="wx-auto-phone__body">
-              {Number(current.msgType) === 2 && !textOnly ? (
-                <div className="wx-auto-news">
-                  {current.newsCoverUrl ? (
-                    <img src={current.newsCoverUrl} alt="" />
-                  ) : (
-                    <div className="wx-auto-news__cover-empty">{t('封面图')}</div>
-                  )}
-                  <strong>{current.newsTitle || t('图文标题')}</strong>
-                  <p>{current.newsDescription || t('图文摘要')}</p>
-                </div>
-              ) : (
-                <div className="wx-auto-bubble">
-                  {current.content
-                    ? current.content
-                        .replace(/\{nickname\}/g, t('微信用户'))
-                        .replace(/\{shopName\}/g, t('公众号'))
-                        .replace(/\{date\}/g, new Date().toLocaleDateString())
-                    : t('回复内容将在这里预览')}
-                </div>
-              )}
-            </div>
-          </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="wx-auto-shell__footer">
-          <Button type="primary" icon={<IconSave />} loading={saving} onClick={onSave}>
-            {t('保存')}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
+export { WechatAutoReply } from './WechatAutoReply';
 
 /* =========================================================================
  * 4. VoiceBroadcast (voiceBroadcastManage 语音播报管理)
