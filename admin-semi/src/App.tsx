@@ -2406,6 +2406,7 @@ export default function App() {
           key={page}
           {...configPages[page]}
           orderLayout={page === 'baseOrderManage'}
+          productLayout={page === 'baseProductManage'}
           loginLayout={page === 'loginSetting'}
           onSaved={page === 'globalSetting' || page === 'seoSettings' ? applyGlobalSettings : undefined}
         />

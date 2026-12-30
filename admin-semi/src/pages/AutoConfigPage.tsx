@@ -47,6 +47,7 @@ import EmptyState from '../framework/EmptyState';
 import SettingsActions from '../framework/SettingsActions';
 import './auto-config.css';
 import OrderSettings from './OrderSettings';
+import ProductSettings from './ProductSettings';
 import LoginSettings from './LoginSettings';
 import { confirmAction } from '../framework/confirm';
 
@@ -407,6 +408,7 @@ interface AutoConfigPageProps {
   modern?: boolean;
   loginLayout?: boolean;
   orderLayout?: boolean;
+  productLayout?: boolean;
 }
 
 function matchesCondition(condition: ConfigWhen | undefined, values: Record<string, unknown>): boolean {
@@ -667,6 +669,7 @@ export default function AutoConfigPage({
   modern,
   loginLayout,
   orderLayout,
+  productLayout,
 }: AutoConfigPageProps) {
   const { t } = useI18n();
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -798,6 +801,11 @@ export default function AutoConfigPage({
     }
     const invalid = validate?.(payload);
     if (invalid) {
+      if (productLayout) {
+        const field = rootRef.current?.querySelector<HTMLElement>('[data-download-error="true"]');
+        field?.closest('[data-search-reveal]')?.dispatchEvent(new Event('search-reveal', { bubbles: true }));
+        requestAnimationFrame(() => field?.querySelector('button')?.focus());
+      }
       Toast.error({ content: invalid });
       return;
     }
@@ -1237,7 +1245,7 @@ export default function AutoConfigPage({
   })).filter(group => group.items.length > 0 || visibleActions(group.title).length > 0);
   const footer = (
     <SettingsActions changes={changed.size} saving={saving} onRestore={restore} onSave={save}
-      sections={loginLayout || orderLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
+      sections={loginLayout || orderLayout || productLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
       onJump={index => {
         const section = rootRef.current?.querySelector(`#settings-section-${index}`);
         (section?.closest('.base-settings-card') || section)?.scrollIntoView({ block: 'start' });
@@ -1247,6 +1255,16 @@ export default function AutoConfigPage({
         : visibleActions(undefined))}
     </SettingsActions>
   );
+
+  if (productLayout) {
+    return (
+      <div ref={rootRef} className="base-settings-list settings-form">
+        <ProductSettings values={values} changed={changed} update={update} options={options} normalizeNumber={normalizeNumber}
+          resetVersion={resetVersion} />
+        {footer}
+      </div>
+    );
+  }
 
   if (orderLayout) {
     return (
