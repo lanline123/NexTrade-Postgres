@@ -443,7 +443,7 @@ const loadShopWithdrawApplySummary = () => import('./pages/FinanceOverviewPages'
 const ShopWithdrawApplySummary = lazy(loadShopWithdrawApplySummary);
 const loadStaffFundWallet = () => import('./pages/FinanceOverviewPages').then((m) => ({ default: m.StaffFundWallet }));
 const StaffFundWallet = lazy(loadStaffFundWallet);
-const loadWechatMenu = () => import('./pages/WechatVoicePages').then((m) => ({ default: m.WechatMenu }));
+const loadWechatMenu = () => import('./pages/WechatMenu');
 const WechatMenu = lazy(loadWechatMenu);
 const loadWechatKeywordReply = () => import('./pages/WechatVoicePages').then((m) => ({ default: m.WechatKeywordReply }));
 const WechatKeywordReply = lazy(loadWechatKeywordReply);
