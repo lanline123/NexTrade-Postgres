@@ -1,3 +1,9 @@
+## 2026-12-30 MCP 设置页去掉框架标题行【我方新增】
+
+- 用户令：admin ?page=aiMcpSettings 左上角「MCP 设置」为框架 AdminLayout 自动渲染的标题行，去掉。
+- 修复：aiMcpSettings 加入框架 HIDE_PAGE_TITLE_PAGES 隐藏名单（与 kefuHistoryList、素材中心等先例同机制），菜单名与页签标题不受影响；页面无依赖标题行占位的高度公式，无需调整 calc。
+- 同类 sweep：只改这一页，aiMcpManage 等同组件入口未动。
+
 ## 2026-12-30 迁移 101 时间口径修复【我方新增】
 
 - 商品问答笔的迁移 101 product_qa.created_at 用 timestamptz，违反全站 bigint Unix 秒规范，check-rust 的 Migration time-column lint 红、后端部署被拦，问大家等新接口未上线。
