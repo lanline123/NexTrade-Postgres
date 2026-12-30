@@ -42,6 +42,7 @@ import {
 import { gateCopyForPayload, hasAccessToken } from '@/lib/price-gate';
 import { formatDisplayPrice } from '@/lib/currency';
 import GuideMarkdown from './GuideMarkdown';
+import '../../../shared/guide-bubbles.css';
 import './guide-chat.scss';
 
 interface DisplayMsg {

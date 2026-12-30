@@ -406,6 +406,11 @@ interface AutoConfigPageProps {
   /** 旧版配置页里的按钮型功能：密钥生成/复制、批量更新、测试邮件等。 */
   actions?: ConfigAction[];
   onSaved?: (values: Record<string, unknown>) => void;
+  renderSettings?: (context: {
+    values: Record<string, unknown>;
+    changed: Set<string>;
+    update: (key: string, value: unknown) => void;
+  }) => ReactNode;
   modern?: boolean;
   loginLayout?: boolean;
   orderLayout?: boolean;
@@ -669,6 +674,7 @@ export default function AutoConfigPage({
   actions,
   onSaved,
   modern,
+  renderSettings,
   loginLayout,
   orderLayout,
   productLayout,
@@ -1250,7 +1256,7 @@ export default function AutoConfigPage({
   })).filter(group => group.items.length > 0 || visibleActions(group.title).length > 0);
   const footer = (
     <SettingsActions changes={changed.size} saving={saving} onRestore={restore} onSave={save}
-      sections={loginLayout || orderLayout || productLayout || personalizedLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
+      sections={renderSettings || loginLayout || orderLayout || productLayout || personalizedLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
       onJump={index => {
         const section = rootRef.current?.querySelector(`#settings-section-${index}`);
         (section?.closest('.base-settings-card') || section)?.scrollIntoView({ block: 'start' });
@@ -1260,6 +1266,16 @@ export default function AutoConfigPage({
         : visibleActions(undefined))}
     </SettingsActions>
   );
+
+  if (renderSettings) {
+    return (
+      <div ref={rootRef} className="base-settings-list settings-form">
+        {renderSettings({ values, changed, update })}
+        {footer}
+        {promptModal}
+      </div>
+    );
+  }
 
   if (personalizedLayout) {
     return (

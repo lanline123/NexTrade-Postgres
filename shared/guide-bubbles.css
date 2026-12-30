@@ -1,0 +1,23 @@
+/* PC 商城聊天面板与后台导购提示预览共用。 */
+.guide-row { display: flex; }
+.guide-row--user { justify-content: flex-end; }
+.guide-row--assistant { justify-content: flex-start; }
+.guide-bubble {
+  max-width: 85%;
+  padding: 9px 13px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.guide-row--user .guide-bubble {
+  background: var(--general);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+.guide-row--assistant .guide-bubble {
+  background: #f4f5f7;
+  color: #1d2129;
+  border-bottom-left-radius: 4px;
+}
