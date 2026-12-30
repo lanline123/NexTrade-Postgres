@@ -341,6 +341,19 @@ function addFromBlock(page, text, { tab, extraLabels } = {}) {
   }
 }
 
+// 独立设置页不经过 AutoConfigPage，重新生成时保留原有检索入口。
+for (const [page, field, label, section = label] of [
+  ['systemMode', 'mode', '系统模式'],
+  ['platformMode', 'mode', '经营模式'],
+  ['platformMode', 'fundMode', '门店资金模式'],
+  ['adSettingsManage', 'prices', '各投放位单价', '各投放位单价（元/天）'],
+  ['adSettingsManage', 'needAudit', '投放需要审核', '开关'],
+  ['adSettingsManage', 'recommendEnabled', '智能推荐（千人千面）', '开关'],
+  ['adSettingsManage', 'minDays', '最短购买天数', '投放规则'],
+  ['adSettingsManage', 'pinLimit', '置顶位上限', '投放规则'],
+  ['adSettingsManage', 'promotedPerPage', '每页推广上限', '投放规则'],
+]) addSetting(page, field, { label, section });
+
 const list = [...entries.values()].sort((a, b) =>
   a.page.localeCompare(b.page, 'en') || (a.section || '').localeCompare(b.section || '', 'en') || a.id.localeCompare(b.id, 'en'));
 

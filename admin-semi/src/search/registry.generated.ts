@@ -130,7 +130,6 @@ export const GENERATED_SETTING_ENTRIES: SearchSettingEntry[] = [
   {"kind":"setting","id":"setting:baseOrderManage:financialReview","page":"baseOrderManage","title":"开启财务审核","anchor":"config:financialReview","keywords":["financialReview"],"section":"售后设置"},
   {"kind":"setting","id":"setting:baseOrderManage:autoCancelOrderMinute","page":"baseOrderManage","title":"未付款订单","anchor":"config:autoCancelOrderMinute","keywords":["autoCancelOrderMinute"],"section":"基础设置"},
   {"kind":"setting","id":"setting:baseOrderManage:autoDeliveryDays","page":"baseOrderManage","title":"发货后自动确认收货时间","anchor":"config:autoDeliveryDays","keywords":["autoDeliveryDays"],"section":"基础设置"},
-  {"kind":"setting","id":"setting:baseOrderManage:isGuestCheckout","page":"baseOrderManage","title":"游客购买模式","anchor":"config:isGuestCheckout","keywords":["isGuestCheckout"],"section":"基础设置"},
   {"kind":"setting","id":"setting:baseOrderManage:virtualOrderAutoDeliver","page":"baseOrderManage","title":"虚拟商品自动发货","anchor":"config:virtualOrderAutoDeliver","keywords":["virtualOrderAutoDeliver"],"section":"基础设置"},
   {"kind":"setting","id":"setting:baseOrderManage:adminShoppingUseBalance","page":"baseOrderManage","title":"使用余额","anchor":"config:adminShoppingUseBalance","keywords":["adminShoppingUseBalance"],"section":"平台代客下单设置"},
   {"kind":"setting","id":"setting:baseOrderManage:adminShoppingUsePoint","page":"baseOrderManage","title":"使用积分","anchor":"config:adminShoppingUsePoint","keywords":["adminShoppingUsePoint"],"section":"平台代客下单设置"},

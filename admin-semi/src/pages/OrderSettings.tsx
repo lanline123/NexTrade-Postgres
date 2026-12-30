@@ -15,7 +15,6 @@ const tabs: Tab[] = [
     ['订单处理', ClipboardList, [
       ['autoCancelOrderMinute', '未付款自动取消', '从提交订单开始计时，填 0 或留空表示不限时。', '分钟'],
       ['autoDeliveryDays', '发货后自动确认收货', '买家未主动确认时，系统将在发货后按此时限确认收货。', '天'],
-      ['isGuestCheckout', '允许游客下单', '游客可凭手机号或邮箱结算，每单需设置查询密码。登录看价或认证看价时不可用。'],
       ['virtualOrderAutoDeliver', '虚拟商品自动发货', '买家付款后，系统自动发放虚拟商品。'],
     ]],
     ['预约与自提', CalendarClock, [
@@ -95,7 +94,7 @@ export default function OrderSettings({ values, update, changed, reasons, resetV
   const total = Number(rates.reduce((a, b) => a + b, 0).toFixed(8));
   const summaries: [LucideIcon, string, string][][] = [
     [
-      [ShoppingBag, '提交订单', t(enabled('isGuestCheckout') ? '支持游客下单' : '需登录后下单')],
+      [ShoppingBag, '提交订单', t('买家确认订单信息')],
       [Clock3, '等待付款', enabled('autoCancelOrderMinute') ? t('{time}后自动取消', { time: amount('autoCancelOrderMinute', '分钟') }) : t('不限制付款时间')],
       [Truck, '商品发货', t(enabled('virtualOrderAutoDeliver') ? '虚拟商品自动发货' : '虚拟商品手动发货')],
       [PackageCheck, '确认收货', t('自动确认时限') + ' · ' + amount('autoDeliveryDays', '天')],

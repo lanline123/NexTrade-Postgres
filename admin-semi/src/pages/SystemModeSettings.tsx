@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Button, Spin, Toast } from '@douyinfe/semi-ui';
-import { Check, Gift, Layers3, Minus, ShieldCheck, Store } from 'lucide-react';
+import { Button, Spin, Switch, Toast } from '@douyinfe/semi-ui';
+import { Check, Gift, Layers3, Minus, ShieldCheck, Store, UserRound } from 'lucide-react';
+import { configHelp } from '../config/configHelp';
 import { useI18n } from '../i18n';
 import { apiGet, apiPost } from '../api';
 import { cacheSystemMode, normalizeSystemMode, type SystemMode } from '../systemMode';
@@ -18,6 +19,51 @@ const features = [
   { title: '结算页礼品卡抵扣区', hidden: 'mall' },
   { title: '后台礼品卡管理菜单', hidden: 'mall' },
 ];
+
+function GuestCheckout() {
+  const { t } = useI18n();
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    apiGet<{ isGuestCheckout: number }>('/setting/config/orderSettings').then(data => {
+      if (!active) return;
+      if (data?.isGuestCheckout == null) setFailed(true);
+      else setEnabled(Number(data.isGuestCheckout) === 1);
+    }).catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [retry]);
+
+  const toggle = async (next: boolean) => {
+    if (saving || enabled === null) return;
+    setSaving(true);
+    try {
+      await apiPost('/setting/config/saveOrder', { isGuestCheckout: Number(next) });
+      setEnabled(next);
+      Toast.success(t(next ? '已允许游客下单' : '已关闭游客下单'));
+    } catch (error) {
+      Toast.error(error instanceof Error ? error.message : t('保存失败'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="sysmode-guest" data-search-target="config:isGuestCheckout">
+      <div className="sysmode-guest-title">
+        <UserRound size={20} aria-hidden />
+        <h2>{t('允许游客下单')}</h2>
+        {failed ? <Button size="small" onClick={() => { setFailed(false); setRetry(n => n + 1); }}>{t('加载失败，点击重试')}</Button> :
+          <Switch aria-label={t('允许游客下单')} checked={enabled === true} loading={enabled === null || saving}
+            disabled={enabled === null || saving} onChange={toggle} />}
+      </div>
+      <p>{t(configHelp.systemMode.isGuestCheckout)}</p>
+    </section>
+  );
+}
 
 export default function SystemModeSettings() {
   const { t } = useI18n();
@@ -79,6 +125,7 @@ export default function SystemModeSettings() {
           <Button theme="solid" disabled={!dirty} loading={saving} onClick={save}>{t('保存模式')}</Button>
         </footer>
       </section>
+      <GuestCheckout />
       <section>
         <h2>{t('功能入口对照')}</h2>
         <table>

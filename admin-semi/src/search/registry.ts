@@ -127,6 +127,14 @@ keywords: ['令牌', '开放接口'],
 { kind: 'tab', id: 'tab:adCampaignManage:pending', page: 'adCampaignManage', title: '待审核', tab: 'pending', keywords: ['广告投放'] },
 { kind: 'tab', id: 'tab:adCampaignManage:all', page: 'adCampaignManage', title: '全部投放', tab: 'all', keywords: ['广告投放'] },
 
+{
+kind: 'setting',
+id: 'setting:systemMode:isGuestCheckout',
+page: 'systemMode',
+title: '允许游客下单',
+anchor: 'config:isGuestCheckout',
+keywords: ['isGuestCheckout', '游客购买模式', '游客可以购买', '免登录购买', '游客结算'],
+},
 // ---- 设置项：支付基础设置（AutoConfigPage 字段锚点 config:<key>） ----
 {
 kind: 'setting',

@@ -693,6 +693,8 @@ export default function AutoConfigPage({
       const result = await apiGet<Record<string, unknown>>(getApi);
       if (id !== requestId.current) return;
       const data = { ...defaults, ...(result || {}) };
+      // 游客购买由系统模式页单独维护，订单表单不能回写加载时的旧值。
+      if (orderLayout) delete data.isGuestCheckout;
       // 品牌迁移仅作用于品牌相关配置，避免把计算字段注入其它配置分组
       const brandConfigApi = /basicSettings|globalSettings|getAdmin/.test(getApi);
       if (brandConfigApi && typeof data.defaultCopyright === 'string') {
@@ -717,7 +719,7 @@ export default function AutoConfigPage({
       if (id === requestId.current) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [getApi]);
+  }, [getApi, orderLayout]);
 
   useEffect(() => {
     void load();
