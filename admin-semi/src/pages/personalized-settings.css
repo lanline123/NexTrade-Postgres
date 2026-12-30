@@ -1,0 +1,84 @@
+.personal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 32%, 400px);
+  gap: 18px;
+  align-items: start;
+  font-size: 14px;
+  color: var(--text);
+}
+.personal-sections { display: grid; gap: 14px; min-width: 0; }
+.personal-sections section, .personal-preview {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  min-width: 0;
+  padding: 0 22px;
+}
+.personal-layout h3 { display: flex; align-items: center; gap: 10px; margin: 0; padding: 18px 0 2px; font-size: 16px; font-weight: 600; }
+.personal-layout h3 svg { color: var(--accent-ink); background: var(--accent-soft); padding: 7px; border-radius: 9px; width: 32px; height: 32px; }
+.personal-field { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding: 16px 0; scroll-margin-block: 90px; }
+.personal-field + .personal-field { border-top: 1px solid var(--border); }
+.personal-field strong { font-weight: 500; }
+.personal-field[data-changed=true] strong::after { content: ''; display: inline-block; margin-left: 7px; width: 6px; height: 6px; background: #ed9b2a; border-radius: 50%; vertical-align: middle; }
+.personal-field p { font-size: 13px; line-height: 1.6; color: var(--muted); margin: 4px 0 0; }
+.personal-field .semi-input-wrapper { width: min(46%, 300px); flex: none; }
+.personal-field .semi-switch, .personal-field .image-uploader { flex: none; }
+.personal-field .image-uploader { width: auto; }
+.personal-preview { position: sticky; top: 12px; padding: 0 16px 16px; }
+.personal-tabs { display: flex; gap: 4px; border-radius: 10px; background: var(--bg); padding: 4px; margin: 16px 0; }
+.personal-tabs button, .personal-query button {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  cursor: pointer; border: none; color: var(--muted); font: inherit; font-size: 13px; background: transparent;
+}
+.personal-tabs button { flex: 1; padding: 8px 0; border-radius: 7px; transition: color .18s, background .18s; }
+.personal-tabs button[aria-pressed=true] { background: var(--surface); color: var(--accent-ink); font-weight: 600; box-shadow: 0 1px 5px #19295214; }
+.personal-tabs button:hover { color: var(--accent-ink); }
+.personal-stage { min-height: 332px; padding: 14px; border-radius: 12px; background: var(--bg); overflow: hidden; }
+.personal-mobile-stage { position: relative; height: auto; overflow: hidden; background: #f5f5f5; border-radius: 10px; }
+.personal-mobile-stage[data-live=false] iframe { position: absolute; inset: 0; }
+.personal-mobile-stage iframe { width: 100%; height: 100%; border: 0; display: block; opacity: 0; pointer-events: none; }
+.personal-mobile-stage[data-live=true] iframe { opacity: 1; }
+.personal-stage:has(> div:not([hidden]) > .personal-mobile-stage) { padding: 0; min-height: 0; }
+.personal-fallback { position: relative; color: #222; font-size: 13px; padding: 10px; }
+.personal-member, .personal-query, .personal-cart { display: flex; align-items: center; gap: 10px; }
+.personal-member { font-size: 15px; font-weight: 600; padding: 5px; }
+.personal-member img { width: 42px; height: 42px; object-fit: cover; border-radius: 50%; }
+.personal-orders { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 8px; padding: 11px 2px; background: white; border-radius: 9px; }
+.personal-orders > div, .personal-products footer { display: flex; justify-content: space-between; align-items: center; }
+.personal-orders > div { grid-column: 1/-1; padding: 0 10px 11px; }
+.personal-orders span { display: grid; justify-items: center; gap: 4px; font-size: 10px; }
+.personal-orders svg { width: 20px; height: 20px; stroke-width: 1.6; }
+.personal-cart { height: 205px; margin: -10px -10px 0; justify-content: center; color: #aaadb5; background: white; font-size: 12px; }
+.personal-cart img { width: 35px; }
+.personal-recs { margin-top: 18px; }
+.personal-recs strong { font-size: 14px; overflow-wrap: anywhere; }
+.personal-recs small, .personal-orders small { color: #999; font-size: 11px; margin-left: 8px; }
+.personal-off { text-align: center; margin: 10px; color: var(--muted); font-size: 12px; }
+.personal-off button { border: 0; background: transparent; font: inherit; color: var(--accent-ink); cursor: pointer; }
+.personal-products { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 9px; }
+.personal-products article { border-radius: 9px; overflow: hidden; background: white; }
+.personal-products img { width: 100%; aspect-ratio: 1; object-fit: contain; display: block; }
+.personal-products article > div { margin: 8px; font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.personal-products footer { padding: 0 8px 9px; color: #e54a38; font-weight: 600; }
+.personal-stage h4 { font-size: 13px; font-weight: 500; margin: 22px 0 12px; }
+.personal-query + h4 { margin-top: 44px; }
+.personal-query { border: 2px solid #e84236; border-radius: 8px; overflow: hidden; padding-left: 9px; background: var(--surface); font-size: 12px; gap: 7px; color: var(--muted); }
+.personal-query span { flex: 1; }
+.personal-query button { color: var(--text); padding: 0 7px 0 0; border-right: 1px solid var(--border); }
+.personal-query b { display: grid; place-items: center; font-weight: 500; color: #fff; height: 34px; padding: 0 11px; background: #e84236; }
+.personal-query b + b { margin-left: -7px; background: #383838; }
+@media (prefers-reduced-motion: no-preference) {
+  .personal-stage { animation: personal-show .18s ease-out; }
+  @keyframes personal-show { from { opacity: .45; transform: translateY(3px); } }
+}
+@container settings (max-width: 810px) {
+  .personal-layout { grid-template-columns: 1fr; }
+  .personal-preview { position: static; }
+  .personal-stage { max-width: 400px; margin: auto; }
+}
+@container settings (max-width: 490px) {
+  .personal-field { gap: 12px; }
+  .personal-field:has(.semi-input-wrapper) { display: grid; grid-template-columns: 1fr; }
+  .personal-field .semi-input-wrapper { width: 100%; }
+  .personal-sections section { padding: 0 15px; }
+}

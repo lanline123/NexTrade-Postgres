@@ -48,6 +48,7 @@ import SettingsActions from '../framework/SettingsActions';
 import './auto-config.css';
 import OrderSettings from './OrderSettings';
 import ProductSettings from './ProductSettings';
+import PersonalizedSettings from './PersonalizedSettings';
 import LoginSettings from './LoginSettings';
 import { confirmAction } from '../framework/confirm';
 
@@ -409,6 +410,7 @@ interface AutoConfigPageProps {
   loginLayout?: boolean;
   orderLayout?: boolean;
   productLayout?: boolean;
+  personalizedLayout?: boolean;
 }
 
 function matchesCondition(condition: ConfigWhen | undefined, values: Record<string, unknown>): boolean {
@@ -670,6 +672,7 @@ export default function AutoConfigPage({
   loginLayout,
   orderLayout,
   productLayout,
+  personalizedLayout,
 }: AutoConfigPageProps) {
   const { t } = useI18n();
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -1247,7 +1250,7 @@ export default function AutoConfigPage({
   })).filter(group => group.items.length > 0 || visibleActions(group.title).length > 0);
   const footer = (
     <SettingsActions changes={changed.size} saving={saving} onRestore={restore} onSave={save}
-      sections={loginLayout || orderLayout || productLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
+      sections={loginLayout || orderLayout || productLayout || personalizedLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
       onJump={index => {
         const section = rootRef.current?.querySelector(`#settings-section-${index}`);
         (section?.closest('.base-settings-card') || section)?.scrollIntoView({ block: 'start' });
@@ -1257,6 +1260,15 @@ export default function AutoConfigPage({
         : visibleActions(undefined))}
     </SettingsActions>
   );
+
+  if (personalizedLayout) {
+    return (
+      <div ref={rootRef} className="base-settings-list settings-form">
+        <PersonalizedSettings values={values} changed={changed} update={update} />
+        {footer}
+      </div>
+    );
+  }
 
   if (productLayout) {
     return (

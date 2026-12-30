@@ -6,6 +6,7 @@ import { useRouter } from "@tarojs/taro";
 import DecorateModules from "@/pages/customPage/components/DecorateModules";
 import { MODULE_REGISTRY } from "@/pages/customPage/modules/registry";
 import ConfigPagePreview from "./configPages";
+import PersonalPreview from "./PersonalPreview";
 import { configPageSlotIndices, resolveConfigPageBranch } from "./configPages/resolve";
 import { getIndex } from "@/api/home/home";
 import { setPreviewPriceData } from "@/utils/previewProductData";
@@ -97,6 +98,11 @@ function slotIndicesFor(pageType: number, modules: any[]): number[] {
 }
 
 export default function DecoratePreview() {
+    const { params } = useRouter();
+    return params.personalized === "1" ? <PersonalPreview /> : <ModulePreview />;
+}
+
+function ModulePreview() {
     const router = useRouter();
     // 主题 CSS 变量注入（与 TigLayout 同源同机制）：真实页面由 TigLayout 根节点
     // 注入 themeStyle（--general/--ump-* 等），本嵌入页不走 TigLayout，此前根节点

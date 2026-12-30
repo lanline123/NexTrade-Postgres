@@ -54,6 +54,14 @@ export default function Recommend({ titleBg = "", defaultTitle, onCallback }: Pr
 
     if (!guessLike.length || !isGuestLikeGoods) return null;
 
+    return <RecommendationGrid title={guestLikeGoodsName} defaultTitle={defaultTitle} titleBg={titleBg}
+        commodityList={guessLike} promotionList={promotionList} styleMap={productStyleMap} onCallback={onCallback} />;
+}
+
+/** 装修预览和商城共用标题、商品卡片与瀑布流，仅商品来源不同。 */
+export function RecommendationGrid({ title: guestLikeGoodsName, titleBg = "", defaultTitle, ...grid }: Props & {
+    title: string;
+} & Pick<import("react").ComponentProps<typeof Masonry>, "commodityList" | "promotionList" | "styleMap">) {
     return (
         <View className="recommend_wrapper">
             <View className="recommend-title" style={{ background: titleBg }}>
@@ -64,7 +72,7 @@ export default function Recommend({ titleBg = "", defaultTitle, onCallback }: Pr
                 </View>
             </View>
             <View className="recommend-masonry-content">
-                <Masonry commodityList={guessLike} promotionList={promotionList} styleMap={productStyleMap} onCallback={onCallback} />
+                <Masonry {...grid} />
             </View>
         </View>
     );

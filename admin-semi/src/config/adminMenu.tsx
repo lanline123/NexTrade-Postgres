@@ -900,6 +900,11 @@ export const navGroups: NavGroup[] = [
         "icon": <IconColorPalette />
       },
       {
+        "key": "personalizedManage",
+        "label": "个性化设置",
+        "icon": <IconUserSetting />
+      },
+      {
         "key": "decorate1",
         "label": "移动端装修",
         "icon": <IconSmartphoneStroked />,
@@ -1609,10 +1614,6 @@ export const navGroups: NavGroup[] = [
           {
             "key": "printLogManage",
             "label": "打印日志"
-          },
-          {
-            "key": "personalizedManage",
-            "label": "个性化设置"
           },
           {
             "key": "priceDisplaySettings",

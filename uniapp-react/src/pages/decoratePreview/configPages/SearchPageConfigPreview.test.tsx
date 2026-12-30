@@ -2,7 +2,7 @@ import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import SearchPageConfigPreview from "./SearchPageConfigPreview";
+import SearchPageConfigPreview, { SEARCH_PAGE_PREVIEW_HISTORY } from "./SearchPageConfigPreview";
 
 /**
  * 搜索入口页（searchPage）预览分支：与前台同一 SearchPageView 静态版，
@@ -50,7 +50,7 @@ describe("SearchPageConfigPreview 入口页预览", () => {
         );
         expect(ui.getByPlaceholderText("蓝牙音箱新色开售")).toBeTruthy();
         expect(ui.getByText("搜索历史")).toBeTruthy();
-        expect(ui.getByText("保温杯")).toBeTruthy();
+        expect(ui.getByText(SEARCH_PAGE_PREVIEW_HISTORY[0])).toBeTruthy();
         expect(ui.getByText("猜你想搜")).toBeTruthy();
         expect(ui.getByText("新品平板")).toBeTruthy();
         // 无 banner 整块不渲染

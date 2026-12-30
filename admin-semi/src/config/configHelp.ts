@@ -120,7 +120,7 @@ export const configHelp: Record<string, Record<string, string>> = {
     "guestLikeGoodsName": "该名称会显示在移动端买家个人中心及购物车下方，默认名称“猜你喜欢”",
     "isGuestLikeGoods": "启用后，移动端买家商城个人中心及购物车将会显示此模块",
     "defaultAvatar": "请上传1:1的200*200像素以内的图片",
-    "searchSelfStore": "示例",
-    "indexSearchShop": "示例"
+    "searchSelfStore": "在店铺页提供搜本店入口，方便顾客查找店内商品。",
+    "indexSearchShop": "在 PC 首页搜索框中提供商品和店铺两种搜索类型。"
   },
 };

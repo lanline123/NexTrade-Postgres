@@ -480,8 +480,16 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
       "title": "猜你喜欢",
       "fields": [
         "guestLikeGoodsName",
-        "isGuestLikeGoods",
-        "defaultAvatar",
+        "isGuestLikeGoods"
+      ]
+    },
+    {
+      "title": "会员头像",
+      "fields": ["defaultAvatar"]
+    },
+    {
+      "title": "店铺搜索",
+      "fields": [
         "searchSelfStore",
         "indexSearchShop"
       ]
