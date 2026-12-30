@@ -47,6 +47,7 @@ import EmptyState from '../framework/EmptyState';
 import SettingsActions from '../framework/SettingsActions';
 import './auto-config.css';
 import OrderSettings from './OrderSettings';
+import PosOrderSettings, { cashierDefaults } from './PosOrderSettings';
 import ProductSettings from './ProductSettings';
 import PersonalizedSettings from './PersonalizedSettings';
 import LoginSettings from './LoginSettings';
@@ -680,6 +681,7 @@ export default function AutoConfigPage({
   productLayout,
   personalizedLayout,
 }: AutoConfigPageProps) {
+  const cashierLayout = getApi === '/setting/config/getCashierOrderSettings';
   const { t } = useI18n();
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [jsonDrafts, setJsonDrafts] = useState<Record<string, string>>({});
@@ -701,7 +703,10 @@ export default function AutoConfigPage({
     try {
       const result = await apiGet<Record<string, unknown>>(getApi);
       if (id !== requestId.current) return;
-      const data = { ...defaults, ...(result || {}) };
+      const data: Record<string, unknown> = { ...(cashierLayout ? cashierDefaults : {}), ...defaults, ...(result || {}) };
+      if (cashierLayout && (!Array.isArray(data.posProductSource) || !data.posProductSource.length)) {
+        data.posProductSource = [0];
+      }
       // 游客购买由系统模式页单独维护，订单表单不能回写加载时的旧值。
       if (orderLayout) delete data.isGuestCheckout;
       // 品牌迁移仅作用于品牌相关配置，避免把计算字段注入其它配置分组
@@ -1256,7 +1261,7 @@ export default function AutoConfigPage({
   })).filter(group => group.items.length > 0 || visibleActions(group.title).length > 0);
   const footer = (
     <SettingsActions changes={changed.size} saving={saving} onRestore={restore} onSave={save}
-      sections={renderSettings || loginLayout || orderLayout || productLayout || personalizedLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
+      sections={renderSettings || cashierLayout || loginLayout || orderLayout || productLayout || personalizedLayout ? [] : displayGroups.map((group, index) => ({ label: t(group.title || '其他'), value: index }))}
       onJump={index => {
         const section = rootRef.current?.querySelector(`#settings-section-${index}`);
         (section?.closest('.base-settings-card') || section)?.scrollIntoView({ block: 'start' });
@@ -1291,6 +1296,15 @@ export default function AutoConfigPage({
       <div ref={rootRef} className="base-settings-list settings-form">
         <ProductSettings values={values} changed={changed} update={update} options={options} normalizeNumber={normalizeNumber}
           resetVersion={resetVersion} />
+        {footer}
+      </div>
+    );
+  }
+
+  if (cashierLayout) {
+    return (
+      <div ref={rootRef} className="base-settings-list settings-form pos-pref-page">
+        <PosOrderSettings values={values} changed={changed} update={update} resetVersion={resetVersion} />
         {footer}
       </div>
     );
