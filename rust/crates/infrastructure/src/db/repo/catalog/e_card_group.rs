@@ -24,7 +24,8 @@ use nextrade_core::types::PageQuery;
 use nextrade_core::{Error, Result};
 
 /// `e_card_group` 固定 SELECT 列清单（顺序与实体字段一致）。
-const GROUP_SELECT: &str = "SELECT group_id, group_name, shop_id, remark, is_use, add_time, up_time, link_url FROM e_card_group";
+/// 基线库的 is_use 为 smallint，统一转为实体使用的 i32。
+const GROUP_SELECT: &str = "SELECT group_id, group_name, shop_id, remark, is_use::integer AS is_use, add_time, up_time, link_url FROM e_card_group";
 
 /// 「上架商品占用分组」计数 SQL（Java `del` / `updateField` 的同一段条件）。
 const BOUND_ON_SALE_PRODUCT_COUNT_SQL: &str =
@@ -215,7 +216,16 @@ impl ECardGroupRepository {
             let url = link_url.ok_or_else(|| Error::Validation("请填写要同步的发放内容".into()))?;
             sqlx::query("UPDATE e_card_link_delivery SET link_url=$2
                          WHERE group_id=$1 AND link_url <> $2")
-                .bind(group_id).bind(url).execute(&mut *tx).await.map_err(map_err)?;
+                .bind(group_id).bind(url).execute(&mut *tx).await
+                .map_err(|err| match err.as_database_error().and_then(|db| db.code()).as_deref() {
+                    Some("42P01" | "42703") => Error::biz_msg(
+                        "历史订单同步所需的表或字段缺失，分组未保存。请联系管理员检查数据库迁移 098。",
+                    ),
+                    Some("42501") => Error::biz_msg(
+                        "历史订单同步缺少数据库权限，分组未保存。请联系管理员检查权限。",
+                    ),
+                    _ => map_err(err),
+                })?;
         }
         tx.commit().await.map_err(map_err)?;
         Ok(res.rows_affected())
@@ -331,7 +341,68 @@ mod tests {
             .split(" FROM ")
             .next()
             .unwrap();
-        assert_eq!(selected, GROUP_COLUMNS.join(", "));
+        let columns: Vec<_> = selected.split(", ")
+            .map(|expr| expr.rsplit(" AS ").next().unwrap())
+            .collect();
+        assert_eq!(columns, GROUP_COLUMNS);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires TEST_DATABASE_URL (PostgreSQL)"]
+    async fn fixed_content_sync_only_updates_selected_group_when_requested() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&std::env::var("TEST_DATABASE_URL").unwrap())
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            "CREATE TEMP TABLE e_card_group (
+                group_id integer PRIMARY KEY, group_name varchar(255), shop_id integer,
+                remark text, is_use smallint, add_time integer, up_time integer, link_url text
+             );
+             CREATE TEMP TABLE e_card_link_delivery (
+                order_item_id integer PRIMARY KEY, group_id integer, link_url text NOT NULL
+             );
+             INSERT INTO e_card_group VALUES (1, 'group', 1, NULL, 1, 0, 0, 'old');
+             INSERT INTO e_card_link_delivery VALUES (1, 1, 'old'), (2, 1, 'older'), (3, 2, 'other');",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let repo = ECardGroupRepository::new(pool.clone());
+        let content = "订阅链接：示例\n使用说明";
+        for sync in [false, true] {
+            assert_eq!(repo.find_by_id(1).await.unwrap().unwrap().is_use, 1);
+            repo.update(1, "group", Some(""), 1, Some(content), sync)
+                .await
+                .unwrap();
+            let group = repo.find_by_id(1).await.unwrap().unwrap();
+            assert_eq!(group.link_url.as_deref(), Some(content));
+            let snapshots: Vec<String> = sqlx::query_scalar(
+                "SELECT link_url FROM e_card_link_delivery ORDER BY order_item_id",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            let expected = if sync {
+                [content, content, "other"]
+            } else {
+                ["old", "older", "other"]
+            };
+            assert_eq!(snapshots, expected);
+        }
+
+        sqlx::query("ALTER TABLE pg_temp.e_card_link_delivery DROP COLUMN link_url")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let error = repo.update(1, "changed", None, 2, Some("new"), true)
+            .await
+            .unwrap_err();
+        assert!(error.client_message().contains("迁移 098"));
+        let group = repo.find_by_id(1).await.unwrap().unwrap();
+        assert_eq!(group.group_name, "group");
+        assert_eq!(group.link_url.as_deref(), Some(content));
     }
 
     #[test]
