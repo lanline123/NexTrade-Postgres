@@ -1,0 +1,118 @@
+.su-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: var(--semi-color-text-0);
+  font-size: 14px;
+  line-height: 1.55;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.su-panel {
+  padding: 22px 24px;
+  background: var(--semi-color-bg-1);
+  border: 1px solid var(--semi-color-border);
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgb(26 47 99 / 3%);
+}
+.su-row, .su-meta, .su-commit, .su-panel h3, .su-empty, .su-state, .su-detail summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.su-row, .su-detail summary { flex-wrap: wrap; }
+.su-between { justify-content: space-between; }
+.su-panel h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.su-panel h3 svg, .su-empty svg { color: var(--primary); }
+.su-page svg, .su-confirm svg { flex: none; }
+.su-meta, .su-panel p, .su-empty, .su-version, .su-item small {
+  color: var(--semi-color-text-2);
+  font-size: 13px;
+}
+.su-meta { gap: 6px; }
+.su-panel p { margin: 10px 0 14px; }
+.su-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 30px;
+  background: linear-gradient(110deg, var(--semi-color-bg-1), color-mix(in srgb, #649dff 9%, var(--semi-color-bg-1)) 55%, color-mix(in srgb, #779cff 22%, var(--semi-color-bg-1)));
+  border-color: color-mix(in srgb, #779cff 22%, var(--semi-color-bg-1));
+}
+.su-art { position: absolute; right: 3%; top: 50%; transform: translateY(-50%); width: min(43%, 420px); pointer-events: none; }
+.su-hero-copy { position: relative; width: 60%; }
+.su-hero h2 { margin: 8px 0 5px; font-size: 27px; line-height: 1.4; letter-spacing: -.5px; font-weight: 650; }
+.su-hero strong, .su-hero .su-meta:first-child { color: var(--primary); font-weight: 600; }
+.su-commit { font: 12px monospace; gap: 4px; padding-left: 12px; margin-left: 6px; border-left: 1px solid var(--semi-color-border); color: var(--semi-color-text-2); }
+.su-actions { margin-top: 19px; }
+.su-page .semi-button { border-radius: 8px; min-height: 34px; }
+.su-grid { display: grid; gap: 14px; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 18px 0; }
+.su-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 17px;
+  border: 1px solid var(--semi-color-border);
+  border-radius: 12px;
+  background: var(--semi-color-bg-1);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .18s, background .18s, box-shadow .18s;
+}
+.su-item:disabled { cursor: default; opacity: 1; }
+.su-item:not(:disabled):hover, .su-item.is-selected { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 4%, var(--semi-color-bg-1)); }
+.su-item.is-selected { box-shadow: inset 0 0 0 1px var(--primary); }
+.su-item:focus-visible, .su-detail summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.su-item .su-row { width: 100%; margin-bottom: 7px; }
+.su-icon, .su-check { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--primary); background: color-mix(in srgb, currentColor 10%, transparent); }
+.su-admin { color: #8657df; }
+.su-pc { color: #078d9e; }
+.su-h5 { color: #df8029; }
+.su-check { margin-left: auto; background: var(--semi-color-bg-1); border: 1px solid var(--semi-color-text-3); border-radius: 5px; width: 17px; height: 17px; }
+.is-selected .su-check { background: var(--primary); border-color: var(--primary); color: white; }
+.su-version { display: flex; gap: 12px; width: 100%; white-space: nowrap; }
+.su-version code { color: var(--semi-color-text-1); overflow: hidden; text-overflow: ellipsis; }
+.su-state { gap: 5px; font-size: 12px; margin-top: 5px; font-weight: 500; color: var(--semi-color-text-2); }
+.su-state i { width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.su-ok { color: var(--semi-color-success); }
+.su-new { color: var(--primary); }
+.su-item small { font-size: 12px; }
+.su-empty { justify-content: center; padding: 18px 0 4px; }
+.su-detail, .su-log { border-top: 1px solid var(--semi-color-border); }
+.su-detail summary { cursor: pointer; list-style: none; padding: 14px 0; }
+.su-detail summary::-webkit-details-marker { display: none; }
+.su-detail summary svg { transition: transform .18s; transform: rotate(-90deg); }
+.su-detail[open] summary svg { transform: none; }
+.su-detail summary > span:first-of-type { flex: 1; min-width: 120px; }
+.su-detail pre, .su-notes { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; max-height: 48vh; line-height: 1.7; }
+.su-detail pre { background: #172238; color: #e0edff; padding: 16px; border-radius: 9px; margin-bottom: 12px; font-size: 13px; }
+.su-notes { font-family: inherit; }
+.su-log { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; padding-top: 14px; margin-top: 14px; }
+.su-log > div:last-child { text-align: right; }
+.su-log p { margin: 4px 0 0; }
+.su-confirm { display: grid; gap: 12px; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; }
+.su-confirm code { font-size: 12px; }
+.su-confirm [role=alert] { color: var(--semi-color-danger); }
+.su-progress { display: flex; gap: 5px; margin-top: 15px; }
+.su-progress span { flex: 1; padding-top: 6px; text-align: center; font-size: 12px; color: var(--semi-color-text-2); border-top: 4px solid var(--semi-color-fill-1); }
+.su-progress .is-on { border-color: var(--primary); color: var(--primary); }
+.su-progress [aria-current] { font-weight: bold; }
+@container (max-width: 920px) {
+  .su-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 600px) {
+  .su-panel { padding: 16px; }
+  .su-art { display: none; }
+  .su-hero-copy { width: 100%; }
+  .su-hero h2 { font-size: 22px; }
+  .su-meta { flex-wrap: wrap; }
+  .su-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .su-item { padding: 14px; gap: 5px; }
+  .su-log { grid-template-columns: auto 1fr; }
+  .su-log > div:last-child { grid-column: 2; text-align: left; }
+  .su-progress span { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .su-item, .su-detail summary svg { transition: none; }
+}
