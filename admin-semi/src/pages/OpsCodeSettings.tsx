@@ -1,212 +1,414 @@
-/**
- * 运营代码与验证（设置 → SEO →「运营代码与验证」，论坛帖 477914 批次）。
- *
- * 平台管理员专属（后端端点挂 platform_only，非平台账号调用 403）：
- * - 站长验证（我方新增）：Google/Bing/百度/360/搜狗/神马六平台的 meta
- *   验证码 + 单个验证文件（文件名 + 内容，PC 前台在域名根路径托管，
- *   如 https://域名/baidu_verify_xxx.html）。PC 首页服务端渲染时输出
- *   对应 meta，改完保存后 PC 端缓存期内（≤5 分钟）生效。
- * - 第三方代码（我方新增）：headCode（头部代码）/ bodyCode（底部
- *   代码）两个 JS 代码位，统计代码（百度统计/CNZZ/GA 等）粘 bodyCode。
- *   代码在 PC 与 H5 全站页面原样执行——仅粘贴可信来源代码。
- * 客服 JS 代码位不在本页：在「客服设置」页（原版字段 kefuJavascript /
- * wapKefuJavascript，与客服类型并行生效）。
- *
- * 存储：config 表 opsCodeSettings 一行 JSON（GET/POST
- * /setting/config/opsCodeSettings | saveOpsCode）；全部留空 = 前台零
- * 注入零影响。保存经后端严格校验：验证文件名非法、或文件名与内容
- * 只填其一会被明确拒绝。
- *
- * 样式收敛（B 批）：整页转 AutoConfigPage 引擎 def。原页面手写样式里的
- * 写死色值（#fff/#e4e7ec/#444/#8a8f99/#b42318/#f0f1f2）全部是样式硬编码、
- * 非数据色值，转引擎后由引擎令牌接管；仅警告红字在 headCode renderer 内
- * 改用令牌 var(--semi-color-danger) 保留语义。前端先行校验（文件名规则 +
- * 文件名/内容同填同空）由 def.validate 逐字复刻。
- */
-import type { ReactNode } from 'react';
-import { Input, TextArea } from '@douyinfe/semi-ui';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Button, Modal, Spin, Toast } from '@douyinfe/semi-ui';
+import {
+  AlertTriangle, ArrowUpFromLine, Check, CheckCircle2, CircleHelp, CodeXml, Copy,
+  Eye, FileCheck2, FileText, Globe2, Info, Maximize2, RotateCcw, ShieldCheck, X,
+} from 'lucide-react';
+import { apiGet, apiPost } from '../api';
+import EmptyState from '../framework/EmptyState';
+import { confirmAction } from '../framework/confirm';
 import { useI18n } from '../i18n';
-import AutoConfigPage, {
-  type ConfigRendererContext,
-} from './AutoConfigPage';
+import google from '../assets/decorate/mobileLogin/google.png';
+import './OpsCodeSettings.css';
 
-/** 与后端 is_valid_verify_file_name 同口径的前端先行校验（与原页面逐字一致）。 */
-function verifyFileNameError(name: string): string | null {
-  if (!name) return null;
-  if (name.includes('/') || name.includes('\\') || name.includes('..')) {
-    return '验证文件名不能包含路径';
-  }
-  if (!/^[A-Za-z0-9._-]+$/.test(name)) return '验证文件名只能含字母、数字、点、下划线、横线';
-  const lower = name.toLowerCase();
-  if (!(lower.endsWith('.html') || lower.endsWith('.txt')) || name.length <= 5) {
-    return '验证文件名须以 .html 或 .txt 结尾';
-  }
-  return null;
-}
-
-/** 单行文本 renderer：保留原页面的 placeholder 与 420 宽（引擎默认 Input 无 placeholder 位）。 */
-const textInputRenderer =
-  (key: string, placeholder: string) =>
-  ({ value, update }: ConfigRendererContext) => (
-    <Input
-      value={String(value ?? '')}
-      style={{ width: 420 }}
-      placeholder={placeholder}
-      onChange={(next) => update(key, next)}
-    />
-  );
-
-/** 验证文件内容：key 含 content 会命中引擎富文本启发式，必须用 renderer 固定为纯文本 TextArea。 */
-function VerifyFileContentField({ value, update }: ConfigRendererContext) {
-  return (
-    <TextArea
-      value={String(value ?? '')}
-      style={{ width: 640 }}
-      autosize={{ minRows: 3, maxRows: 8 }}
-      placeholder="粘贴平台验证文件的完整内容"
-      onChange={(next) => update('verifyFileContent', next)}
-    />
-  );
-}
-
-/** 头部代码：原页面的红色警告段随字段保留，颜色由写死 #b42318 换令牌 var(--semi-color-danger)。 */
-function HeadCodeField({ value, update }: ConfigRendererContext) {
-  return (
-    <div>
-      <p style={{ color: 'var(--semi-color-danger)', fontSize: 12, margin: '0 0 8px' }}>
-        警告：粘贴到这里的代码将以原始形态直接在商城 PC 与 H5 的全站页面中执行（等同于站点级脚本权限）。
-        只粘贴来自可信服务商（统计、客服、广告平台）的官方代码；填写错误或来源不可信的代码可能拖慢页面、
-        窃取访客数据或破坏页面功能，保存前请确认来源。本页仅平台管理员可见可改。
-      </p>
-      <TextArea
-        value={String(value ?? '')}
-        style={{ width: 640 }}
-        autosize={{ minRows: 4, maxRows: 12 }}
-        placeholder={'粘贴需要尽早执行的代码，如 <script src="..."></script>'}
-        onChange={(next) => update('headCode', next)}
-      />
-    </div>
-  );
-}
-
-function BodyCodeField({ value, update }: ConfigRendererContext) {
-  return (
-    <TextArea
-      value={String(value ?? '')}
-      style={{ width: 640 }}
-      autosize={{ minRows: 4, maxRows: 12 }}
-      placeholder={'统计代码粘这里，如百度统计 / CNZZ / Google Analytics 的 <script> 代码'}
-      onChange={(next) => update('bodyCode', next)}
-    />
-  );
-}
-
-const def: {
-  title: string;
-  getApi: string;
-  saveApi: string;
-  sections: Array<{ title: string; fields: string[] }>;
-  labels: Record<string, string>;
-  fieldHelp: Record<string, string>;
-  defaults: Record<string, unknown>;
-  renderers: Record<string, (context: ConfigRendererContext) => ReactNode>;
-  validate: (values: Record<string, unknown>) => string | null;
-} = {
-  title: '运营代码与验证',
+// 沿用 AutoConfigPage 的字段声明，供后台全局搜索生成器读取。
+const def = {
   getApi: '/setting/config/opsCodeSettings',
   saveApi: '/setting/config/saveOpsCode',
   sections: [
-    {
-      title: '站长验证（meta 标签）',
-      fields: ['verifyGoogle', 'verifyBing', 'verifyBaidu', 'verify360', 'verifySogou', 'verifyShenma'],
-    },
+    { title: '站长验证（meta 标签）', fields: ['verifyGoogle', 'verifyBing', 'verifyBaidu', 'verify360', 'verifySogou', 'verifyShenma'] },
     { title: '站长验证（验证文件）', fields: ['verifyFileName', 'verifyFileContent'] },
     { title: '第三方代码', fields: ['headCode', 'bodyCode'] },
   ],
   labels: {
-    verifyGoogle: 'Google',
-    verifyBing: 'Bing',
-    verifyBaidu: '百度',
-    verify360: '360',
-    verifySogou: '搜狗',
-    verifyShenma: '神马',
-    verifyFileName: '验证文件名',
-    verifyFileContent: '验证文件内容',
-    headCode: '头部代码（headCode）',
-    bodyCode: '底部代码（bodyCode）',
+    verifyGoogle: 'Google', verifyBing: 'Bing', verifyBaidu: '百度',
+    verify360: '360', verifySogou: '搜狗', verifyShenma: '神马',
+    verifyFileName: '验证文件名', verifyFileContent: '验证文件内容',
+    headCode: '头部代码（headCode）', bodyCode: '底部代码（bodyCode）',
   },
-  fieldHelp: {
-    verifyGoogle:
-      '在各站长平台添加站点后选择「HTML 标签验证」，把平台给出的 meta 标签 content 值填到对应行；只填值本身，不要粘整段 <meta> 标签。保存后 PC 首页源码 <head> 中会出现对应 meta。Search Console「HTML 标签」给出的 content 值（google-site-verification）',
-    verifyBing: 'Bing 网站管理员「XML 文件/元标记」给出的 content 值（msvalidate.01）',
-    verifyBaidu: '百度搜索资源平台「HTML 标签验证」给出的 content 值（baidu-site-verification）',
-    verify360: '360 站长平台给出的 content 值（360-site-verification）',
-    verifySogou: '搜狗站长平台给出的 content 值（sogou_site_verification）',
-    verifyShenma: '神马站长平台给出的 content 值（shenma-site-verification）',
-    verifyFileName:
-      '平台要求把验证文件放在域名根目录时用这一组：填写平台给出的文件名与文件内容，系统会在 https://你的域名/文件名 直接返回该内容（仅 PC 域名根路径，单个文件）。文件名只能是单个文件名（字母/数字/._-），以 .html 或 .txt 结尾；文件名与内容须同时填写或同时留空。',
-    headCode: '在页面最前部执行（PC 为服务端渲染进首屏 HTML，H5 为启动后立即注入）',
-    bodyCode:
-      '在页面底部执行，统计类代码推荐放这里，不阻塞页面渲染。第三方客服的 JS 代码请到「客服设置」页填写（PC 端 / 移动端两份，与客服类型并行生效）；全部留空即不注入任何代码。',
-  },
-  defaults: {
-    verifyGoogle: '',
-    verifyBing: '',
-    verifyBaidu: '',
-    verify360: '',
-    verifySogou: '',
-    verifyShenma: '',
-    verifyFileName: '',
-    verifyFileContent: '',
-    headCode: '',
-    bodyCode: '',
-  },
-  renderers: {
-    verifyGoogle: textInputRenderer('verifyGoogle', '粘贴平台给出的验证码值'),
-    verifyBing: textInputRenderer('verifyBing', '粘贴平台给出的验证码值'),
-    verifyBaidu: textInputRenderer('verifyBaidu', '粘贴平台给出的验证码值'),
-    verify360: textInputRenderer('verify360', '粘贴平台给出的验证码值'),
-    verifySogou: textInputRenderer('verifySogou', '粘贴平台给出的验证码值'),
-    verifyShenma: textInputRenderer('verifyShenma', '粘贴平台给出的验证码值'),
-    verifyFileName: textInputRenderer('verifyFileName', '如 baidu_verify_xxxx.html'),
-    verifyFileContent: (context) => <VerifyFileContentField {...context} />,
-    headCode: (context) => <HeadCodeField {...context} />,
-    bodyCode: (context) => <BodyCodeField {...context} />,
-  },
-  validate: (values) => {
-    const verifyFileName = String(values.verifyFileName ?? '');
-    const verifyFileContent = String(values.verifyFileContent ?? '');
-    const nameError = verifyFileNameError(verifyFileName.trim());
-    if (nameError) return nameError;
-    const hasName = verifyFileName.trim() !== '';
-    const hasContent = verifyFileContent.trim() !== '';
-    if (hasName !== hasContent) {
-      return '验证文件名与验证文件内容必须同时填写（或同时留空）';
-    }
-    return null;
-  },
-};
+} as const;
 
-/** AutoConfigPage 只对 labels/sections 做 t()，fieldHelp 需在页面侧翻译（原页面文案为中文原文，t() 后备即原文）。 */
-const translateMap = (
-  source: Record<string, string>,
-  t: (key: string, params?: Record<string, string | number>) => string,
-) =>
-  Object.fromEntries(Object.entries(source).map(([key, value]): [string, string] => [key, t(value)]));
+type Key = keyof typeof def.labels;
+type Values = Record<Key, string>;
+type Platform = typeof def.sections[0]['fields'][number];
+type ScriptKey = 'headCode' | 'bodyCode';
+const keys = Object.keys(def.labels) as Key[];
+const platforms = def.sections[0].fields;
+const metaNames: Record<Platform, string> = {
+  verifyGoogle: 'google-site-verification', verifyBing: 'msvalidate.01',
+  verifyBaidu: 'baidu-site-verification', verify360: '360-site-verification',
+  verifySogou: 'sogou_site_verification', verifyShenma: 'shenma-site-verification',
+};
+const tabs = [
+  { title: '标签验证', icon: Globe2 },
+  { title: '验证文件', icon: FileCheck2 },
+  { title: '第三方代码', icon: CodeXml },
+];
+const normalize = (data: Partial<Values>) => Object.fromEntries(
+  keys.map(key => [key, typeof data[key] === 'string' ? data[key].trim() : '']),
+) as Values;
+const lengthOf = (text: string) => Array.from(text).length;
+
+function fileError(name: string) {
+  if (!name) return '';
+  if (name.length > 128) return '文件名不能超过 128 个字符';
+  if (name.includes('..') || /[\\/]/.test(name)) return '请只填写文件名，不包含路径';
+  if (!/^[A-Za-z0-9._-]+$/.test(name)) return '文件名只能含字母、数字、点、下划线和横线';
+  if (!/\.(html|txt)$/i.test(name) || name.length <= 5) return '请使用有效的 .html 或 .txt 文件名';
+  return '';
+}
+
+// 在 template 的惰性文档中只读取单个 meta 的属性，任何输入都不挂载到页面。
+function readMeta(value: string, key: Platform) {
+  if (!/[<>]/.test(value)) return { value, error: '' };
+  const template = document.createElement('template');
+  template.innerHTML = value.trim();
+  const tag = template.content.firstElementChild;
+  if (template.content.childNodes.length !== 1 || tag?.localName !== 'meta' || !tag.getAttribute('content')?.trim()) {
+    return { value, error: '请粘贴单个验证标签或验证码' };
+  }
+  if (tag.getAttribute('name')?.trim().toLowerCase() !== metaNames[key]) {
+    return { value, error: '标签与当前平台不匹配，请检查 name 属性' };
+  }
+  const content = tag.getAttribute('content')!.trim();
+  if (/[<>]/.test(content)) return { value, error: '验证码中不能包含标签' };
+  return { value: content, error: '' };
+}
+
+function validate(values: Values) {
+  const errors: Partial<Values> = {};
+  for (const key of platforms) {
+    const error = readMeta(values[key], key).error;
+    if (error) errors[key] = error;
+    else if (lengthOf(values[key]) > 200) errors[key] = '验证码不能超过 200 个字符';
+  }
+  const name = values.verifyFileName.trim();
+  const content = values.verifyFileContent.trim();
+  const invalid = fileError(name);
+  if (invalid) errors.verifyFileName = invalid;
+  else if (!name && content) errors.verifyFileName = '请填写验证文件名';
+  if (name && !content) errors.verifyFileContent = '请填写验证文件内容';
+  if (lengthOf(values.verifyFileContent) > 4096) errors.verifyFileContent = '文件内容不能超过 4096 个字符';
+  for (const key of def.sections[2].fields) {
+    if (lengthOf(values[key]) > 20000) errors[key] = '代码不能超过 20000 个字符';
+  }
+  return errors;
+}
+
+function Mark({ platform }: { platform: Platform }) {
+  const marks: Record<Platform, ReactNode> = {
+    verifyGoogle: <img src={google} alt="" />,
+    verifyBing: <svg viewBox="0 0 32 32"><path fill="#1095df" d="M5 2q0-2 2-1l7 4q1 .5 1 2v13l-10 6Z"/><path fill="#12b5c6" d="m16 10 9 4q3 1 3 5v2l-8 2z"/><path fill="#0878b5" d="M5 25 18 17l8 2q4 2-1 5l-11 7q-2 1-4-1z"/></svg>,
+    verifyBaidu: <svg viewBox="0 0 32 32" fill="#315cf6"><ellipse cx="5" cy="12" rx="3.1" ry="4.3" transform="rotate(-20 5 12)"/><ellipse cx="12" cy="6" rx="3.2" ry="4.6"/><ellipse cx="21" cy="6" rx="3.2" ry="4.6"/><ellipse cx="27" cy="13" rx="3.2" ry="4.5" transform="rotate(20 27 13)"/><path d="M6 21c4-5 6-9 10-9s6 4 10 9c5 7 0 10-5 9-4-1-6-1-10 0-6 1-10-3-5-9"/><text x="8" y="26" fontSize="12" fontWeight="bold" fill="white">du</text></svg>,
+    verify360: <svg viewBox="0 0 36 32"><circle cx="18" cy="16" r="14" fill="none" stroke="#24b44d" strokeWidth="3"/><path d="M7 10q9-8 18-3l-4 4Z" fill="#ffac26"/><rect y="11" width="36" height="11" fill="var(--surface)"/><text x="1" y="22" fontSize="17" fill="#1bad46" fontWeight="bold">360</text></svg>,
+    verifySogou: <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#fc682b"/><path d="M23 9C20 6 9 6 9 12s14 2 14 8c0 7-12 6-15 3" fill="none" stroke="white" strokeWidth="4"/></svg>,
+    verifyShenma: <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#ff981a"/><path d="M8 24q5-7 11-8l-7-1-3 3-4-1 5-7 6-1 2-4 2 4q8 2 7 12-3-5-6-5l3 7-8 4 3-5z" fill="white"/></svg>,
+  };
+  return <span className="ops-mark" aria-hidden="true">{marks[platform]}</span>;
+}
+
+async function copyText(text: string, t: ReturnType<typeof useI18n>['t']) {
+  try {
+    await navigator.clipboard.writeText(text);
+    Toast.success({ content: t('已复制') });
+  } catch {
+    Toast.error({ content: t('无法访问剪贴板，请手动复制') });
+  }
+}
+
+function Editor({ value, onChange, label, disabled, invalid, placeholder }: {
+  value: string; onChange: (value: string) => void; label: string;
+  disabled: boolean; invalid: boolean; placeholder: string;
+}) {
+  const lines = useRef<HTMLDivElement>(null);
+  return <div className="ops-editor">
+    <div aria-hidden="true" ref={lines}>{value.split('\n').map((_, index) => index + 1).join('\n')}</div>
+    <textarea wrap="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-label={label} aria-invalid={invalid}
+      value={value} disabled={disabled} placeholder={placeholder}
+      onScroll={event => { if (lines.current) lines.current.scrollTop = event.currentTarget.scrollTop; }}
+      onChange={event => onChange(event.target.value)} />
+  </div>;
+}
 
 export default function OpsCodeSettings() {
   const { t } = useI18n();
+  const root = useRef<HTMLDivElement>(null);
+  const upload = useRef<HTMLInputElement>(null);
+  const [saved, setSaved] = useState<Values>(() => normalize({}));
+  const [values, setValues] = useState(saved);
+  const [tab, setTab] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [guide, setGuide] = useState(false);
+  const [expanded, setExpanded] = useState<ScriptKey | null>(null);
+  const [retry, setRetry] = useState(0);
+  const busy = saving || reading;
+  const errors = validate(values);
+  const changed = keys.filter(key => values[key] !== saved[key]);
+  const filled = platforms.filter(key => values[key].trim() && !errors[key]);
+  const scripts = def.sections[2].fields;
+  const set = (key: Key, value: string) => setValues(old => ({ ...old, [key]: value }));
+  const resetFile = () => setValues(old => ({ ...old, verifyFileName: '', verifyFileContent: '' }));
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError('');
+    apiGet<Values>(def.getApi).then(data => {
+      if (!active) return;
+      const next = normalize(data || {});
+      setSaved(next);
+      setValues(next);
+    }).catch(error => {
+      if (active) setLoadError(error instanceof Error && error.message ? error.message : '加载失败');
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [retry]);
+
+  useLayoutEffect(() => {
+    const node = root.current;
+    const reveal = (event: Event) => setTab(Number((event.target as HTMLElement).dataset.searchReveal));
+    node?.addEventListener('search-reveal', reveal);
+    return () => node?.removeEventListener('search-reveal', reveal);
+  }, [loading, loadError]);
+
+  useEffect(() => {
+    if (!changed.length) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [changed.length]);
+
+  async function persist() {
+    const payload = normalize(values);
+    setSaving(true);
+    try {
+      await apiPost(def.saveApi, payload);
+      setSaved(payload);
+      setValues(payload);
+      Toast.success({ content: t('保存成功') });
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
+    } finally { setSaving(false); }
+  }
+
+  function save() {
+    if (busy || !changed.length) return;
+    const invalid = keys.find(key => errors[key]);
+    if (invalid) {
+      setTab(def.sections.findIndex(section => section.fields.some(key => key === invalid)));
+      requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-search-target="config:' + invalid + '"] :is(input,textarea)')?.focus());
+      Toast.error({ content: t(errors[invalid]!) });
+      return;
+    }
+    if (scripts.some(key => changed.includes(key))) {
+      confirmAction({
+        title: t('确认更新全站代码？'),
+        content: t('改动将应用到 PC 和 H5 的所有页面。请确认代码来源可信，并已检查本次修改。'),
+        okText: t('确认保存'), onOk: persist,
+      });
+    } else void persist();
+  }
+
+  async function importFile(files: FileList) {
+    if (busy || !files.length) return;
+    if (files.length !== 1) return Toast.error({ content: t('一次只能导入一个文件') });
+    const file = files[0];
+    const invalid = fileError(file.name);
+    if (invalid) return Toast.error({ content: t(invalid) });
+    if (file.size > 4096 * 4 + 3) return Toast.error({ content: t('文件内容不能超过 4096 个字符') });
+    setReading(true);
+    try {
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      if (!text.trim() || lengthOf(text) > 4096) return Toast.error({ content: t('文件内容应为 1 至 4096 个字符') });
+      setValues(old => ({ ...old, verifyFileName: file.name, verifyFileContent: text }));
+      Toast.success({ content: t('已填入文件名和内容，保存后生效') });
+    } catch { Toast.error({ content: t('无法读取文件，请使用 UTF-8 文本文件') }); }
+    finally { setReading(false); }
+  }
+
+  if (loading) return <div className="ops-loading"><Spin /></div>;
+  if (loadError) return <EmptyState variant="error" description={t(loadError)} onAction={() => setRetry(n => n + 1)} />;
+
+  const renderError = (key: Key) => errors[key] && <div id={'ops-error-' + key} className="ops-error" role="alert">{t(errors[key]!)}</div>;
+  const fieldProps = (key: Key) => ({
+    id: 'ops-' + key, disabled: busy, value: values[key], spellCheck: false,
+    'aria-invalid': !!errors[key], 'aria-describedby': errors[key] ? 'ops-error-' + key : undefined,
+  });
+  const renderEditor = (key: ScriptKey) => (
+    <Editor label={t(def.labels[key])} value={values[key]} onChange={value => set(key, value)}
+      disabled={busy} invalid={!!errors[key]} placeholder={key === 'headCode'
+        ? t('粘贴需在页面头部加载的代码') : t('粘贴统计或分析代码')} />
+  );
+  const panel = (index: number) => ({
+    id: 'ops-panel-' + index, role: 'tabpanel', 'aria-labelledby': 'ops-tab-' + index,
+    'data-search-reveal': index, hidden: index !== tab, className: 'ops-panel',
+  });
+  const tagLines = filled.map(key => {
+    const token = values[key].trim().replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    return '<meta name="' + metaNames[key] + '" content="' + token + '">';
+  });
+
   return (
-    <AutoConfigPage
-      title={def.title}
-      getApi={def.getApi}
-      saveApi={def.saveApi}
-      sections={def.sections}
-      labels={def.labels}
-      fieldHelp={translateMap(def.fieldHelp, t)}
-      defaults={def.defaults}
-      renderers={def.renderers}
-      validate={def.validate}
-    />
+    <div className="ops-settings" ref={root}>
+      <div className="ops-sheet">
+        <div className="ops-top">
+          <div className="ops-tabs" role="tablist" aria-label={t('运营代码与验证')}>
+            {tabs.map(({ title, icon: Icon }, i) => {
+              const fields = def.sections[i].fields;
+              const invalid = fields.some(key => errors[key]);
+              const dirty = fields.some(key => changed.includes(key));
+              return <button type="button" role="tab" key={title} aria-selected={tab === i} id={'ops-tab-' + i}
+                aria-controls={'ops-panel-' + i} tabIndex={tab === i ? 0 : -1} onClick={() => setTab(i)}
+                onKeyDown={event => {
+                  const next = { ArrowRight: (i + 1) % 3, ArrowLeft: (i + 2) % 3, Home: 0, End: 2 }[event.key];
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  setTab(next);
+                  root.current?.querySelector<HTMLElement>('#ops-tab-' + next)?.focus();
+                }}>
+                <Icon size={17} />{t(title)}
+                {(invalid || dirty) && <i className={invalid ? 'is-invalid' : ''} aria-label={t(invalid ? '有待修正项' : '未保存')} />}
+              </button>;
+            })}
+          </div>
+          <button className="ops-help" onClick={() => setGuide(true)} aria-label={t('配置指南')}>
+            <CircleHelp size={16} /><span>{t('配置指南')}</span>
+          </button>
+        </div>
+        <section {...panel(0)}>
+          <div className="ops-heading ops-meta-heading">
+            <div>
+              <h2>{t('搜索引擎验证')}<span className="ops-count">{t('已填写 {n}/6', { n: filled.length })}</span></h2>
+              <p>{t('粘贴验证码或完整的 meta 标签，自动提取 content 值。')}</p>
+            </div>
+            <Button type="tertiary" theme="outline" icon={<Eye size={16} />} disabled={!filled.length}
+              onClick={() => setPreview(true)}>{t('预览标签')}</Button>
+          </div>
+          <div className="ops-grid">
+            {platforms.map(key => (
+              <div key={key} data-search-target={'config:' + key} className="ops-platform"
+                data-modified={changed.includes(key) || undefined} data-invalid={!!errors[key] || undefined}>
+                <label htmlFor={'ops-' + key}>
+                  <Mark platform={key} />
+                  <span><strong>{t(def.labels[key])}</strong><small>{metaNames[key]}</small></span>
+                  {filled.includes(key) && <CheckCircle2 size={17} className="ops-check" aria-label={t('已填写')} />}
+                </label>
+                <div className="ops-entry">
+                  <input {...fieldProps(key)} placeholder={t('粘贴验证码或 meta 标签')} autoComplete="off"
+                    aria-label={t(def.labels[key])}
+                    onPaste={event => {
+                      const text = event.clipboardData.getData('text/plain');
+                      if (!text.includes('<')) return;
+                      event.preventDefault();
+                      const result = readMeta(text, key);
+                      set(key, result.value);
+                      if (!result.error) Toast.success({ content: t('已提取 {name} 验证码', { name: t(def.labels[key]) }) });
+                    }}
+                    onChange={event => set(key, readMeta(event.target.value, key).value)} />
+                  {values[key] && <button type="button" aria-label={t('清空 {name}', { name: t(def.labels[key]) })}
+                    disabled={busy} onClick={() => { set(key, ''); document.getElementById('ops-' + key)?.focus(); }}><X size={15} /></button>}
+                </div>
+                {renderError(key)}
+              </div>
+            ))}
+          </div>
+          <div className="ops-note"><Info size={15} />{t('保存后，标签将在 5 分钟内更新到 PC 首页。请回到对应平台完成验证。')}</div>
+        </section>
+        <section {...panel(1)}>
+          <div className="ops-heading"><div>
+            <h2>{t('验证文件托管')}</h2>
+            <p>{t('PC 站点根目录可托管一个验证文件。导入文件自动填写，也可以手动录入。')}</p>
+          </div>
+          {(values.verifyFileName || values.verifyFileContent) && <Button theme="borderless" type="tertiary"
+            disabled={busy} onClick={resetFile} icon={<X size={15} />}>{t('清空文件')}</Button>}</div>
+          <div className="ops-files">
+            <input type="file" ref={upload} disabled={busy} hidden accept=".txt,.html" onChange={event => {
+              if (event.target.files) void importFile(event.target.files);
+              event.target.value = '';
+            }} />
+            <button className="ops-drop" type="button" disabled={busy} data-dragging={dragging}
+              onClick={() => upload.current?.click()}
+              onDragOver={event => { event.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={event => { event.preventDefault(); setDragging(false); void importFile(event.dataTransfer.files); }}>
+              <span><ArrowUpFromLine size={25} /></span>
+              <strong>{t(reading ? '正在读取…' : dragging ? '松开即可导入' : '点击选择或拖入文件')}</strong>
+              <small>{t('支持 .html 和 .txt，最多 4096 个字符')}</small>
+            </button>
+            <div className="ops-manual">
+              <div data-search-target="config:verifyFileName">
+                <label htmlFor="ops-verifyFileName">{t('验证文件名')}</label>
+                <input {...fieldProps('verifyFileName')} placeholder="baidu_verify_xxxx.html"
+                  onChange={event => set('verifyFileName', event.target.value)} />
+                {renderError('verifyFileName')}
+              </div>
+              <div data-search-target="config:verifyFileContent">
+                <label htmlFor="ops-verifyFileContent">{t('验证文件内容')}<small>{lengthOf(values.verifyFileContent)} / 4096</small></label>
+                <textarea {...fieldProps('verifyFileContent')} placeholder={t('粘贴平台提供的完整文件内容')}
+                  onChange={event => set('verifyFileContent', event.target.value)} />
+                {renderError('verifyFileContent')}
+              </div>
+            </div>
+          </div>
+          <div className="ops-note"><FileText size={16} />{values.verifyFileName.trim() && !errors.verifyFileName
+            ? <>{t('访问路径')} <code>/{values.verifyFileName.trim()}</code>
+              <button aria-label={t('复制路径')} onClick={() => copyText('/' + values.verifyFileName.trim(), t)}><Copy size={14} /></button></>
+            : t('文件名和内容需同时填写。清空两项并保存即可取消托管。')}</div>
+        </section>
+        <section {...panel(2)}>
+          <div className="ops-heading"><div>
+            <h2>{t('第三方代码')}</h2>
+            <p>{t('在 PC 与 H5 全站加载第三方服务。客服脚本请在「客服设置」中配置。')}</p>
+          </div></div>
+          <div className="ops-warning"><AlertTriangle size={17} />{t('代码将原样执行，可能影响访客数据安全和页面性能。仅使用可信服务商的官方代码。')}</div>
+          <div className="ops-scripts">
+            {scripts.map(key => <div key={key} className="ops-script" data-search-target={'config:' + key}>
+              <div className="ops-script-title"><strong>{t(key === 'headCode' ? '头部代码' : '底部代码')}</strong>
+                <code>{key === 'headCode' ? '<head>' : '</body>'}</code>
+                <button aria-label={t('展开编辑') + ' ' + key} onClick={() => setExpanded(key)}><Maximize2 size={15} />{t('展开')}</button>
+              </div>
+              <p>{t(key === 'headCode' ? '需要优先加载的代码' : '推荐放置统计与分析代码')}</p>
+              {renderEditor(key)}
+              <div className="ops-meter">{renderError(key)}<small>{lengthOf(values[key])} / 20000</small></div>
+            </div>)}
+          </div>
+        </section>
+        <footer className="ops-footer">
+          <span role="status">{changed.length
+            ? <><i />{t('{count} 项未保存', { count: changed.length })}</>
+            : <><ShieldCheck size={17} />{t('仅平台管理员可修改')}</>}</span>
+          {changed.length > 0 && <Button type="tertiary" theme="borderless" disabled={busy} icon={<RotateCcw size={15} />}
+            onClick={() => confirmAction({ title: t('撤销本页修改？'), content: t('三个页签将恢复到上次保存的状态。'),
+              okText: t('撤销修改'), onOk: () => setValues(saved) })}>{t('撤销修改')}</Button>}
+          <Button type="primary" theme="solid" loading={saving} disabled={busy || !changed.length} onClick={save}>
+            {t('保存设置')}
+          </Button>
+        </footer>
+      </div>
+      <Modal visible={guide} title={t('配置指南')} footer={null} width="min(510px, 94vw)" onCancel={() => setGuide(false)}>
+        <div className="ops-guide">
+          <h4>{t('标签验证')}</h4><p>{t('在站长平台选择 HTML 标签验证，将整段标签粘贴到对应平台。保存后，PC 端缓存更新可能需要 5 分钟。请回到站长平台点击验证。')}</p>
+          <h4>{t('验证文件')}</h4><p>{t('如果平台要求上传文件，请导入原始验证文件并保存。用 PC 商城域名加上显示的访问路径检查文件。替换后，旧文件将停止托管。')}</p>
+          <h4>{t('第三方代码')}</h4><p>{t('按服务商指引选择头部或底部，统计代码通常放在底部。后台只展示文本。清空并保存即可移除对应代码。')}</p>
+        </div>
+      </Modal>
+      <Modal visible={preview} title={t('标签预览')} width="min(740px, 94vw)" onCancel={() => setPreview(false)}
+        footer={<Button theme="solid" icon={<Copy size={15} />} onClick={() => copyText(tagLines.join('\n'), t)}>{t('复制全部')}</Button>}>
+        <p>{t('根据当前填写内容生成，仅预览有效标签。验证结果以站长平台为准。')}</p>
+        <pre className="ops-source">{tagLines.join('\n')}</pre>
+      </Modal>
+      <Modal visible={!!expanded} title={expanded ? t(def.labels[expanded]) : ''} width="min(980px, 94vw)"
+        onCancel={() => setExpanded(null)} footer={<Button theme="solid" icon={<Check size={16} />} onClick={() => setExpanded(null)}>{t('完成编辑')}</Button>}>
+        {expanded && <div className="ops-large">{renderEditor(expanded)}
+          <div className="ops-meter"><span>{errors[expanded] ? t(errors[expanded]!) : t('编辑内容与本页同步，保存设置后生效。')}</span>
+            <small>{lengthOf(values[expanded])} / 20000</small></div>
+        </div>}
+      </Modal>
+    </div>
   );
 }
