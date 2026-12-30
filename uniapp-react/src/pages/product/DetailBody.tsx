@@ -1,3 +1,4 @@
+import { useProductPreview } from "@/pages/product/ProductPreviewContext";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -72,6 +73,7 @@ interface Props {
 export default function DetailBody({ blocks, config, style, data, image, price, description, activity, delivery, sku, wholesale, exchange, preview, previewNodes, cards, onSku, onCoupon }: Props) {
     const { product, attrList, promotionList, serviceList, shopInfo, shopId } = data;
     const comments = useConfigStore(s => s.productCommentEnabled);
+    const draft = useProductPreview();
     const sales = useConfigStore(s => s.showSelledCount);
     const overseas = style === "A3";
     const promotion = !wholesale && promotionList.find(item => isActivityVisible(item));
@@ -82,7 +84,7 @@ export default function DetailBody({ blocks, config, style, data, image, price, 
         image, price, activity, detail: description, buy: null,
         title: <View className="pd-section pd-heading">
             <View className="pd-name" style={{ fontSize: titleSize + "px", color: config.titleColor, WebkitLineClamp: Number(config.titleMaxLines) || 2 }}>{product.productName}</View>
-            {(!!sales || !!previewNodes) && <Text className="pd-sales">{t("已售")}{product.virtualSales || 0}{t("件")}</Text>}
+            {(draft?.showSelledCount ?? (!!sales || !!previewNodes)) && <Text className="pd-sales">{t("已售")}{product.virtualSales || 0}{t("件")}</Text>}
         </View>,
         brief: product.productBrief ? <View className="pd-section pd-brief">{product.productBrief}</View> : null,
         coupon: promotion ? <View className="pd-section pd-offer"><ProductCouponEntry title={promotion.promotionName || t("优惠活动")} onClick={() => onCoupon?.()} /></View> : null,
@@ -92,7 +94,7 @@ export default function DetailBody({ blocks, config, style, data, image, price, 
         service: serviceList.length > 0 ? <ServiceCard compact={cards} serviceList={serviceList} /> : null,
         shop: !exchange && isMerchant() && shopInfo?.shopId > 0 ? <MerchantShopInfo shopInfo={shopInfo}
             variant={overseas ? "overseas" : style === "A2" ? "o2o" : "vortmall"} onRefreshShopDetail={id => void data.getShopInfo(id)} /> : null,
-        review: comments === 1 ? <View className="evaluate-area"><EvaluateCard gallery={cards} productId={product.productId} overseas={overseas} /></View> : null,
+        review: (draft?.productCommentEnabled ?? (comments === 1)) ? <View className="evaluate-area"><EvaluateCard gallery={cards} productId={product.productId} overseas={overseas} /></View> : null,
         questions: <Questions productId={product.productId} shopId={shopId >= 0 ? shopId : product.shopId ?? 0} />,
         afterSale: <AfterSaleCard id={product.productId} overseas={overseas} />,
         related: <RelatedProducts id={product.productId} category={product.categoryId} />,

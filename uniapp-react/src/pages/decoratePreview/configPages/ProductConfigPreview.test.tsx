@@ -54,3 +54,13 @@ it("完美商品展示全部已开启模块，切换真实商品后可恢复", (
     expect(page.container.textContent).toContain("保修一年");
     expect(fetchDetail).toHaveBeenCalledTimes(1);
 });
+it("商品设置草稿只影响本次预览，关闭销量与评价后可恢复", () => {
+    const module = { detailBlocks: makeBlocks(["title", "review"]) };
+    const draft = { showSelledCount: false, productCommentEnabled: false };
+    const page = render(<ProductConfigPreview type="productDetailA1" module={{ ...module, settingsPreview: draft }} />);
+    expect(page.container.textContent).not.toContain("已售");
+    expect(page.container.textContent).not.toContain("商品评价");
+    page.rerender(<ProductConfigPreview type="productDetailA1" module={module} />);
+    expect(page.container.textContent).toContain("已售");
+    expect(page.container.textContent).toContain("商品评价");
+});

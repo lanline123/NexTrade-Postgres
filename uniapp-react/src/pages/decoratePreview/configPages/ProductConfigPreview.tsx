@@ -1,3 +1,4 @@
+import { ProductPreviewContext, useProductPreview } from "@/pages/product/ProductPreviewContext";
 import DetailBody from "@/pages/product/DetailBody";
 import { activityCard } from "@/pages/product/src/productCoupon/ActivityCard";
 import { bannerKind } from "../../../../../shared/product-detail/priceBanner";
@@ -56,7 +57,9 @@ const toDecorateNumber = (val: unknown) => {
 
 export default function ProductConfigPreview({ module, type, previewProductId }: { module: any; type: string; previewProductId?: number }) {
     const sampleId = previewProductId && previewProductId > 0 ? previewProductId : 0;
-    return <ProductPreview key={sampleId} module={module} type={type} sampleId={sampleId} />;
+    return <ProductPreviewContext.Provider value={module?.settingsPreview}>
+        <ProductPreview key={sampleId} module={module} type={type} sampleId={sampleId} />
+    </ProductPreviewContext.Provider>;
 }
 
 function ProductPreview({ module, type, sampleId }: { module: any; type: string; sampleId: number }) {
@@ -73,7 +76,15 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
 
     const real = useProductDetail({});
     const images = useSampleImages(!sampleId);
-    const sample = useMemo(() => sampleId ? undefined : sampleDetail(images), [sampleId, images]);
+    const draft = useProductPreview();
+    const sample = useMemo(() => {
+        if (sampleId) return undefined;
+        const data = sampleDetail(images);
+        if (draft && Number.isFinite(draft.marketPriceRate)) {
+            data.product.marketPrice = (Number(data.productPrice) * draft.marketPriceRate).toFixed(2);
+        }
+        return data;
+    }, [sampleId, images, draft?.marketPriceRate]);
     const sections = sample && sampleSections(images);
     const detail = sample ? { ...real, ...sample } : real;
     const { product, picList, videoList, attrList, serviceList, descArr, productPrice, productStock, promotionList, shopInfo, shopId, activityBgImage, detailLoaded, failLoad } = detail;
@@ -127,7 +138,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
 
     // ===== 详情区块排序/显隐（moduleSortList；与详情页本体共用 sortBlocks 口径）=====
     // 旧版布局对规格、评价和售后排序，模块版按 detailBlocks 渲染。
-    const blocks = readBlocks(config.detailBlocks);
+    const blocks = readBlocks(config.detailBlocks)?.filter(block => block.key !== "review" || draft?.productCommentEnabled !== false);
     const hasBuy = !blocks || blocks.some(b => b.key === "buy" && b.visible);
     const showOffers = blocks?.some(b => (b.key === "coupon" || b.key === "activity") && b.visible);
     const { skuId, setPromotionList, grouponDetail } = detail;
@@ -174,7 +185,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
             </View>
         ) : null;
     const pdReviewNode =
-        sections?.review ?? (productCommentEnabled === 1 ? (
+        draft?.productCommentEnabled === false ? null : sections?.review ?? ((draft?.productCommentEnabled ?? (productCommentEnabled === 1)) ? (
             isVortmallStyle || isOverseasStyle ? (
                 <View className="evaluate-area">
                     <EvaluateCard productId={product.productId} overseas={isOverseasStyle} />
@@ -322,7 +333,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
                     <View className="overseas-head__name">
                         <View className="overseas-head__name-inner">{product.productName}</View>
                     </View>
-                    {(sample || !!showSelledCount) && (
+                    {(draft?.showSelledCount ?? (sample || !!showSelledCount)) && (
                         <View className="overseas-head__sold">
                             {t("已售")}
                             {product.virtualSales || 0}

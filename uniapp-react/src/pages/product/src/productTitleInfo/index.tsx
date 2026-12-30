@@ -1,3 +1,4 @@
+import { useProductPreview } from "@/pages/product/ProductPreviewContext";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -253,7 +254,9 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
         return null;
     }, [isSupplierProduct, productInfo.marketPrice, productOriginPrice, productPrice]);
 
-    const showMarketPrice = (samplePreview || Number(configStoreShowMarketprice) === 1) && !!normalStrikePrice;
+    const draft = useProductPreview();
+    const showSales = draft?.showSelledCount ?? (samplePreview || !!configStoreShowSelledCount);
+    const showMarketPrice = (draft?.showMarketprice ?? (samplePreview || Number(configStoreShowMarketprice) === 1)) && !!normalStrikePrice;
 
     const [isCollect, setIsCollect] = useState(false);
     const isCollectRef = useRef(false);
@@ -484,7 +487,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                                         <View className="product-name-inner">{productInfo.productName}</View>
                                         {renderNameExpandBtns()}
                                     </View>
-                                    {(samplePreview || !!configStoreShowSelledCount) && (
+                                    {showSales && (
                                         <View className="vortmall-sold">
                                             {t("已售")}
                                             {soldCount || productInfo.virtualSales || 0}
@@ -627,7 +630,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
                             {renderNameExpandBtns()}
                         </View>
                     )}
-                    {isVortmallLayout && isActivityProduct && (samplePreview || !!configStoreShowSelledCount) && (
+                    {isVortmallLayout && isActivityProduct && showSales && (
                         <View className="vortmall-activity-name-sold">
                             {t("已售")}
                             {soldCount || productInfo.virtualSales || 0}

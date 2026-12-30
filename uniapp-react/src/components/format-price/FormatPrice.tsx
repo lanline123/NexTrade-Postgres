@@ -1,3 +1,4 @@
+import { useProductPreview } from "@/pages/product/ProductPreviewContext";
 import { useMemo } from "react";
 import { View } from "@tarojs/components";
 
@@ -56,7 +57,8 @@ export default function FormatPrice({
     displayPrice = false,
     withExact = false
 }: Props) {
-    const dollarSign = useConfigStore((s) => s.dollarSign);
+    const savedSign = useConfigStore((s) => s.dollarSign);
+    const dollarSign = useProductPreview()?.dollarSign ?? savedSign;
     const isIdentity = useConfigStore((s) => s.isIdentity);
     const isLogin = useConfigStore((s) => s.isLogin);
     const priceDisplay = useConfigStore((s) => s.priceDisplay);
