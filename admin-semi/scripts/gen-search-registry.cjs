@@ -273,6 +273,21 @@ function addFromBlock(page, text, { tab, extraLabels } = {}) {
   for (const file of fs.readdirSync(pagesDir).filter((f) => f.endsWith('.tsx')).sort()) {
     if (file === 'PaymentSettings.tsx' || file === 'AutoConfigPage.tsx') continue;
     const text = fs.readFileSync(path.join(pagesDir, file), 'utf8');
+    // MCP 的权限与审批已拆分为页签，按页面字段表生成可直接定位的搜索项。
+    if (file === 'AiMcpSettings.tsx') {
+      for (const [field, label] of [['enabled', '启用 MCP'], ['endpoint', 'MCP 地址'], ['token', '访问 Token']]) {
+        addSetting('aiMcpSettings', field, { section: 'MCP 服务', label });
+      }
+      for (const [, group, rows] of text.matchAll(/const (scopes|rules|limits) = \[([\s\S]*?)\] as const/g)) {
+        const tab = group === 'scopes' ? 'access' : 'rules';
+        const section = tab === 'access' ? '权限范围' : '审批与风控';
+        for (const [, field, label] of rows.matchAll(/\['(\w+)', '([^']+)'/g)) {
+          addSetting('aiMcpSettings', field, { tab, section, label });
+        }
+      }
+      addSetting('aiMcpSettings', 'approvalExempt', { tab: 'rules', section: '审批与风控', label: '全部免审核' });
+      continue;
+    }
     if (!text.includes('AutoConfigPage')) continue;
     const extraLabels = {};
     for (const m of text.matchAll(/const \w+_LABELS[^=]*= \{/g)) {
