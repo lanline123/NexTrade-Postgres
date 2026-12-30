@@ -2318,21 +2318,6 @@ export function PcSearchStyle() {
 }
 
 /* =========================================================================
- * 8. PcDecorateOther (pcDecorateOtherManage 其它页面)
- * 原版该页登录背景已迁移到登录页装修，页面仅保留兼容空壳。
- * ========================================================================= */
-export function PcDecorateOther() {
-  const { t } = useI18n();
-  return (
-    <div>
-      <Card title={t('其它页面')}>
-        <Text type="secondary">{t('会员登录背景已迁移至「登录页装修」，此页暂无可配置项。')}</Text>
-      </Card>
-    </div>
-  );
-}
-
-/* =========================================================================
  * 7. PcSearchDecorate (pcSearchDecorateManage 搜索页装修)
  * 契约对齐: java/view/admin/src/views/decorate/pcDecorate/SearchDecorate.vue
  * ========================================================================= */

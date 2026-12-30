@@ -42,7 +42,6 @@ const DECORATE_PAGE_KEYS = new Set<string>([
   'mobileuserUserOverseasManage',
   'pcCatFloorManage',
   'pcDecorateEditor',
-  'pcDecorateOtherManage',
   'pcLoginDecorateManage',
   'pcDecorateCustomManage',
   'pcDecorateManage',

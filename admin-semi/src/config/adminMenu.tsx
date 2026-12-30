@@ -957,10 +957,6 @@ export const navGroups: NavGroup[] = [
             "label": "登录页装修"
           },
           {
-            "key": "pcDecorateOtherManage",
-            "label": "其它页面"
-          },
-          {
             "key": "pcNavigationManage",
             "label": "导航栏"
           },
@@ -2101,7 +2097,6 @@ export const pageTitles: Record<string, string> = {
   "pcProductStyleManage": "商品页风格",
   "pcSearchDecorateManage": "搜索页装修",
   "pcSearchStyleManage": "搜索页风格",
-  "pcDecorateOtherManage": "其它页面",
   "pcLoginDecorateManage": "登录页装修",
   "salesman0": "分销概览",
   "promoteModeManage": "分销模式",
