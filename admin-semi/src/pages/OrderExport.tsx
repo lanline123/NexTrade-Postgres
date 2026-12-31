@@ -1,21 +1,17 @@
-import DateRangeFilter from '../framework/DateRangeFilter';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Input, Modal, Select, Spin, Toast } from '@douyinfe/semi-ui';
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import {
-  Button,
-  Card,
-  Input,
-  Select,
-  Space,
-  Tag,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
-import { IconSearch } from '@douyinfe/semi-icons';
+  Check, ChevronDown, ClipboardList, Columns3, CreditCard, Download, Eye, FileSpreadsheet,
+  GripVertical, ListOrdered, Package, RotateCcw, Save, Search, SlidersHorizontal, Truck,
+  Undo2, UserRound, X,
+} from 'lucide-react';
 import { apiGet, apiPost, getToken } from '../api';
+import DateRangeFilter from '../framework/DateRangeFilter';
 import { useI18n } from '../i18n';
-
-const { Text } = Typography;
-
+import './order-export.css';
 interface ExportItem {
   key: string;
   value: string;
@@ -54,245 +50,325 @@ const formatDate = (date: Date) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
-/** 后端导出字段值可能为字符串或 {key,label} 对象，统一归一化为展示文本。 */
-const toExportItems = (source: Record<string, unknown>) =>
-  Object.entries(source || {}).map(([key, value]) => ({
-    key,
-    value:
-      typeof value === 'string'
-        ? value
-        : String((value as { label?: string; value?: string })?.label ?? key),
-  }));
 
-/** 订单导出：对应旧版 order/orderExport/List.vue，可自定义导出字段并保存常用配置。 */
+type ExportValue = string | { key?: string; label?: string; value?: string };
+type ExportSource = Record<string, ExportValue> | ExportValue[];
+
+function toExportItems(source: ExportSource): ExportItem[] {
+  const fields = new Map<string, string>();
+  for (const [id, raw] of Object.entries(source || {})) {
+    const key = typeof raw === 'string' ? (Array.isArray(source) ? raw : id) : raw?.key || id;
+    const label = typeof raw === 'string' ? raw : raw?.label || raw?.value || key;
+    if (key && !/^\d+$/.test(key)) fields.set(key, label);
+  }
+  return Array.from(fields, ([key, value]) => ({ key, value }));
+}
+
+const groups = [
+  { title: '订单信息', icon: ClipboardList, keys: ['orderSn', 'addTime', 'orderStatusName', 'shopName', 'buyerNote', 'adminNote'] },
+  { title: '客户与收件人', icon: UserRound, keys: ['username', 'consignee', 'mobile', 'address', 'postcode'] },
+  { title: '金额与支付', icon: CreditCard, keys: ['totalAmount', 'paidAmount', 'payStatusName', 'payTime', 'payTypeId', 'payCode', 'outTradeNo', 'balance', 'discountAmount', 'pointsAmount', 'couponAmount', 'usePoints'] },
+  { title: '物流配送', icon: Truck, keys: ['shippingStatusName', 'shippingTime', 'shippingFee', 'logisticsName', 'trackingNo', 'productWeight'] },
+  { title: '商品信息', icon: Package, keys: ['productInfo', 'vendorProductSupplyPrice', 'vendorProductSupplyTotal'] },
+];
+const statuses = [
+  { key: 'orderStatus', label: '订单状态', options: ORDER_STATUS_OPTIONS },
+  { key: 'payStatus', label: '支付状态', options: PAY_STATUS_OPTIONS },
+  { key: 'shippingStatus', label: '发货状态', options: SHIPPING_STATUS_OPTIONS },
+] as const;
+const extraFields = [
+  ['address', '详细地址'], ['mobile', '手机号'], ['email', '邮箱'],
+] as const;
+
+function defaults() {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - 15);
+  return {
+    keyword: '', address: '', mobile: '', email: '',
+    orderStatus: undefined as number | undefined, payStatus: undefined as number | undefined,
+    shippingStatus: undefined as number | undefined,
+    addStartTime: formatDate(start), addEndTime: formatDate(end),
+  };
+}
+
+// 与后端 expand_export_columns 保持一致，按实际工作表中的列数编号。
+function headers(field: ExportItem) {
+  if (field.key === 'productInfo') return ['商品名称', '商品规格', '商品编号', '购买数量', '购买价格', '小计'];
+  if (field.key === 'payTypeId') return [field.value, '支付类型'];
+  return [field.value];
+}
+
+function columnName(index: number): string {
+  return (index >= 26 ? columnName(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + index % 26);
+}
+
+function SortableField({ field, start, remove }: { field: ExportItem; start: number; remove: () => void }) {
+  const { t } = useI18n();
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: field.key });
+  const count = headers(field).length;
+  return (
+    <li ref={setNodeRef} className={'oe-column' + (isDragging ? ' is-moving' : '')}
+      style={{ transform: CSS.Transform.toString(transform), transition }}>
+      <button type="button" className="oe-handle" ref={setActivatorNodeRef} {...attributes} {...listeners}
+        aria-label={t('调整顺序') + ' ' + t(field.value)} title={t('拖动排序，或按空格键后使用方向键移动')}>
+        <GripVertical size={17}/>
+      </button>
+      <span className="oe-letter">{columnName(start)}{count > 1 && '–' + columnName(start + count - 1)}</span>
+      <span>{t(field.value)}</span>
+      <button type="button" className="oe-remove" aria-label={t('移除') + ' ' + t(field.value)} onClick={remove}><X size={15}/></button>
+    </li>
+  );
+}
+
 export default function OrderExport() {
   const { t } = useI18n();
-  const [selected, setSelected] = useState<ExportItem[]>([]);
-  const [available, setAvailable] = useState<ExportItem[]>([]);
+  const [fields, setFields] = useState<ExportItem[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [undo, setUndo] = useState<string[]>([]);
+  const [filters, setFilters] = useState(defaults);
+  const [more, setMore] = useState(false);
+  const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [filters, setFilters] = useState<Record<string, any>>({
-    keyword: '',
-    orderStatus: undefined,
-    payStatus: undefined,
-    shippingStatus: undefined,
-    address: '',
-    email: '',
-    mobile: '',
-    logisticsId: undefined,
-    addStartTime: formatDate(new Date(Date.now() - 15 * 24 * 3600 * 1000)),
-    addEndTime: formatDate(new Date()),
-  });
+  const [preview, setPreview] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  const download = useRef<AbortController | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setLoadError('');
     Promise.all([
-      apiGet<Record<string, string>>('/order/order/getExportItemList'),
-      apiGet<Record<string, string>>('/order/order/exportItemInfo'),
-    ])
-      .then(([all, info]) => {
-        if (!alive) return;
-        const allItems = toExportItems(all || {});
-        const infoItems = toExportItems(info || {});
-        setSelected(infoItems);
-        setAvailable(allItems.filter((item) => !infoItems.some((info) => info.key === item.key)));
-      })
-      .catch((error) => alive && Toast.error({ content: error.message }))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, []);
+      apiGet<ExportSource>('/order/order/getExportItemList'),
+      apiGet<ExportSource>('/order/order/exportItemInfo'),
+    ]).then(([all, info]) => {
+      if (!alive) return;
+      const available = toExportItems(all);
+      if (!available.length) throw new Error(t('当前账号没有可用的导出字段'));
+      const keys = toExportItems(info).map(item => item.key).filter(key => available.some(f => f.key === key));
+      setFields(available);
+      setSelected(keys);
+      setSaved(keys);
+    }).catch(e => {
+      if (alive) setLoadError(e instanceof Error ? e.message : t('加载字段失败'));
+    }).finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [retry]);
+  useEffect(() => () => download.current?.abort(), []);
 
-  const addTag = (item: ExportItem) => {
-    setSelected((current) => [...current, item]);
-    setAvailable((current) => current.filter((entry) => entry.key !== item.key));
+  const byKey = new Map(fields.map(item => [item.key, item]));
+  const matches = (key: string) => {
+    const field = byKey.get(key);
+    return field && [t(field.value), field.value, key].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  };
+  const sections = [...groups, {
+    title: '其他字段', icon: Columns3,
+    keys: fields.map(f => f.key).filter(key => !groups.some(group => group.keys.includes(key))),
+  }].map(group => ({ ...group, keys: group.keys.filter(matches) })).filter(group => group.keys.length);
+  const visible = sections.flatMap(group => group.keys);
+  const columns: string[] = [];
+  const rows = selected.map(key => {
+    const field = byKey.get(key)!;
+    const start = columns.length;
+    columns.push(...headers(field));
+    return { field, start };
+  });
+  const dirty = saved.join(',') !== selected.join(',');
+  const extraCount = extraFields.filter(([key]) => filters[key].trim()).length;
+  const setSelection = (keys: string[]) => {
+    setUndo(keys.length ? [] : selected);
+    setSelected(keys);
+  };
+  const toggle = (keys: string[]) => {
+    setSelection(keys.every(k => selected.includes(k))
+      ? selected.filter(k => !keys.includes(k)) : [...new Set([...selected, ...keys])]);
   };
 
-  const closeTag = (item: ExportItem) => {
-    setSelected((current) => current.filter((entry) => entry.key !== item.key));
-    setAvailable((current) => [...current, item]);
-  };
-
-  const emptyTag = () => {
-    setAvailable((current) => [...current, ...selected]);
-    setSelected([]);
-  };
-
-  const saveTag = async () => {
-    if (!selected.length) {
-      Toast.warning({ content: t('请先选择导出字段') });
-      return;
-    }
+  async function saveFields() {
+    if (!selected.length || saving) return;
+    setSaving(true);
     try {
-      await apiPost('/order/order/saveExportItem', {
-        exportItem: selected.map((item) => item.key).join(','),
-      });
-      Toast.success({ content: t('操作成功') });
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
+      await apiPost('/order/order/saveExportItem', { exportItem: selected.join(',') });
+      setSaved(selected);
+      Toast.success(t('已保存常用字段和列顺序'));
+    } catch (e) {
+      Toast.error(e instanceof Error ? e.message : t('保存失败'));
+    } finally {
+      setSaving(false);
     }
-  };
+  }
 
-  const orderExport = async () => {
+  async function exportFile() {
+    if (download.current || !selected.length) return;
+    const controller = new AbortController();
+    download.current = controller;
+    setDownloadError('');
     setExporting(true);
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ exportItem: selected.join(',') });
       Object.entries(filters).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== '') params.set(key, String(value));
+        if (value != null && String(value).trim()) params.set(key, String(value).trim());
       });
-      params.set('exportItem', selected.map((item) => item.key).join(','));
-      const res = await fetch(`/adminapi/order/order/orderExport?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${getToken()}` },
+      const res = await fetch('/adminapi/order/order/orderExport?' + params, {
+        headers: { Authorization: 'Bearer ' + getToken() }, signal: controller.signal,
       });
-      if (!res.ok) {
-        let message = '';
-        try {
-          const json = await res.json();
-          message = json?.msg || json?.message || '';
-        } catch {
-          message = '';
-        }
-        throw new Error(message || t('导出失败'));
+      const type = res.headers.get('content-type') || '';
+      if (!res.ok || type.includes('json') || type.includes('text/')) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.msg || data?.message || t('导出失败，请检查登录状态或缩小日期范围后重试'));
       }
       const blob = await res.blob();
+      if (!blob.size) throw new Error(t('文件为空，请重试'));
+      if (controller.signal.aborted) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
       link.download = t('导出订单.xlsx');
       link.click();
-      URL.revokeObjectURL(url);
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('导出失败') });
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      Toast.success(t('Excel 已生成，已发起下载'));
+    } catch (e) {
+      if (!controller.signal.aborted) setDownloadError(e instanceof Error ? e.message : t('导出失败'));
     } finally {
+      download.current = null;
       setExporting(false);
     }
-  };
-
-  const localizeOptions = (options: typeof ORDER_STATUS_OPTIONS) =>
-    options.map((option) => ({ ...option, label: t(option.label) }));
-
+  }
+  const allVisible = visible.length > 0 && visible.every(key => selected.includes(key));
+  const summary = t('已选 {count} 项', { count: selected.length }) + ' · ' + t('共 {count} 列', { count: columns.length });
   return (
-    <div className="order-export-page">
-      <Card shadows="hover" loading={loading}>
-        <div className="order-export-notice">
-          <p>{t('提示：')}</p>
-          <p>{t('1、如果数据量过大导至查询时间过久或者直接显示超时报错，请尝试缩小查询的时间间隔！')}</p>
-          <p>{t('2、可通过单击可增加项和导出项目来选择需要导出的参数，导出列顺序与选择顺序一致（商品信息栏目默认在单行最后）')}</p>
+    <div className="oe-page">
+      <section className="oe-panel">
+        <div className="oe-between">
+          <h3><SlidersHorizontal/>{t('订单筛选')}</h3>
+          <div className="oe-line">
+            <Button theme="borderless" type="tertiary" icon={<RotateCcw size={14}/>}
+              onClick={() => { setFilters(defaults()); setMore(false); }}>{t('重置筛选')}</Button>
+            <Button theme="borderless" aria-expanded={more} onClick={() => setMore(!more)}
+              icon={<ChevronDown size={15} className={more ? 'oe-flip' : ''}/>} iconPosition="right">
+              {more ? t('收起筛选') : t('更多筛选')}{extraCount ? ' (' + extraCount + ')' : ''}
+            </Button>
+          </div>
         </div>
-
-        <Space wrap>
-          <Input
-            prefix={<IconSearch />}
-            placeholder={t('订单号/收货人姓名/商品名称')}
-            value={filters.keyword}
-            onChange={(next) => setFilters((c) => ({ ...c, keyword: next }))}
-            style={{ width: 240 }}
-          />
-          <Select
-            placeholder={t('订单状态')}
-            value={filters.orderStatus}
-            optionList={localizeOptions(ORDER_STATUS_OPTIONS)}
-            onChange={(next) => setFilters((c) => ({ ...c, orderStatus: next }))}
-            style={{ width: 150 }}
-            showClear
-          />
-          <Select
-            placeholder={t('支付状态')}
-            value={filters.payStatus}
-            optionList={localizeOptions(PAY_STATUS_OPTIONS)}
-            onChange={(next) => setFilters((c) => ({ ...c, payStatus: next }))}
-            style={{ width: 140 }}
-            showClear
-          />
-          <Select
-            placeholder={t('发货状态')}
-            value={filters.shippingStatus}
-            optionList={localizeOptions(SHIPPING_STATUS_OPTIONS)}
-            onChange={(next) => setFilters((c) => ({ ...c, shippingStatus: next }))}
-            style={{ width: 140 }}
-            showClear
-          />
-          <Input
-            placeholder={t('详细地址')}
-            value={filters.address}
-            onChange={(next) => setFilters((c) => ({ ...c, address: next }))}
-            style={{ width: 160 }}
-          />
-          <Input
-            placeholder="Email"
-            value={filters.email}
-            onChange={(next) => setFilters((c) => ({ ...c, email: next }))}
-            style={{ width: 150 }}
-          />
-          <Input
-            placeholder={t('手机号')}
-            value={filters.mobile}
-            onChange={(next) => setFilters((c) => ({ ...c, mobile: next }))}
-            style={{ width: 150 }}
-          />
-          <DateRangeFilter
-            value={[filters.addStartTime, filters.addEndTime]}
-            onChange={(range) => {
-              setFilters((c) => ({ ...c, addStartTime: range[0] || '', addEndTime: range[1] || '' }));
-            }}
-            style={{ width: 260 }}
-          />
-        </Space>
-
-        <div className="order-export-section">
-          <div className="order-export-section-head">
-            <Text strong>{t('导出项目')}</Text>
-            <Space>
-              <Button size="small" onClick={saveTag}>
-                {t('保存')}
+        <div className="oe-filters">
+          <div><span>{t('下单日期')}</span>
+            <DateRangeFilter value={[filters.addStartTime, filters.addEndTime]} style={{ width: '100%' }}
+              onChange={([start, end]) => setFilters(prev => ({ ...prev, addStartTime: start || '', addEndTime: end || '' }))}/>
+          </div>
+          <div><span>{t('关键词')}</span>
+            <Input prefix={<Search size={15}/>} showClear placeholder={t('订单号 / 收货人 / 商品名称')}
+              value={filters.keyword} onChange={keyword => setFilters(prev => ({ ...prev, keyword }))}/>
+          </div>
+          {statuses.map(({ key, label, options }) => <div key={key}><span>{t(label)}</span>
+            <Select aria-label={t(label)} style={{ width: '100%' }} placeholder={t('全部')} showClear value={filters[key]}
+              optionList={options.map(item => ({ ...item, label: t(item.label) }))}
+              onChange={value => setFilters(prev => ({ ...prev, [key]: value }))}/>
+          </div>)}
+        </div>
+        {more && <div className="oe-filters oe-extra">
+          {extraFields.map(([key, title]) => <div key={key}><span>{t(title)}</span>
+            <Input showClear placeholder={t(title)} value={filters[key]}
+              onChange={value => setFilters(prev => ({ ...prev, [key]: value }))}/>
+          </div>)}
+        </div>}
+      </section>
+      {loading || loadError ? <section className="oe-panel oe-empty" role="status">
+        {loading ? <Spin tip={t('加载导出字段')}/> : <>{loadError}<Button onClick={() => setRetry(v => v + 1)}>{t('重新加载')}</Button></>}
+      </section> : <>
+        <div className="oe-layout">
+          <section className="oe-panel oe-library">
+            <div className="oe-between">
+              <h3><Columns3/>{t('选择导出字段')}<small>{fields.length}</small></h3>
+              <Button theme="borderless" disabled={!visible.length} onClick={() => toggle(visible)}>
+                {query.trim() ? (allVisible ? t('取消选择搜索结果') : t('全选搜索结果')) : (allVisible ? t('取消全选') : t('全选字段'))}
               </Button>
-              <Button size="small" onClick={emptyTag}>
-                {t('清空')}
-              </Button>
-            </Space>
-          </div>
-          <div className="order-export-tags">
-            {selected.length ? (
-              selected.map((item) => (
-                <Tag
-                  key={item.key}
-                  size="large"
-                  color="grey"
-                  closable
-                  onClose={() => closeTag(item)}
-                >
-                  {item.value}
-                </Tag>
-              ))
-            ) : (
-              <Text type="tertiary">{t('尚未选择导出字段，请从下方可增加项中选取')}</Text>
-            )}
-          </div>
+            </div>
+            <Input className="oe-search" showClear prefix={<Search size={16}/>} placeholder={t('搜索字段名称')}
+              value={query} onChange={setQuery}/>
+            {sections.map(({ title, icon: Icon, keys }) => {
+              const count = keys.filter(k => selected.includes(k)).length;
+              return <div key={title} className="oe-group">
+                <div className="oe-between">
+                  <h4><Icon size={16}/>{t(title)}<small>{count} / {keys.length}</small></h4>
+                  <button className="oe-text" onClick={() => toggle(keys)}>
+                    {count === keys.length ? t('取消全选') : t('全选')}
+                  </button>
+                </div>
+                <div className="oe-options">
+                  {keys.map(key => <button key={key} type="button" aria-pressed={selected.includes(key)}
+                    onClick={() => toggle([key])}>
+                    <span>{selected.includes(key) && <Check size={12} strokeWidth={3}/>}</span>{t(byKey.get(key)!.value)}
+                  </button>)}
+                </div>
+              </div>;
+            })}
+            {!visible.length && <div className="oe-empty"><Search/>{t('没有匹配的字段')}
+              <Button theme="borderless" onClick={() => setQuery('')}>{t('清除搜索')}</Button></div>}
+          </section>
+
+          <section className="oe-panel oe-picked">
+            <div className="oe-between">
+              <h3><ListOrdered/>{t('导出列顺序')}</h3>
+              <Button type="tertiary" theme="borderless" disabled={!selected.length}
+                onClick={() => { setUndo(selected); setSelected([]); }}>{t('清空')}</Button>
+            </div>
+            <p>{t('拖动左侧手柄排序，字母对应 Excel 列号。')}</p>
+            {selected.length ? <DndContext sensors={sensors} collisionDetection={closestCenter}
+              onDragEnd={({ active, over }) => {
+                if (over && active.id !== over.id) setSelection(arrayMove(selected, selected.indexOf(String(active.id)), selected.indexOf(String(over.id))));
+              }}>
+              <SortableContext items={selected} strategy={verticalListSortingStrategy}>
+                <ol className="oe-list">
+                  {rows.map(({ field, start }) => <SortableField key={field.key} field={field} start={start} remove={() => toggle([field.key])}/>)}
+                </ol>
+              </SortableContext>
+            </DndContext> : <div className="oe-empty">
+              <FileSpreadsheet size={38} strokeWidth={1.4}/>
+              <b>{t('尚未选择字段')}</b>
+              <span>{t('勾选字段后，在这里调整列顺序。')}</span>
+              {!!undo.length && <Button theme="light" icon={<Undo2 size={15}/>} onClick={() => setSelection(undo)}>{t('撤销清空')}</Button>}
+            </div>}
+            <div className="oe-presets">
+              <Button theme="borderless" type="tertiary" disabled={!dirty || !saved.length || saving}
+                onClick={() => setSelection(saved)}>{t('恢复常用字段')}</Button>
+              <Button icon={<Save size={14}/>} loading={saving} disabled={!dirty || !selected.length || saving}
+                onClick={saveFields}>{t('保存为常用')}</Button>
+            </div>
+          </section>
         </div>
 
-        <div className="order-export-section">
-          <Text strong>{t('可增加项')}</Text>
-          <div className="order-export-tags">
-            {available.map((item) => (
-              <Tag key={item.key} size="large" color="grey" onClick={() => addTag(item)}>
-                {item.value}
-              </Tag>
-            ))}
+        <div className="oe-panel oe-footer">
+          {downloadError && <div role="alert">{downloadError}</div>}
+          <div className="oe-between">
+            <div className="oe-line">
+              <span className="oe-excel"><FileSpreadsheet size={22}/></span>
+              <div><b aria-live="polite">{summary}</b><p>{t('同一订单的不同商品分行显示。数据量较大时，建议分时段导出。')}</p></div>
+            </div>
+            <div className="oe-line">
+              {exporting ? <Button onClick={() => download.current?.abort()}>{t('取消下载')}</Button> :
+                <Button theme="light" disabled={!columns.length} icon={<Eye size={16}/>} onClick={() => setPreview(true)}>{t('预览表头')}</Button>}
+              <Button theme="solid" icon={<Download size={16}/>} loading={exporting} disabled={!selected.length || exporting}
+                onClick={exportFile}>{exporting ? t('正在生成') : t('导出 Excel')}</Button>
+            </div>
           </div>
         </div>
-
-        <Button
-          theme="solid"
-          type="primary"
-          loading={exporting}
-          disabled={!selected.length}
-          onClick={orderExport}
-        >
-          {t('导出EXCEL')}
-        </Button>
-      </Card>
+        <Modal visible={preview} title={t('Excel 表头预览')} width="min(900px, 94vw)" footer={null} onCancel={() => setPreview(false)}>
+          <div className="oe-preview">
+            <p>{summary}{selected.includes('productInfo') && ' · ' + t('商品信息展开为 6 列')}{selected.includes('payTypeId') && ' · ' + t('支付类型包含编号和名称两列')}</p>
+            <div tabIndex={0}><table>
+              <thead><tr>{columns.map((_, i) => <th key={i}>{columnName(i)}</th>)}</tr></thead>
+              <tbody><tr>{columns.map((name, i) => <td key={i}>{t(name)}</td>)}</tr></tbody>
+            </table></div>
+          </div>
+        </Modal>
+      </>}
     </div>
   );
 }

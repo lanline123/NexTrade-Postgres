@@ -94,6 +94,28 @@ pub(super) fn export_columns_for(supply_price_visible: bool) -> Vec<OrderExportI
         .collect()
 }
 
+// 按管理员保存的顺序恢复列，同时过滤失效、重复及当前账号不可见的字段。
+fn saved_export_columns(selected: Vec<String>, supply_price_visible: bool) -> Vec<OrderExportItemVO> {
+    let mut available: HashMap<_, _> = export_columns_for(supply_price_visible)
+        .into_iter()
+        .map(|column| (column.key.clone(), column))
+        .collect();
+    selected
+        .into_iter()
+        .filter_map(|key| available.remove(&key))
+        .collect()
+}
+
+#[test]
+fn saved_export_columns_preserve_order_and_visibility() {
+    let selected = ["mobile", SUPPLY_PRICE_KEY, "unknown", "orderSn", "mobile"];
+    let columns = saved_export_columns(selected.map(String::from).to_vec(), false);
+    assert_eq!(
+        columns.iter().map(|c| c.key.as_str()).collect::<Vec<_>>(),
+        ["mobile", "orderSn"]
+    );
+}
+
 pub(super) fn export_columns() -> Vec<OrderExportItemVO> {
     const COLS: [(&str, &str); 32] = [
         ("orderSn", "订单编号"),
@@ -235,13 +257,7 @@ impl OrderAdminService {
             .await?
             .unwrap_or_default();
         let selected: Vec<String> = serde_json::from_str(&raw).unwrap_or_default();
-        if selected.is_empty() {
-            return Ok(Vec::new());
-        }
-        Ok(export_columns_for(supply_price_visible)
-            .into_iter()
-            .filter(|c| selected.iter().any(|k| k == &c.key))
-            .collect())
+        Ok(saved_export_columns(selected, supply_price_visible))
     }
 
     /// 保存导出列（`POST /order/order/saveExportItem`）。
