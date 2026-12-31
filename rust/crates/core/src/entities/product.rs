@@ -205,9 +205,9 @@ pub struct ECardGroup {
     /// [NOT NULL]
     pub is_use: i32,
     /// 添加时间
-    pub add_time: Option<i32>,
+    pub add_time: Option<i64>,
     /// 更新时间
-    pub up_time: Option<i32>,
+    pub up_time: Option<i64>,
 }
 
 impl ECardGroup {

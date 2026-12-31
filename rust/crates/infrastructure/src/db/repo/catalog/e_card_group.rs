@@ -24,8 +24,8 @@ use nextrade_core::types::PageQuery;
 use nextrade_core::{Error, Result};
 
 /// `e_card_group` 固定 SELECT 列清单（顺序与实体字段一致）。
-/// 基线库的 is_use 为 smallint，统一转为实体使用的 i32。
-const GROUP_SELECT: &str = "SELECT group_id, group_name, shop_id, remark, is_use::integer AS is_use, add_time, up_time, link_url FROM e_card_group";
+/// 不同版本库的时间列为 integer 或 bigint，显式统一 SQLx 返回类型。
+const GROUP_SELECT: &str = "SELECT group_id, group_name, shop_id, remark, is_use::integer AS is_use, add_time::bigint AS add_time, up_time::bigint AS up_time, link_url FROM e_card_group";
 
 /// 「上架商品占用分组」计数 SQL（Java `del` / `updateField` 的同一段条件）。
 const BOUND_ON_SALE_PRODUCT_COUNT_SQL: &str =
@@ -81,7 +81,9 @@ impl ECardGroupRepository {
     }
 
     pub async fn available_counts(&self, ids: &[i32]) -> Result<Vec<(i32, i64)>> {
-        sqlx::query_as("SELECT group_id, stock FROM e_card_group_stock WHERE group_id = ANY($1)")
+        sqlx::query_as("SELECT g.group_id, CASE WHEN g.link_url IS NOT NULL THEN 999999::bigint
+                ELSE (SELECT COUNT(*) FROM e_card c WHERE c.group_id = g.group_id AND c.is_use = 0) END
+            FROM e_card_group g WHERE g.group_id = ANY($1) AND g.is_use = 1")
             .bind(ids).fetch_all(&self.pool).await.map_err(map_err)
     }
 
@@ -409,6 +411,37 @@ mod tests {
         assert_eq!(group.group_name, "group");
         assert_eq!(group.link_url.as_deref(), Some(content));
     }
+
+    #[tokio::test]
+    #[ignore = "requires TEST_DATABASE_URL (PostgreSQL)"]
+    async fn picker_lists_mixed_timestamp_widths_and_scoped_stock() {
+        let pool = sqlx::postgres::PgPoolOptions::new().max_connections(1)
+            .connect(&std::env::var("TEST_DATABASE_URL").unwrap()).await.unwrap();
+        sqlx::raw_sql(
+            "CREATE TEMP TABLE e_card_group (
+                group_id int PRIMARY KEY, group_name text, shop_id int, remark text,
+                is_use smallint, add_time bigint, up_time integer, link_url text
+             );
+             CREATE TEMP TABLE e_card (group_id int, is_use smallint);
+             INSERT INTO e_card_group VALUES
+               (1,'codes',7,NULL,1,1700000000,0,NULL),
+               (2,'link',7,NULL,1,NULL,0,'private'),
+               (3,'off',7,NULL,0,NULL,0,NULL),
+               (4,'other shop',8,NULL,1,0,0,NULL);
+             INSERT INTO e_card VALUES (1,0),(1,1),(1,0),(3,0),(4,0);"
+        ).execute(&pool).await.unwrap();
+        let repo = ECardGroupRepository::new(pool);
+        let q = ECardGroupListQuery { size: Some(100), ..Default::default() };
+        let (total, rows) = repo.paginate(&q, 7, &q.page_query()).await.unwrap();
+        assert_eq!(total, 3);
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[2].add_time, Some(1700000000));
+        let ids = rows.iter().map(|g| g.group_id).collect::<Vec<_>>();
+        let mut counts = repo.available_counts(&ids).await.unwrap();
+        counts.sort_unstable();
+        assert_eq!(counts, [(1, 2), (2, 999999)]);
+    }
+
 
     #[test]
     fn insert_defaults_are_zeroed() {

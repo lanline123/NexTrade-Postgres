@@ -327,11 +327,11 @@ pub struct ECardGroupVO {
 /// 对应 Java `ECardGroupServiceImpl#convert` 的
 /// `DateUtil.format(date, "yyyy-MM-dd HH:mm:ss")`。
 #[must_use]
-pub fn format_unix_time(secs: Option<i32>) -> String {
+pub fn format_unix_time(secs: Option<i64>) -> String {
     let Some(secs) = secs.filter(|s| *s != 0) else {
         return String::new();
     };
-    let Some(utc) = chrono::DateTime::from_timestamp(i64::from(secs), 0) else {
+    let Some(utc) = chrono::DateTime::from_timestamp(secs, 0) else {
         return String::new();
     };
     utc.with_timezone(&crate::time::platform_offset()).naive_local()
