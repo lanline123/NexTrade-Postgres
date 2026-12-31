@@ -878,8 +878,8 @@ impl ProductPackage {
 #[derive(Debug, Clone, Default, FromRow, Serialize, Deserialize)]
 #[sqlx(rename_all = "snake_case")]
 pub struct ProductPresale {
-    pub deposit_start_time: Option<i32>,
-    pub deposit_end_time: Option<i32>,
+    pub deposit_start_time: Option<i64>,
+    pub deposit_end_time: Option<i64>,
     /// 预售ID [NOT NULL]
     pub presale_id: i32,
     /// 商品ID [NOT NULL]
@@ -924,7 +924,7 @@ pub struct ProductPresale {
 
 impl ProductPresale {
     /// 仅用于新定金订单，尾款支付不再检查这个时段。
-    pub fn accepts_deposit(&self, now: i32) -> bool {
+    pub fn accepts_deposit(&self, now: i64) -> bool {
         self.status == 1 && self.sale_mode == 2 &&
             self.deposit_start_time.is_none_or(|start| start <= now) &&
             self.deposit_end_time.is_none_or(|end| now < end)

@@ -1561,7 +1561,7 @@ impl CheckService {
                 else {
                     continue;
                 };
-                if product.sale_mode == 2 && !presale.accepts_deposit(nextrade_core::time::now_seconds_i32()) {
+                if product.sale_mode == 2 && !presale.accepts_deposit(nextrade_core::time::now_seconds()) {
                     return Err(Error::biz(400, "当前不在定金支付时段内"));
                 }
                 let line_amount =

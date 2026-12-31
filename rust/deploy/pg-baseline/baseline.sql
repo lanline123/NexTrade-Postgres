@@ -20941,5 +20941,5 @@ ALTER TABLE product ADD COLUMN IF NOT EXISTS transparent_pic_url text;
 
 -- 来源：rust/migrations/104_product_presale_window.sql
 -- 定金支付时段仅限制新订单，不改变已付定金订单的尾款时间。
-ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS deposit_start_time integer;
-ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS deposit_end_time integer;
+ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS deposit_start_time bigint;
+ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS deposit_end_time bigint;

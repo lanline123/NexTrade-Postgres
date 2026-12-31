@@ -782,8 +782,8 @@ pub struct ReservationSlot {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PresaleSettings {
-    pub deposit_start_time: Option<i32>,
-    pub deposit_end_time: Option<i32>,
+    pub deposit_start_time: Option<i64>,
+    pub deposit_end_time: Option<i64>,
     pub deposit_type: Option<i32>,
     pub deposit_ratio: Option<i32>,
     pub deposit_fixed_amount: Option<Decimal>,

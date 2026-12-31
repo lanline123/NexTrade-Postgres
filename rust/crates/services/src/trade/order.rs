@@ -1072,7 +1072,7 @@ impl OrderService {
                         .find_presale(product_id)
                         .await?
                     {
-                        if !ps.accepts_deposit(now_ts) {
+                        if !ps.accepts_deposit(i64::from(now_ts)) {
                             return Err(Error::biz(400, "当前不在定金支付时段内"));
                         }
                         let deposit = nextrade_core::models::trade::check::calc_deposit(

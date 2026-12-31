@@ -1529,8 +1529,8 @@
   },
   "outputs": {
     "baseline.sql": {
-      "bytes": 927476,
-      "sha256": "748afc69f754fddf4c9276987663a24d833897c9b38b9d46e067dd6d635f64ef"
+      "bytes": 927474,
+      "sha256": "96bb307217dbbc1a79473f251a0addbf177bfc067ad6d26c68acd018648871a8"
     },
     "seed.sql": {
       "bytes": 1675226,

@@ -1,3 +1,9 @@
+## 2026-12-31 迁移 104 时间口径修复【我方新增】
+
+- 商品预售/工作台笔（c9f59f72/c3cf6f4c）的迁移 104 product_presale.deposit_start_time/deposit_end_time 用 integer，违反全站 bigint Unix 秒规范，check-rust 的 Migration time-column lint 红、后端与迁移 102-104 部署被拦（admin/H5 已先行上线）。
+- 修复：迁移 104 与安装基线 baseline.sql 两列改 bigint（manifest 产物 bytes/sha256 同步）；ProductPresale 实体与 PresaleSettings 的两字段 Option<i32> 改 Option<i64>，accepts_deposit 改收 i64（trade/check 改 now_seconds()、trade/order 传 i64::from(now_ts)），预售校验与尾款/发货日期比较处做 i64 转换，语义不变；repo SELECT/bind 随字段类型自动一致。
+- 同类 sweep：迁移 102（supplier_ids integer[]）/103（transparent_pic_url text）无时间列；本批新增时间列仅此两列，无残留。前端 depositStartTime/depositEndTime 本就是 number，无需改。
+
 ## 2026-12-30 MCP 设置/导购配置页去掉框架标题行【我方新增】
 
 - 用户令：admin ?page=aiMcpSettings 左上角「MCP 设置」与 ?page=aiGuideSettings 左上角「导购配置」为框架 AdminLayout 自动渲染的标题行，去掉。

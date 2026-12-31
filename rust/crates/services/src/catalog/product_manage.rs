@@ -2260,8 +2260,8 @@ fn presale_settings<'a>(p: &Product, dto: &'a ProductSaveDTO, create: bool)
         match (r.deposit_start_time, r.deposit_end_time) {
             (None, None) => {}
             (Some(start), Some(end)) if start > 0 && start < end &&
-                (r.final_payment_type != Some(2) || r.final_payment_end_time > Some(end)) &&
-                (r.delivery_type != 2 || r.delivery_date.map(|d| d.saturating_add(86399)) >= Some(end)) => {}
+                (r.final_payment_type != Some(2) || r.final_payment_end_time.map(i64::from) > Some(end)) &&
+                (r.delivery_type != 2 || r.delivery_date.map(|d| i64::from(d).saturating_add(86399)) >= Some(end)) => {}
             _ => return Err(Error::biz(400, "请检查定金支付时段与尾款、发货日期")),
         }
         let minimum = dto.product_list.iter().flatten().filter(|s| s.is_enabled != Some(0))
