@@ -400,6 +400,13 @@ pub struct Product {
     pub rank_integral: i32,
     /// 供应商id
     pub suppliers_id: Option<i32>,
+    #[serde(default, skip_serializing)]
+    #[sqlx(default)]
+    pub supplier_ids: Vec<i32>,
+    /// 独立透明商品图，不参与轮播排序。
+    #[serde(default)]
+    #[sqlx(default)]
+    pub transparent_pic_url: Option<String>,
     /// 虚拟销量 [NOT NULL]
     pub virtual_sales: i32,
     /// 限购数量 [NOT NULL]
@@ -871,6 +878,8 @@ impl ProductPackage {
 #[derive(Debug, Clone, Default, FromRow, Serialize, Deserialize)]
 #[sqlx(rename_all = "snake_case")]
 pub struct ProductPresale {
+    pub deposit_start_time: Option<i32>,
+    pub deposit_end_time: Option<i32>,
     /// 预售ID [NOT NULL]
     pub presale_id: i32,
     /// 商品ID [NOT NULL]
@@ -914,6 +923,13 @@ pub struct ProductPresale {
 }
 
 impl ProductPresale {
+    /// 仅用于新定金订单，尾款支付不再检查这个时段。
+    pub fn accepts_deposit(&self, now: i32) -> bool {
+        self.status == 1 && self.sale_mode == 2 &&
+            self.deposit_start_time.is_none_or(|start| start <= now) &&
+            self.deposit_end_time.is_none_or(|end| now < end)
+    }
+
     /// 数据库表名。
     pub const TABLE: &'static str = "product_presale";
 }

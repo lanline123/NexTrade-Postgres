@@ -80,6 +80,11 @@ impl ECardGroupRepository {
             .map_err(map_err)
     }
 
+    pub async fn available_counts(&self, ids: &[i32]) -> Result<Vec<(i32, i64)>> {
+        sqlx::query_as("SELECT group_id, stock FROM e_card_group_stock WHERE group_id = ANY($1)")
+            .bind(ids).fetch_all(&self.pool).await.map_err(map_err)
+    }
+
     pub async fn require_code_group(&self, group_id: i32) -> Result<()> {
         let group = self.find_by_id(group_id).await?
             .ok_or_else(|| Error::Validation("电子卡券组不存在".into()))?;

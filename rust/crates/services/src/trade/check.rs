@@ -1561,25 +1561,18 @@ impl CheckService {
                 else {
                     continue;
                 };
+                if product.sale_mode == 2 && !presale.accepts_deposit(nextrade_core::time::now_seconds_i32()) {
+                    return Err(Error::biz(400, "当前不在定金支付时段内"));
+                }
                 let line_amount =
                     product.product_price * Decimal::from(cart.quantity.max(1));
                 let mut deposit = Decimal::ZERO;
                 let mut final_payment = Decimal::ZERO;
                 if presale.sale_mode == 2 || product.sale_mode == 2 {
-                    deposit = match presale.deposit_type {
-                        Some(1) => {
-                            let ratio = Decimal::from(presale.deposit_ratio.unwrap_or(0));
-                            let mut amount = line_amount * ratio / Decimal::ONE_HUNDRED;
-                            if presale.is_round_down == Some(1) {
-                                amount = amount.trunc();
-                            }
-                            amount
-                        }
-                        Some(2) => presale.deposit_fixed_amount.unwrap_or_default(),
-                        _ => Decimal::ZERO,
-                    }
-                    .max(Decimal::ZERO)
-                    .min(line_amount);
+                    deposit = nextrade_core::models::trade::check::calc_deposit(
+                        line_amount, presale.deposit_type, presale.deposit_ratio,
+                        presale.deposit_fixed_amount, presale.is_round_down,
+                    );
                     final_payment = (line_amount - deposit).max(Decimal::ZERO);
                 }
                 let value = serde_json::json!({

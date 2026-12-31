@@ -151,6 +151,15 @@ function ModulePreview() {
         const onMessage = (e: MessageEvent) => {
             if (e.source !== window.parent || !isAllowedOrigin(e.origin)) return;
             const data = e.data as any;
+            if (data?.type === "product-editor-scroll") {
+                if (!["image", "price", "sku", "detail", "related", "service", "delivery"].includes(data.target)) return;
+                const page = document.querySelector(".product-editor-preview");
+                const target = page?.querySelector('[data-detail-block="' + data.target + '"]') ??
+                    (data.target === "detail" ? page?.querySelector(".product-detail-area") :
+                        data.target === "service" ? page?.querySelector(".service-card-box") : null);
+                (target || page)?.scrollIntoView({ block: "start", behavior: "smooth" });
+                return;
+            }
             if (data?.type === "decorate-patch") {
                 const next = applyModulePatch(receivedModules.current, seqRef.current, data);
                 if (!next) {
@@ -199,7 +208,7 @@ function ModulePreview() {
             setReceived(true);
         };
         window.addEventListener("message", onMessage);
-        postToParent({ type: "decorate-ready", patchVersion: 2 });
+        postToParent({ type: "decorate-ready", productEditor: true, patchVersion: 2 });
         return () => window.removeEventListener("message", onMessage);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);

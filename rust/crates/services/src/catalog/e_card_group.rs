@@ -86,7 +86,14 @@ impl ECardGroupService {
             .repos.catalog.e_card_group
             .paginate(q, shop_id, &page)
             .await?;
-        let list: Vec<ECardGroupVO> = rows.iter().map(group_to_vo).collect();
+        let ids: Vec<_> = rows.iter().map(|g| g.group_id).collect();
+        let counts: std::collections::HashMap<_, _> = self.repos.catalog.e_card_group
+            .available_counts(&ids).await?.into_iter().collect();
+        let list: Vec<ECardGroupVO> = rows.iter().map(|g| {
+            let mut item = group_to_vo(g);
+            item.unused_count = counts.get(&g.group_id).copied();
+            item
+        }).collect();
         Ok(PageResult::new(total, list, &page))
     }
 

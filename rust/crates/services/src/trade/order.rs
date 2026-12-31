@@ -1054,6 +1054,9 @@ impl OrderService {
         let total = (product_amount - coupon_amount + shipping_fee + tax_rate_amount - points_amount)
             .max(Decimal::ZERO);
 
+        if lines.len() != 1 && products.values().any(|product| product.sale_mode == 2) {
+            return Err(Error::biz(400, "定金预售商品请单独下单"));
+        }
         // —— 定金预售：单商品 + product_presale.sale_mode = 2 ——
         let now_ts = utils::now_seconds() as i32;
         let mut presale_row: Option<nextrade_core::entities::OrderPresale> = None;
@@ -1069,6 +1072,9 @@ impl OrderService {
                         .find_presale(product_id)
                         .await?
                     {
+                        if !ps.accepts_deposit(now_ts) {
+                            return Err(Error::biz(400, "当前不在定金支付时段内"));
+                        }
                         let deposit = nextrade_core::models::trade::check::calc_deposit(
                             total,
                             ps.deposit_type,
@@ -1076,34 +1082,37 @@ impl OrderService {
                             ps.deposit_fixed_amount,
                             ps.is_round_down,
                         );
-                        if deposit > Decimal::ZERO {
-                            deposit_now = deposit;
-                            presale_row = Some(nextrade_core::entities::OrderPresale {
-                                presale_order_id: 0,
-                                order_id: 0,
-                                order_sn: order_sn.clone(),
-                                product_id,
-                                sale_mode: 2,
-                                deposit_amount: deposit,
-                                final_payment_amount: (total - deposit).max(Decimal::ZERO),
-                                deposit_paid_time: None,
-                                final_payment_start_time: None,
-                                final_payment_paid_time: None,
-                                presale_status: 0,
-                                delivery_days: if ps.delivery_type == 1 {
-                                    Some(ps.delivery_relative_days.unwrap_or(0))
-                                } else {
-                                    None
-                                },
-                                delivery_date: if ps.delivery_type == 2 {
-                                    ps.delivery_date
-                                } else {
-                                    None
-                                },
-                                create_time: now_ts,
-                                update_time: now_ts,
-                            });
+                        if deposit <= Decimal::ZERO || deposit >= total {
+                            return Err(Error::biz(400, "请检查预售定金与商品金额"));
                         }
+                        deposit_now = deposit;
+                        presale_row = Some(nextrade_core::entities::OrderPresale {
+                            presale_order_id: 0,
+                            order_id: 0,
+                            order_sn: order_sn.clone(),
+                            product_id,
+                            sale_mode: 2,
+                            deposit_amount: deposit,
+                            final_payment_amount: (total - deposit).max(Decimal::ZERO),
+                            deposit_paid_time: None,
+                            final_payment_start_time: None,
+                            final_payment_paid_time: None,
+                            presale_status: 0,
+                            delivery_days: if ps.delivery_type == 1 {
+                                Some(ps.delivery_relative_days.unwrap_or(0))
+                            } else {
+                                None
+                            },
+                            delivery_date: if ps.delivery_type == 2 {
+                                ps.delivery_date
+                            } else {
+                                None
+                            },
+                            create_time: now_ts,
+                            update_time: now_ts,
+                        });
+                    } else {
+                        return Err(Error::biz(400, "商品缺少定金预售配置"));
                     }
                 }
             }

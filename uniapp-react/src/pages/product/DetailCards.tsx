@@ -22,12 +22,16 @@ export function RelatedProducts({ id, category }: { id: number; category?: numbe
         }
         return () => { active = false; };
     }, [id, category]);
+    return <RelatedStrip list={list} />;
+}
+
+export function RelatedStrip({ list, preview }: { list: SearchProduct[]; preview?: boolean }) {
     if (!list.length) return null;
     return <View className="pd-related">
         <View className="pd-related-title">{t("商品推荐")}</View>
         <ScrollView scrollX className="pd-related-strip">
             {list.map(p => <View key={p.productId} className="pd-related-item"
-                onClick={() => Taro.navigateTo({ url: "/pages/product/index?id=" + p.productId })}>
+                onClick={() => { if (!preview) Taro.navigateTo({ url: "/pages/product/index?id=" + p.productId }); }}>
                 <Image className="pd-related-img" src={productImage(p)} mode="aspectFit" />
                 <View className="pd-related-name">{p.productName}</View>
                 <FormatPrice displayPrice priceData={p.productPrice} fontStyle={{ fontSize: "26rpx", fontWeight: "600" }} />

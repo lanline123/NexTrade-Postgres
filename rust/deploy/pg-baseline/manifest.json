@@ -1084,6 +1084,30 @@
       "fixup": 0,
       "skipped": 2,
       "appendix": 0
+    },
+    {
+      "file": "rust/migrations/102_product_suppliers.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/103_product_transparent_picture.sql",
+      "structure": 1,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
+      "file": "rust/migrations/104_product_presale_window.sql",
+      "structure": 2,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
     }
   ],
   "excluded": [
@@ -1439,7 +1463,7 @@
     "unsigned_dropped": 57,
     "on_update_dropped": 12,
     "index_prefix_dropped": 1,
-    "baseline_statements": 5947
+    "baseline_statements": 5952
   },
   "duplicate_table_definitions": {
     "shop_member": [
@@ -1505,8 +1529,8 @@
   },
   "outputs": {
     "baseline.sql": {
-      "bytes": 926130,
-      "sha256": "637e5d50cc9d639cb8584932a2738b73f8b58af28daed69e1360b2d6468e803d"
+      "bytes": 927476,
+      "sha256": "748afc69f754fddf4c9276987663a24d833897c9b38b9d46e067dd6d635f64ef"
     },
     "seed.sql": {
       "bytes": 1675226,

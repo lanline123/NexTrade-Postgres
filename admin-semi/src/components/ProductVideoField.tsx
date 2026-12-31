@@ -5,11 +5,12 @@ import { useI18n } from '../i18n';
 import GalleryPickerModal from './GalleryPickerModal';
 
 interface ProductVideoFieldProps {
+  addLabel?: string;
   value: string;
   onChange: (url: string) => void;
 }
 
-export default function ProductVideoField({ value, onChange }: ProductVideoFieldProps) {
+export default function ProductVideoField({ value, onChange, addLabel }: ProductVideoFieldProps) {
   const { t } = useI18n();
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -34,7 +35,7 @@ export default function ProductVideoField({ value, onChange }: ProductVideoField
           onClick={() => setPickerOpen(true)}
         >
           <IconVideo />
-          <span>{t('素材中心')}</span>
+          <span>{t(addLabel || '素材中心')}</span>
         </button>
       )}
       <GalleryPickerModal

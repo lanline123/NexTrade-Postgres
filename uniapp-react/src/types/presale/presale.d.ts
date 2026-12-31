@@ -1,4 +1,6 @@
 export interface PresaleInfo {
+    depositStartTime?: number;
+    depositEndTime?: number;
     presaleId: number;
     productId: number;
     saleMode: number;

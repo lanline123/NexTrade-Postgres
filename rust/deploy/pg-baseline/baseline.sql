@@ -20925,3 +20925,21 @@ CREATE TABLE IF NOT EXISTS upstream_form_template (
     UNIQUE (shop_id, name)
 );
 ALTER TABLE upstream_order_log ADD COLUMN IF NOT EXISTS binding_snapshot jsonb;
+
+-- 来源：rust/migrations/102_product_suppliers.sql
+-- 我方新增：商品后台多供应商，按选择顺序保存，首项兼容 suppliers_id。
+-- 可重复执行。先执行本迁移并按落仓 sha256 登记 sys_schema_migration，再发布后端。
+-- 回滚时先回退后端，备份次供应商关系后执行 ALTER TABLE product DROP COLUMN IF EXISTS supplier_ids;
+ALTER TABLE product ADD COLUMN IF NOT EXISTS supplier_ids integer[] NOT NULL DEFAULT '{}';
+CREATE INDEX IF NOT EXISTS idx_product_supplier_ids ON product USING gin (supplier_ids);
+
+-- 来源：rust/migrations/103_product_transparent_picture.sql
+-- 我方新增：独立透明商品图允许为空，不占用主图和轮播图。
+-- 可重复执行。先执行本迁移并按落仓 sha256 登记 sys_schema_migration，再发布后端。
+-- 回滚时先回退后端并备份图片关联，执行 ALTER TABLE product DROP COLUMN IF EXISTS transparent_pic_url;
+ALTER TABLE product ADD COLUMN IF NOT EXISTS transparent_pic_url text;
+
+-- 来源：rust/migrations/104_product_presale_window.sql
+-- 定金支付时段仅限制新订单，不改变已付定金订单的尾款时间。
+ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS deposit_start_time integer;
+ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS deposit_end_time integer;

@@ -1,3 +1,4 @@
+import {presaleIssue,ruleOf} from './PresaleEditor';
 import { readMatrix, matrixError, specAttributes } from './skuMatrix';
 import { descHtmlToEditorHtml, editorHtmlToDescHtml } from '../utils/descHtml';
 import { paidBlocks, prepareProductType } from './ProductTypeFields';
@@ -95,8 +96,10 @@ export const emptyValues: Fields = {
   productStatus: 1,
   productBrief: '',
   productVideo: '',
+  transparentPicUrl: '',
   productDesc: '',
   remark: '',
+  supplierIds: [],
   keywords: '',
   productWeight: 0,
   saleMode: 0,
@@ -154,7 +157,9 @@ export function fromDetail(detail: Fields): Fields {
   for (const field of ['brandId', 'suppliersId', 'categoryId', 'shopCategoryId', 'shippingTplId']) {
     if (!values[field]) values[field] = undefined;
   }
+  values.supplierIds = [...new Set([values.suppliersId, ...(detail.supplierIds || [])].map(Number).filter(id => id > 0))];
   values.cardGroupId = Number(detail.cardGroupId || 0);
+  values.presaleConfig = detail.presaleInfo || undefined;
   values.productVideo ||= detail.productVideoInfo?.[0]?.videoUrl || '';
   values.productDesc = descHtmlToEditorHtml(detail.productDesc || '');
   values.paidContent = paidBlocks(detail.paidContent);
@@ -186,11 +191,24 @@ export function enabledSkus(v: Fields): Fields[] {
   return v.skuType === 2 ? v.skuRows.filter((r: Fields) => r.isEnabled) : [];
 }
 
+function sharedStock(v:Fields, rows:Fields[]) {
+  const sources=new Map<string,number>();
+  const bindings:UpstreamBindingRow[]=hasSupply(v)?v.bindings.filter((b:UpstreamBindingRow)=>!b.removed&&b.enabled):[];
+  const defaults=bindings.filter(b=>!b.skuKey);
+  for(const r of rows){
+    const own=bindings.filter(b=>b.skuKey===r.key);
+    const ids=(own.length?own:defaults).map(b=>b.localGroupId?'L'+b.localGroupId:'U'+b.upstreamProductRef).sort();
+    const key=ids.length?ids.join(','):r.key;
+    sources.set(key,Math.max(sources.get(key)||0,Number(r.skuStock)||0));
+  }
+  return [...sources.values()].reduce((a,b)=>a+b,0);
+}
+
 export function summary(v: Fields) {
   const rows = enabledSkus(v);
   return rows.length ? {
     price: Math.min(...rows.map(r => Number(r.skuPrice))),
-    stock: rows.reduce((total, r) => total + Number(r.skuStock), 0),
+    stock: sharedStock(v,rows),
   } : { price: Number(v.productPrice), stock: Number(v.productStock) };
 }
 
@@ -225,9 +243,12 @@ export function validateProduct(v: Fields) {
   const errors: Record<string, string> = {};
   if (!v.productName.trim()) errors.productName = '请填写商品名称';
   else if (Array.from(v.productName.trim()).length > 200) errors.productName = '商品名称最多 200 个字符';
+  if (Array.from(v.productBrief).length > 255) errors.brief = '商品卖点合计最多 255 个字符';
+  if (Array.from(v.remark).length > 255) errors.remark = '内部备注最多 255 个字符';
   if (!v.categoryId) errors.categoryId = '请选择商品类目';
   if (!v.gallery.length) errors.gallery = '请至少添加一张商品图片';
   if (v.productType === 3 && v.cardGroupId == null) errors.cardGroupId = '请选择电子卡券分组或上游货源';
+  if (presaleIssue(v)) errors.presale = presaleIssue(v);
   const typeError = prepareProductType({ ...v }, coveredBySupply(v));
   if (typeError) errors[[5, 6, 7, 8].includes(v.productType) ? 'source' : 'content'] = typeError;
   if (v.parameters.some((p: Fields) => !p.attrName.trim() || !p.attrValue.trim())) errors.parameters = '请补全参数名称和参数值';
@@ -315,9 +336,12 @@ export function productPayload(v: Fields, productId?: number) {
   const data: Fields = { productId };
   for (const key of numbers) data[key] = Number(v[key] || 0);
   for (const key of flags) data[key] = v[key] ? 1 : 0;
-  for (const key of ['productSn', 'productTsn', 'keywords', 'productBrief', 'productUnit', 'remark', 'productVideo',
+  for (const key of ['productSn', 'productTsn', 'keywords', 'productBrief', 'productUnit', 'remark', 'productVideo', 'transparentPicUrl',
     'seoIdentification', 'seoTitle', 'seoDescription', 'productArticleList', 'productRelated', 'productServiceIds',
     'virtualSample', 'paidContent', 'giftCardGroupsId', 'reservationTplId', 'reservationTimes', 'skuType']) data[key] = v[key];
+  data.supplierIds = v.supplierIds;
+  data.suppliersId = v.supplierIds[0] || 0;
+  if(v.productType===1&&v.saleMode)data.presaleConfig=ruleOf(v);
   data.productName = v.productName.trim();
   data.weighUnitGrams = Number(v.weighUnitGrams) || 500;
   data.productDesc = editorHtmlToDescHtml(v.productDesc);

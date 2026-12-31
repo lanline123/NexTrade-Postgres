@@ -204,14 +204,17 @@ function settings(row: Binding) {
     quotaField, quotaPerUnit, linkValidDays };
 }
 
-function withStock(values: Fields, changes: Fields) {
+export function withStock(values: Fields, changes: Fields): Fields {
   const available = (key?: string) => (changes.bindings as Binding[]).filter(b => b.enabled && !b.removed && b.skuKey === key);
   const stock = (rows: Binding[]) => Math.max(0, ...rows.map(b => Number(b.upstreamStock || 0)));
   const defaults = available();
   const skuRows = (changes.skuRows || values.skuRows).map((sku: Fields) => {
     const rows = available(sku.key);
     const sources = rows.length ? rows : defaults;
-    return sources.length ? { ...sku, skuStock: stock(sources) } : sku;
+    if (sources.length) return { ...sku, skuStock: stock(sources) };
+    const wasBound = values.bindings.some((b: Binding) => b.enabled && !b.removed && (!b.skuKey || b.skuKey === sku.key));
+    return values.productType === 3 && wasBound && !sku.cardGroupId && !(changes.cardGroupId ?? values.cardGroupId)
+      ? { ...sku, skuStock: 0 } : sku;
   });
   return { ...changes, skuRows, ...(defaults.length ? { productStock: stock(defaults) } : {}) };
 }

@@ -47,3 +47,14 @@ html.decorate-preview-embed *::-webkit-scrollbar {
     width: 0;
     height: 0;
 }
+
+.decorate-preview .product-editor-preview {
+    padding-bottom: 112px;
+    .bottom-bar-box, .product-action-bar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        pointer-events: none;
+    }
+}

@@ -6,6 +6,7 @@ import { readBlocks, resolveDetailStyle } from "../../../../../shared/product-de
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { View, Text } from "@tarojs/components";
 
+import { RelatedStrip } from "@/pages/product/DetailCards";
 import ProductNav from "@/pages/product/src/productNav";
 import { getProductSkuDetail } from "@/api/product/product";
 import { sampleDetail, sampleSections, SamplePriceBanners, useSampleImages } from "./SampleProduct";
@@ -75,21 +76,28 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
     const showSelledCount = useConfigStore((s) => s.showSelledCount);
 
     const real = useProductDetail({});
-    const images = useSampleImages(!sampleId);
+    const editor = module?.editorDraft;
+    const images = useSampleImages(!sampleId && !editor);
     const draft = useProductPreview();
     const sample = useMemo(() => {
-        if (sampleId) return undefined;
+        if (sampleId || editor) return undefined;
         const data = sampleDetail(images);
         if (draft && Number.isFinite(draft.marketPriceRate)) {
             data.product.marketPrice = (Number(data.productPrice) * draft.marketPriceRate).toFixed(2);
         }
         return data;
-    }, [sampleId, images, draft?.marketPriceRate]);
-    const sections = sample && sampleSections(images);
-    const detail = sample ? { ...real, ...sample } : real;
+    }, [sampleId, images, draft?.marketPriceRate, editor]);
+    const chooseSku = () => {
+        if (editor?.skuLabel) window.parent?.postMessage({ type: "product-editor-sku" }, window.location.origin);
+    };
+    const sections = editor ? {
+        related: <RelatedStrip list={editor.related} preview />, review: false, afterSale: false,
+        shop: null, questions: null, recommend: null
+    } : sample && sampleSections(images);
+    const detail: typeof real | (typeof real & ReturnType<typeof sampleDetail>) = editor ? { ...real, ...editor } : sample ? { ...real, ...sample } : real;
     const { product, picList, videoList, attrList, serviceList, descArr, productPrice, productStock, promotionList, shopInfo, shopId, activityBgImage, detailLoaded, failLoad } = detail;
     useEffect(() => {
-        if (sampleId > 0) void detail.getProductDetail(sampleId);
+        if (sampleId > 0 && !editor) void detail.getProductDetail(sampleId);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sampleId]);
 
@@ -167,7 +175,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
         let active = true;
         setPromotionList([]);
         setSkuPrice(undefined);
-        if ((showOffers || showBanner) && detailLoaded && product.productId) {
+        if (!editor && (showOffers || showBanner) && detailLoaded && product.productId) {
             void getProductSkuDetail({ id: product.productId, skuId: skuId || undefined, shopId: shopId >= 0 ? shopId : undefined })
                 .then(res => {
                     if (!active) return;
@@ -181,7 +189,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
     const pdSpecNode =
         (isVortmallStyle || isOverseasStyle) && attrList.normal?.length > 0 ? (
             <View className="attr-card-box">
-                <AttrCard expanded={!!sample} normal={attrList.normal} overseas={isOverseasStyle} />
+                <AttrCard expanded={!!sample || !!editor} normal={attrList.normal} overseas={isOverseasStyle} />
             </View>
         ) : null;
     const pdReviewNode =
@@ -295,7 +303,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
                 {!blocks && <ProductDescription product={product} overseas={true} />}
                 <View className="product-detail-area">
                     <DescriptionCard
-                        modelValue={!!sample || cards || descShowMore}
+                        modelValue={!!editor || !!sample || cards || descShowMore}
                         onUpdateModelValue={setDescShowMore}
                         isBuy={product.isBuy}
                         paidContent={product.paidContent as any}
@@ -309,7 +317,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
         ) : cards || isVortmallStyle ? (
             <View className="product-detail-area">
                 <DescriptionCard
-                    modelValue={!!sample || cards || descShowMore}
+                    modelValue={!!editor || !!sample || cards || descShowMore}
                     onUpdateModelValue={setDescShowMore}
                     isBuy={product.isBuy}
                     paidContent={product.paidContent as any}
@@ -332,7 +340,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
     );
 
     return (
-        <View className={`product-detail-page product-detail-page--${productStyle} ${cards ? "pd-cards" : ""}`} style={pageStyle as any}>
+        <View className={`${editor ? "product-editor-preview " : ""}product-detail-page product-detail-page--${productStyle} ${cards ? "pd-cards" : ""}`} style={pageStyle as any}>
             {cards && blocks?.find(b => b.visible)?.key === "image" && <ProductNav cards floating layoutStyle={productStyle} />}
             {/* 跨境风格（A3）：标题与已售置于主图上方（同详情页 overseas-head，预览从简：不做展开/预售态） */}
             {!blocks && isOverseasStyle && (
@@ -353,7 +361,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
             {!blocks && imageNode}
             <View className={`productDetail-content ${isVortmallStyle ? "productDetail-content--vortmall" : ""} ${isOverseasStyle ? "productDetail-content--overseas" : ""}`}>
                 {blocks ? (
-                    <DetailBody previewNodes={sections} sku={sample ? "冰川蓝 · 12GB+256GB" : undefined} cards={cards} preview blocks={blocks} config={config} style={productStyle} data={detail}
+                    <DetailBody onSku={chooseSku} previewNodes={sections} sku={editor ? editor.skuLabel : sample ? "冰川蓝 · 12GB+256GB" : undefined} cards={cards} preview blocks={blocks} config={config} style={productStyle} data={detail}
                         activity={activityCard({
                             promotions: isPresale ? promotionList : skuPrice?.promotion ?? [], notes: detail.activityNotes,
                             banner: showBanner && !group && !flash && !discount ? bannerKind(config.priceBanners, product.productId) : undefined,
@@ -391,6 +399,9 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
                 productStock={productStock}
                 type=""
                 detailLoaded={detailLoaded}
+                isPresale={isPresale}
+                productPresale={productPresale}
+                isReservation={[5, 6].includes(Number(product.productType))}
                 cartCount={0}
                 productId={String(product.productId ?? "")}
                 layoutStyle={productStyle}

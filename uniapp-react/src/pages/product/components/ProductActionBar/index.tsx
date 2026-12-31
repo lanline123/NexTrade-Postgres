@@ -1,5 +1,5 @@
 import { rpxToStyleLength } from "@/utils/styleLength";
-import { forwardRef, useImperativeHandle, useMemo } from "react";
+import { useEffect, useState, forwardRef, useImperativeHandle, useMemo } from "react";
 import { Image, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
@@ -216,6 +216,16 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
         });
     };
 
+    const [clock, setClock] = useState(() => Date.now() / 1000);
+    const start = productPresale?.depositStartTime || 0;
+    const end = productPresale?.depositEndTime || 0;
+    useEffect(() => {
+        if (!start && !end) return;
+        setClock(Date.now() / 1000);
+        const timer = setInterval(() => setClock(Date.now() / 1000), 1000);
+        return () => clearInterval(timer);
+    }, [start, end]);
+    const unavailable = productPresale?.saleMode === 2 && (clock < start || (end > 0 && clock >= end));
     useImperativeHandle(ref, () => ({
         /** 购物车入口位置（加购动画飞入终点） */
         getCartPositionRect: () => getRect(".cart-position"),
@@ -346,7 +356,7 @@ const ProductActionBar = forwardRef<ProductActionBarRef, Props>(function Product
                                 </View>
                             ) : (
                                 <>
-                                    {isPresale && productPresale ? (
+                                    {isPresale && unavailable ? <View className="isBuyBtn isBuyBtn--disabled" style={fullBtnStyle as any}>{clock < start ? t("定金支付未开始") : t("定金支付已截止")}</View> : isPresale && productPresale ? (
                                         <View
                                             className="other-products-btn"
                                             style={fullBtnStyle as any}

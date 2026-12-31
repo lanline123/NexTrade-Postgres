@@ -6,6 +6,7 @@ import GalleryPickerModal from './GalleryPickerModal';
 interface ImageUploaderProps {
   value: string[];
   onChange: (next: string[]) => void;
+  addLabel?: string;
   max?: number;
   single?: boolean;
   disabled?: boolean;
@@ -14,6 +15,7 @@ interface ImageUploaderProps {
 export default function ImageUploader({
   value,
   onChange,
+  addLabel,
   max = 9,
   single = false,
   disabled = false,
@@ -122,7 +124,7 @@ export default function ImageUploader({
             onClick={() => setPickerOpen(true)}
           >
             <IconGallery />
-            <span>{t('素材中心')}</span>
+            <span>{t(addLabel || '素材中心')}</span>
           </button>
         )}
       </div>

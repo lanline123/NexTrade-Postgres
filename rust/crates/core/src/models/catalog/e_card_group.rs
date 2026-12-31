@@ -298,6 +298,7 @@ pub struct UpdateFieldDTO {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ECardGroupVO {
+    pub unused_count: Option<i64>,
     pub delivery_type: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub link_url: Option<String>,
@@ -342,6 +343,7 @@ pub fn format_unix_time(secs: Option<i32>) -> String {
 #[must_use]
 pub fn group_to_vo(entity: &ECardGroup) -> ECardGroupVO {
     ECardGroupVO {
+        unused_count: None,
         delivery_type: if entity.link_url.is_some() { "link" } else { "code" }.into(),
         link_url: None,
         group_id: entity.group_id,

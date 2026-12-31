@@ -1,0 +1,309 @@
+// Run from admin-semi with node scripts/verify-product-types.cjs. All API traffic is intercepted.
+const { chromium } = require('playwright-core'),
+  assert = require('node:assert/strict'),
+  path = require('node:path');
+const root = path.resolve(__dirname, '..');
+(async () => {
+  const bundle = await require('esbuild').build({
+    stdin: {
+      resolveDir: root,
+      loader: 'tsx',
+      contents: `
+ import {createRoot} from 'react-dom/client';
+ import Editor from './src/components/ProductFormDrawer';
+ import * as model from './src/components/productEditorModel';
+ import {replaceRoutes} from './src/components/ProductSources';
+ import {saveProduct} from './src/components/saveProduct';
+ import {buyerDraft} from './src/components/ProductLivePreview';
+ import {ruleOf,presaleIssue} from './src/components/PresaleEditor';
+ Object.assign(window,{model,saveProduct,replaceRoutes,buyerDraft,ruleOf,presaleIssue});
+ const app=createRoot(document.getElementById('root'));
+ window.show=(productId)=>app.render(<Editor visible productId={productId} categories={[{id:1,name:'数码'}]} brands={[]} onSaved={()=>window.saved=true} onCancel={()=>{}}/>);
+ window.show();
+ `,
+    },
+    bundle: true,
+    jsx: 'automatic',
+    write: false,
+    outfile: 'editor.js',
+    external: ['/admin/*', '/static/*'],
+    loader: {
+      '.png': 'dataurl',
+      '.jpg': 'dataurl',
+      '.woff': 'dataurl',
+      '.woff2': 'dataurl',
+      '.ttf': 'dataurl',
+      '.svg': 'dataurl',
+      '.gif': 'dataurl',
+    },
+    banner: { js: 'var viteGlob=function(){return {}};' },
+    define: {
+      'import.meta.glob': 'viteGlob',
+      'import.meta.env': '{}',
+      'process.env.NODE_ENV': '"production"',
+    },
+    logLevel: 'error',
+  });
+  const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
+  try {
+    const p = await browser.newPage({ viewport: { width: 1440, height: 940 } });
+    p.setDefaultTimeout(4500);
+    const errors = [],
+      writes = [];
+    p.on('pageerror', (e) => {
+      errors.push(e.message);
+      console.error(e.message.slice(0, 200));
+    });
+    let item = {
+        productId: 42,
+        productType: 3,
+        productName: '音乐会员',
+        categoryId: 1,
+        productPrice: 30,
+        productStock: 0,
+        picUrl: 'a.png',
+        imgList: [{ picUrl: 'a.png' }],
+        productStatus: 1,
+        productList: [],
+      },
+      bindings = [];
+    await p.route('**/*', async (r) => {
+      const req = r.request(),
+        url = new URL(req.url()),
+        u = url.pathname;
+      if (process.env.TEST_H5 && u.startsWith('/mobile/')) {
+        const dir = path.resolve(root, '../uniapp-react/dist'),
+          file = path.resolve(dir, req.isNavigationRequest() ? 'index.html' : u.slice(8));
+        if (file.startsWith(dir + path.sep) && require('node:fs').existsSync(file))
+          return r.fulfill({ path: file });
+      }
+      if (req.isNavigationRequest())
+        return r.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' });
+      if (u.endsWith('a.png'))
+        return r.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#445599"/></svg>',
+        });
+      let data = [];
+      if (u.endsWith('/themeSettings')) data = { themeStyle: '{}' };
+      if (u.endsWith('/product/product/detail')) data = item;
+      if (u.endsWith('/product/product/saleStatus')) data = { saleStatus: 1 };
+      if (u.endsWith('/upstream/bindings')) data = bindings;
+      if (u.endsWith('/eCardGroup/list'))
+        data = {
+          records: [
+            { groupId: 13, groupName: '会员本地月卡', unusedCount: 35, isUse: 1 },
+            { groupId: 14, groupName: '停用卡', unusedCount: 0, isUse: 0 },
+          ],
+          total: 2,
+        };
+      if (u.endsWith('/upstream/sources')) data = [{ id: 11, name: '货源甲' }];
+      if (u.endsWith('/upstream/products'))
+        data = {
+          records: [
+            {
+              id: 52,
+              upstreamProductId: 'U102',
+              sourceId: 11,
+              nameZh: '远程会员',
+              priceUsdt: '2.25',
+              stock: 42,
+              enabled: true,
+            },
+          ],
+          total: 1,
+        };
+      if (u.endsWith('/reservationTpl/list')) data = [{ reservationTplId: 1, templateName: '标准时段' }];
+      if (u.endsWith('/getGiftCardGroups'))
+        data = [
+          {
+            cardGroupsId: 3,
+            cardGroupName: '测试礼品卡',
+            cardType: Number(url.searchParams.get('cardType')),
+          },
+        ];
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON();
+        writes.push({ u, body });
+        if (u.endsWith('/product/update')) item = { ...item, ...body };
+        if (u.endsWith('/binding/save'))
+          bindings.push({ ...body, id: 1, upstreamStock: 35, upstreamName: '会员本地月卡' });
+        if (u.endsWith('/binding/del')) bindings = bindings.filter((b) => b.id !== body.id);
+        if (u.endsWith('/product/batch')) item.productStatus = 1;
+        data = true;
+      }
+      return r.fulfill({ json: { code: 0, data } });
+    });
+    await p.goto('https://shop.recy.cc/admin/editor');
+    for (const f of bundle.outputFiles)
+      if (f.path.endsWith('.css')) await p.addStyleTag({ content: f.text });
+      else if (f.path.endsWith('.js')) await p.addScriptTag({ content: f.text });
+    const tab = (n) => p.locator('.pw-bar nav').getByText(n, { exact: true }).click();
+    await p.waitForSelector('.pw-screen');
+    const results = await p.evaluate(() => {
+      const { emptyValues, validateProduct, productPayload, fromDetail, bindingFromApi } = window.model;
+      const base = {
+        ...emptyValues,
+        productName: '测试商品',
+        categoryId: 1,
+        gallery: ['a.png'],
+        productPrice: 50,
+        productStock: 12,
+        productStatus: 1,
+        remark: '私密备注',
+      };
+      const tests = [];
+      for (let i = 1; i <= 8; i++) {
+        const v = {
+          ...base,
+          productType: i,
+          saleMode: i === 1 ? 2 : 0,
+          virtualSample: '虚拟私密内容',
+          paidContent: [{ type: 'text', html: '付费私密内容' }],
+          reservationTplId: 4,
+          reservationTimes: [{ startTime: '09:00', endTime: '12:00' }],
+          giftCardGroupsId: 3,
+          cardGroupId: i === 3 ? 1 : 0,
+        };
+        const errors = validateProduct(v);
+        if (Object.keys(errors).length) throw Error(i + JSON.stringify(errors));
+        const data = productPayload(v);
+        if (i === 1) {
+          const presaleConfig = { limited: true, depositStartTime: 200, depositEndTime: 100 };
+          if (!window.presaleIssue({ ...v, presaleConfig })) throw Error('invalid deposit dates');
+          presaleConfig.depositEndTime = 300;
+          if (productPayload({ ...v, presaleConfig }).presaleConfig.depositEndTime !== 300)
+            throw Error('deposit dates missing');
+        }
+        if (i === 1 && data.presaleConfig.depositRatio !== 20) throw Error('presale');
+        if (
+          (i === 4) !== !!data.paidContent ||
+          (i === 2) !== !!data.virtualSample ||
+          [5, 6].includes(i) !== !!data.reservationTplId ||
+          [7, 8].includes(i) !== !!data.giftCardGroupsId
+        )
+          throw Error('type leakage ' + i);
+        if (i !== 1 && i !== 7 && (!data.noShipping || data.isLogistics || data.isSupportCod))
+          throw Error('shipping ' + i);
+        const draft = JSON.stringify(window.buyerDraft(v, 0, [], []));
+        if (/私密|costPrice|supplierIds|upstream/.test(draft)) throw Error('preview leak');
+        tests.push(i);
+      }
+      const v = {
+        ...base,
+        productType: 3,
+        cardGroupId: 0,
+        skuType: 2,
+        skuRows: ['月', '季'].map((skuValue, i) => ({
+          key: 's' + i,
+          skuValue,
+          skuPrice: 100,
+          skuStock: 0,
+          isEnabled: 1,
+        })),
+      };
+      const a = { id: 13, local: true, name: '测试', stock: 25 };
+      const edits = window.replaceRoutes(v, v.skuRows, a);
+      const linked = { ...v, ...edits };
+      if (window.model.summary(linked).stock !== 25 || edits.bindings.length !== 2)
+        throw Error('shared inventory');
+      const next = window.replaceRoutes(linked, [v.skuRows[0]], { ...a, id: 20, stock: 10 });
+      if (window.model.summary({ ...linked, ...next }).stock !== 35 || next.bindings.length !== 2)
+        throw Error('replacement');
+      if (
+        !validateProduct(v).bindings ||
+        !validateProduct({
+          ...base,
+          productType: 5,
+          reservationTplId: 3,
+          reservationTimes: [{ startTime: '09:00', endTime: '08:30' }],
+        }).source
+      )
+        throw Error('validation');
+      return tests;
+    });
+    assert.equal(results.length, 8);
+    for (const [i, name] of [
+      [1, '销售设置'],
+      [2, '货源与交付'],
+      [3, '货源与交付'],
+      [4, '付费内容'],
+      [5, '到店预约'],
+      [6, '上门服务'],
+      [7, '实体礼品卡'],
+      [8, '电子礼品卡'],
+    ]) {
+      await tab('商品信息');
+      await p
+        .locator('.pe-types button')
+        .nth(i - 1)
+        .click();
+      await tab(name);
+      if (i === 1) {
+        await p.locator('[data-field=saleMode] button').nth(1).click();
+        await p.getByText('定金预售', { exact: true }).click();
+        await p.locator('.pw-pre input[type=range]').waitFor();
+        await p.getByText('指定时段', { exact: true }).click();
+        const dates = p.locator('.pw-pre input[type=datetime-local]');
+        await dates.nth(0).fill('2031-02-01T10:00');
+        await dates.nth(1).fill('2031-02-03T18:00');
+        assert.equal(await dates.nth(0).inputValue(), '2031-02-01T10:00');
+      }
+      if (i === 3) {
+        await p.getByText('会员本地月卡', { exact: true }).first().waitFor();
+        await tab('价格与库存');
+        await p.locator('.pe-spec-mode').getByText('多规格', { exact: true }).click();
+        await p.locator('.pe-route-add').first().click();
+        await p.locator('.pw-bar nav [aria-current=page]').filter({ hasText: '货源与交付' }).waitFor();
+        await tab('价格与库存');
+        await p.locator('.pe-spec-mode').getByText('单规格', { exact: true }).click();
+      }
+      if (i === 5 || i === 6) await p.locator('[data-section=source] input[type=time]').first().waitFor();
+      if (i >= 7) await p.locator('[data-field=source] .semi-select').first().waitFor();
+      console.log(i, name, 'OK');
+    }
+    await p.evaluate(() => window.show(42));
+    await tab('货源与交付');
+    await p
+      .locator('.scRow')
+      .filter({ hasText: '会员本地月卡' })
+      .getByRole('button', { name: '绑定' })
+      .click();
+    await p.locator('.pw-bar').getByText('保存修改').click();
+    await p.waitForFunction(() => window.saved);
+    assert.equal(writes.find((w) => w.u.endsWith('/binding/save')).body.localGroupId, 13);
+    assert.equal(writes.find((w) => w.u.endsWith('/product/update')).body.productStock, 35);
+    await p.evaluate(() => window.show());
+    await p.locator('.pe-types').waitFor();
+    await p.evaluate(() => window.show(42));
+    await tab('货源与交付');
+    await p.locator('.scRow').getByText('已绑定', { exact: true }).waitFor();
+    await p.locator('.scRow').filter({ hasText: '远程会员' }).getByRole('button', { name: '换绑' }).click();
+    await p.locator('.semi-modal-footer .semi-button-primary').last().click();
+    await p.getByText('撤销', { exact: true }).first().click();
+    await p.locator('.scRow').getByText('已绑定', { exact: true }).waitFor();
+    if (process.env.TEST_H5) {
+      const f = p.frameLocator('.pw-preview iframe').first();
+      await f.getByText('音乐会员', { exact: false }).first().waitFor({ timeout: 10000 });
+      const content = await f.locator('body').innerText();
+      assert(!content.includes('会员本地月卡') && !content.includes('USDT'));
+    }
+    for (const width of [1440, 390]) {
+      await p.setViewportSize({ width, height: 900 });
+      await p.waitForTimeout(300);
+      if (process.env.OUTPUT_DIR)
+        await p.screenshot({ path: path.join(process.env.OUTPUT_DIR, 'supply-' + width + '.png') });
+      assert.equal(
+        await p.locator('.pw-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth + 2),
+        true,
+      );
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS');
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(String(e).slice(0, 850));
+  process.exitCode = 1;
+});

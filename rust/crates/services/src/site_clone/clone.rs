@@ -1150,14 +1150,18 @@ pub(crate) fn build_save_dto(
         }
     }
     ProductSaveDTO {
+        presale_config: None,
+        supplier_ids: None,
+        transparent_pic_url: None,
         product_id: None,
         product_type: p.product_type,
-        sale_mode: Some(p.sale_mode),
+        // 克隆来源不含预售规则，预售商品先作为下架草稿导入。
+        sale_mode: Some(0),
         delivery_mode: Some(p.delivery_mode),
         product_stock: Some(p.product_stock),
         free_shipping: Some(p.free_shipping),
         shop_category_id: None,
-        product_status: Some(if keep_status { p.product_status } else { 0 }),
+        product_status: Some(if keep_status && p.sale_mode == 0 { p.product_status } else { 0 }),
         give_integral: Some(p.give_integral),
         rank_integral: Some(p.rank_integral),
         integral: Some(p.integral),

@@ -24,7 +24,6 @@
 //!   （Java `saveProductGallery` 的 early return）
 //!
 //! **未迁移（刻意不编造，依赖其它域就绪后补齐）**：
-//! - 管理端预售配置 `presaleConfig` 写入
 //! - 供应商、多门店 O2O（`store_product` 覆盖价/库存、`nearestShopId`）
 //! - 秒杀/拼团/限时折扣/批发/积分兑换/周期购/礼品卡/预约/付费内容等
 //!   营销与会员域字段（VO 中保留字段但恒为 `None`）
@@ -374,6 +373,18 @@ impl ProductManageService {
             &attrs,
             &article_ids,
         );
+        if matches!(product.sale_mode, 1 | 2) {
+            if let Some(rule) = self.repos.catalog.product_manage.find_presale(product_id).await? {
+                detail.presale_info = client_presale_info(&rule, product.sale_mode, product.product_price);
+                if let Some(info) = detail.presale_info.as_mut() {
+                    info["depositRatio"] = serde_json::json!(rule.deposit_ratio);
+                    info["depositFixedAmount"] = serde_json::json!(rule.deposit_fixed_amount);
+                    info["deliveryDate"] = serde_json::json!(rule.delivery_date);
+                    info["finalPaymentStartTime"] = serde_json::json!(rule.final_payment_start_time);
+                    info["finalPaymentEndTime"] = serde_json::json!(rule.final_payment_end_time);
+                }
+            }
+        }
         if matches!(product.product_type, Some(5 | 6)) {
             let slots = self.repos.o2o.stock_calendar.find_times(product_id).await?;
             detail.reservation_times = slots.into_iter().map(|slot| serde_json::json!({
@@ -453,7 +464,7 @@ impl ProductManageService {
 
         self.validate_gift_groups(&product, dto).await?;
         let slots = reservation_slots(&product, dto, true)?;
-        let (product_id, sn) = self.repos.catalog.product_manage.insert_product_with_slots(&product, slots).await?;
+        let (product_id, sn) = self.repos.catalog.product_manage.insert_product_with_slots(&product, slots, presale_settings(&product, dto, true)?).await?;
         product.product_sn = sn;
         product.product_id = product_id;
 
@@ -582,7 +593,7 @@ impl ProductManageService {
         self.validate_gift_groups(&db, dto).await?;
         self.validate_card_binding_conflicts(&db, dto).await?;
         let slots = reservation_slots(&db, dto, false)?;
-        let (affected, sn) = self.repos.catalog.product_manage.update_product_with_slots(&db, slots).await?;
+        let (affected, sn) = self.repos.catalog.product_manage.update_product_with_slots(&db, slots, presale_settings(&db, dto, false)?).await?;
         db.product_sn = sn;
         if affected == 0 {
             return Ok(MSG_UPDATE_FAIL.to_string());
@@ -590,6 +601,9 @@ impl ProductManageService {
 
         // 5. 子表
         self.sync_skus(&db, dto.product_list.as_deref()).await?;
+        if !single_spec && matches!(db.product_type, Some(2 | 3)) {
+            self.repos.catalog.upstream_source.summarize_supply_stock(product_id, db.product_stock).await?;
+        }
         self.sync_gallery(&db, dto.img_list.as_deref()).await?;
         self.sync_attributes(&db, dto.attr_list.as_ref()).await?;
         self.sync_videos(&db, dto.product_video_info.as_deref())
@@ -2226,6 +2240,52 @@ fn non_empty(raw: Option<&str>) -> Option<&str> {
 
 // ————————————————————— DTO → 实体 —————————————————————
 
+fn presale_settings<'a>(p: &Product, dto: &'a ProductSaveDTO, create: bool)
+    -> Result<Option<&'a nextrade_core::models::catalog::product_manage::PresaleSettings>> {
+    if p.sale_mode == 0 { return Ok(None); }
+    let Some(r) = dto.presale_config.as_ref() else {
+        if create || dto.sale_mode.is_some() {
+            return Err(Error::biz(400, "请设置预售方式和发货时间"));
+        }
+        return Ok(None);
+    };
+    let valid = |v: Option<i32>| matches!(v, Some(0..=32767));
+    if p.product_type != Some(1) || !matches!(p.sale_mode, 1 | 2) ||
+        !match r.delivery_type {
+            1 => valid(r.delivery_relative_days) && valid(r.delivery_relative_hours),
+            2 => r.delivery_date.unwrap_or(0) > 0,
+            _ => false,
+        } { return Err(Error::biz(400, "请检查预售类型及发货时间")); }
+    if p.sale_mode == 2 {
+        match (r.deposit_start_time, r.deposit_end_time) {
+            (None, None) => {}
+            (Some(start), Some(end)) if start > 0 && start < end &&
+                (r.final_payment_type != Some(2) || r.final_payment_end_time > Some(end)) &&
+                (r.delivery_type != 2 || r.delivery_date.map(|d| d.saturating_add(86399)) >= Some(end)) => {}
+            _ => return Err(Error::biz(400, "请检查定金支付时段与尾款、发货日期")),
+        }
+        let minimum = dto.product_list.iter().flatten().filter(|s| s.is_enabled != Some(0))
+            .filter_map(|s| s.sku_price).min().unwrap_or(p.product_price);
+        let deposit = nextrade_core::models::trade::check::calc_deposit(minimum, r.deposit_type,
+            r.deposit_ratio, r.deposit_fixed_amount, r.is_round_down);
+        if deposit <= Decimal::ZERO || deposit >= minimum ||
+           (r.deposit_type == Some(1) && !matches!(r.deposit_ratio, Some(1..=99))) ||
+           (r.deposit_type == Some(2) && r.deposit_fixed_amount.is_none_or(|a| a.scale() > 2)) {
+            return Err(Error::biz(400, "定金须大于零且低于最低售价"));
+        }
+        let times = match r.final_payment_type {
+            Some(1) => valid(r.final_payment_relative_days) && valid(r.final_payment_duration_days) &&
+                valid(r.final_payment_duration_hours) &&
+                (r.final_payment_duration_days > Some(0) || r.final_payment_duration_hours > Some(0)),
+            Some(2) => r.final_payment_start_time > Some(0) && r.final_payment_end_time > r.final_payment_start_time &&
+                (r.delivery_type != 2 || r.delivery_date.map(|d| d.saturating_add(86399)) >= r.final_payment_start_time),
+            _ => false,
+        };
+        if !times { return Err(Error::biz(400, "请检查尾款支付期限和发货日期")); }
+    }
+    Ok(Some(r))
+}
+
 /// 预约类新建时必须设置时段，部分更新未提交时保留原时段。
 fn reservation_slots<'a>(
     product: &Product,
@@ -2333,7 +2393,21 @@ fn apply_dto_to_product(product: &mut Product, dto: ProductSaveDTO, is_create: b
     set_some!(fixed_shipping_type, dto.fixed_shipping_type);
     set_some!(fixed_shipping_fee, dto.fixed_shipping_fee);
     set_opt!(remark, dto.remark);
-    set_some!(suppliers_id, dto.suppliers_id);
+    if let Some(url) = dto.transparent_pic_url {
+        product.transparent_pic_url = (!url.trim().is_empty()).then(|| url.trim().to_owned());
+    }
+    // New clients submit the full ordered selection, including [] to clear it.
+    // A legacy edit that re-sends the primary must preserve secondary suppliers.
+    if let Some(ids) = dto.supplier_ids {
+        let mut seen = std::collections::HashSet::new();
+        product.supplier_ids = ids.into_iter().filter(|id| *id > 0 && seen.insert(*id)).collect();
+        product.suppliers_id = product.supplier_ids.first().copied();
+    } else if let Some(id) = dto.suppliers_id {
+        if product.suppliers_id != Some(id) {
+            product.suppliers_id = (id > 0).then_some(id);
+            product.supplier_ids = product.suppliers_id.into_iter().collect();
+        }
+    }
     set_opt!(virtual_sales, dto.virtual_sales);
     set_opt!(limit_number, dto.limit_number);
     // 起售量：负数归 0（不限），0/1 不限、>=2 生效
@@ -2769,6 +2843,8 @@ fn to_admin_detail(
         give_integral: p.give_integral,
         rank_integral: p.rank_integral,
         suppliers_id: p.suppliers_id,
+        supplier_ids: p.supplier_ids.clone(),
+        transparent_pic_url: p.transparent_pic_url.clone(),
         virtual_sales: p.virtual_sales,
         limit_number: p.limit_number,
         min_buy_count: p.min_buy_count,
@@ -3090,6 +3166,8 @@ fn client_presale_info(
         "productId": rule.product_id,
         "saleMode": mode,
         "status": rule.status,
+        "depositStartTime": rule.deposit_start_time,
+        "depositEndTime": rule.deposit_end_time,
         "depositType": rule.deposit_type,
         "depositAmount": deposit,
         "isRoundDown": rule.is_round_down,
@@ -3315,6 +3393,11 @@ mod tests {
             status: 1, sale_mode: 2, deposit_type: Some(1), deposit_ratio: Some(20),
             delivery_type: 1, delivery_relative_days: Some(3), ..Default::default()
         };
+        rule.deposit_start_time = Some(100);
+        rule.deposit_end_time = Some(200);
+        assert!(!rule.accepts_deposit(99));
+        assert!(rule.accepts_deposit(100));
+        assert!(!rule.accepts_deposit(200));
         let price = Decimal::from(959);
         let info = client_presale_info(&rule, 2, price).unwrap();
         assert_eq!(serde_json::from_value::<Decimal>(info["depositAmount"].clone()).unwrap(), Decimal::new(1918, 1));
@@ -3371,6 +3454,20 @@ mod tests {
         }];
         let err = enabled_sku_summary(&list).unwrap_err();
         assert!(matches!(err, Error::Biz { msg, .. } if msg == ERR_PRICE_EMPTY));
+    }
+
+    #[test]
+    fn presale_settings_validate_deposit_and_fulfillment() {
+        let p = Product { product_type: Some(1), sale_mode: 2, product_price: Decimal::from(100), ..Default::default() };
+        let mut dto: ProductSaveDTO = serde_json::from_value(serde_json::json!({"saleMode":2,"presaleConfig":{
+            "deliveryType":1,"deliveryRelativeDays":2,"deliveryRelativeHours":0,
+            "depositType":1,"depositRatio":20,"finalPaymentType":1,"finalPaymentRelativeDays":7,
+            "finalPaymentDurationDays":3,"finalPaymentDurationHours":0
+        }})).unwrap();
+        assert!(presale_settings(&p, &dto, true).unwrap().is_some());
+        dto.presale_config.as_mut().unwrap().deposit_ratio = Some(100);
+        assert!(presale_settings(&p, &dto, false).is_err());
+        assert!(presale_settings(&p, &ProductSaveDTO::default(), false).unwrap().is_none());
     }
 
     #[test]
@@ -3688,6 +3785,38 @@ mod tests {
         assert_eq!(p.product_status, 0);
         assert_eq!(p.brand_id, 5);
         assert_eq!(p.check_status, 2);
+    }
+
+    #[test]
+    fn transparent_picture_is_independent_of_gallery_and_legacy_updates() {
+        let mut p = Product::default();
+        apply_dto_to_product(&mut p, ProductSaveDTO {
+            transparent_pic_url: Some("cutout.png".into()), ..Default::default()
+        }, true);
+        apply_dto_to_product(&mut p, ProductSaveDTO::default(), false);
+        assert_eq!(p.transparent_pic_url.as_deref(), Some("cutout.png"));
+        apply_dto_to_product(&mut p, ProductSaveDTO {
+            transparent_pic_url: Some(String::new()), ..Default::default()
+        }, false);
+        assert!(p.transparent_pic_url.is_none());
+    }
+
+    #[test]
+    fn ordered_suppliers_support_legacy_edits_and_explicit_clear() {
+        let mut p = Product::default();
+        apply_dto_to_product(&mut p, ProductSaveDTO {
+            supplier_ids: Some(vec![8, 3, 8, 0]), ..Default::default()
+        }, true);
+        assert_eq!(p.suppliers_id, Some(8));
+        apply_dto_to_product(&mut p, ProductSaveDTO {
+            suppliers_id: Some(8), ..Default::default()
+        }, false);
+        assert_eq!(p.supplier_ids, vec![8, 3]);
+        apply_dto_to_product(&mut p, ProductSaveDTO {
+            supplier_ids: Some(vec![]), ..Default::default()
+        }, false);
+        assert!(p.supplier_ids.is_empty());
+        assert_eq!(p.suppliers_id, None);
     }
 
     #[test]

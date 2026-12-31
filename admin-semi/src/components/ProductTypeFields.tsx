@@ -41,7 +41,7 @@ export function ProductSourceSelect({ formApi, values, existingGroup, productId,
 
   return <Space vertical align="start">
     <Space>
-      <Select filter loading={loading} style={{ width: 320 }} optionList={options}
+      <Select filter loading={loading} style={{ width: "min(320px, 55vw)" }} optionList={options}
         placeholder={t(gift ? (type === 7 ? '请选择实体礼品卡' : '请选择电子礼品卡') : '请选择预约模板')}
         value={values[field] || undefined} onSelect={id => formApi.setValue(field, Number(id))} />
       <Button type="tertiary" disabled={loading} onClick={() => setReload(n => n + 1)}>{t('刷新')}</Button>
@@ -68,7 +68,7 @@ export function ReservationTimes({ formApi, values }: Props) {
       </label>)}
       {slots.length > 1 && <Button type="danger" theme="borderless" onClick={() => set(slots.filter((_, i) => i !== index))}>{t('删除')}</Button>}
     </Space>)}
-    <Space><Button disabled={slots.length >= 10} onClick={() => set([...slots, emptySlot])}>{t('添加时段')}</Button>
+    <Space wrap><Button onClick={()=>set([{startTime:'09:00',endTime:'12:00'},{startTime:'14:00',endTime:'18:00'}])} disabled={slots.some(s=>s.startTime||s.endTime)}>{t('上午 / 下午')}</Button><Button disabled={slots.length >= 10} onClick={() => set([...slots, emptySlot])}>{t('添加时段')}</Button>
       <Text type="tertiary" size="small">{t('最多 10 段，请按时间先后填写，时段不能重叠。')}</Text></Space>
   </Space>;
 }
@@ -86,13 +86,14 @@ export function DeliveryContent({ formApi, values, optional }: Props & { optiona
     <Text strong>{t(paid ? '付费内容详情' : '虚拟商品信息')}{optional ? t('（选填）') : ' *'}</Text>
     <p>{t(paid ? '购买后可见，请将公开介绍填写在下方普通商品详情中。' : '此处填写的内容将在订单详情中展示。')}</p>
     {blocks.map((block, index) => block.type === 'pic' || block.type === 'video'
-      ? <p key={index}>{t('已保留原有媒体')} · {block.pic || block.videoUrl}</p>
+      ? <p key={index}>{t('已保留原有媒体')} · {block.pic || block.videoUrl} <Button onClick={()=>formApi.setValue('paidContent',blocks.filter((_,i)=>i!==index))}>{t('移除')}</Button></p>
       : <RichTextEditor key={index} height={280} value={block.html || ''}
           onChange={html => {
             if (!paid) formApi.setValue('virtualSample', html);
             else formApi.setValue('paidContent', paidBlocks(formApi.getValue('paidContent'))
               .map((b, i) => i === index ? { ...b, type: 'text', html } : b));
           }} />)}
+    {paid&&<Button onClick={()=>formApi.setValue('paidContent',[...blocks,{type:'text',html:''}])}>{t('添加内容段落')}</Button>}
   </div>;
 }
 

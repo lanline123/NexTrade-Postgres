@@ -23,7 +23,7 @@ use nextrade_core::entities::{
     ProductServices, ProductSku, ProductVideo, ShippingTpl, UserRank,
 };
 use nextrade_core::{Error, Result};
-use nextrade_core::models::catalog::product_manage::ReservationSlot;
+use nextrade_core::models::catalog::product_manage::{PresaleSettings, ReservationSlot};
 
 /// 商品列表过滤条件（由 services 层从 `AdminProductListQuery` 归一化后传入）。
 ///
@@ -207,6 +207,7 @@ macro_rules! bind_product_filters {
         q = q.bind($f.max_stock);
         q = q.bind($f.is_new);
         q = q.bind($f.is_new);
+        q = q.bind($f.suppliers_id);
         q = q.bind($f.suppliers_id);
         q = q.bind($f.suppliers_id);
         q = q.bind($f.sale_mode);
@@ -395,7 +396,7 @@ impl ProductManageRepository {
             f.keyword_like.is_some(),
             f.id_list.len(),
         ));
-        where_sql.push_str(" AND is_delete = ? AND (? IS NULL OR shop_id = ?) AND (? IS NULL OR product_status = ?) AND (? IS NULL OR check_status = ?) AND (? IS NULL OR product_id = ?) AND (? IS NULL OR product_type = ?) AND (? IS NULL OR brand_id = ?) AND (? IS NULL OR shop_category_id = ?) AND (? IS NULL OR product_price >= ?) AND (? IS NULL OR product_price <= ?) AND (? IS NULL OR virtual_sales >= ?) AND (? IS NULL OR virtual_sales <= ?) AND (? IS NULL OR add_time >= ?) AND (? IS NULL OR add_time <= ?) AND (? IS NULL OR product_stock >= ?) AND (? IS NULL OR product_stock <= ?) AND (? IS NULL OR is_new = ?) AND (? IS NULL OR suppliers_id = ?) AND (? IS NULL OR sale_mode = ?)");
+        where_sql.push_str(" AND is_delete = ? AND (? IS NULL OR shop_id = ?) AND (? IS NULL OR product_status = ?) AND (? IS NULL OR check_status = ?) AND (? IS NULL OR product_id = ?) AND (? IS NULL OR product_type = ?) AND (? IS NULL OR brand_id = ?) AND (? IS NULL OR shop_category_id = ?) AND (? IS NULL OR product_price >= ?) AND (? IS NULL OR product_price <= ?) AND (? IS NULL OR virtual_sales >= ?) AND (? IS NULL OR virtual_sales <= ?) AND (? IS NULL OR add_time >= ?) AND (? IS NULL OR add_time <= ?) AND (? IS NULL OR product_stock >= ?) AND (? IS NULL OR product_stock <= ?) AND (? IS NULL OR is_new = ?) AND (? IS NULL OR suppliers_id = ? OR supplier_ids @> ARRAY[?]::integer[]) AND (? IS NULL OR sale_mode = ?)");
         where_sql.push_str(&in_clause("category_id", f.category_ids.len()));
         where_sql.push_str(&in_clause("product_type", f.product_types.len()));
         where_sql.push_str(&not_in_clause("product_type", f.exclude_product_types.len()));
@@ -445,10 +446,10 @@ impl ProductManageRepository {
 
     /// 新增商品（全列 INSERT，避免依赖库默认值），返回自增 \"product_id\"。
     pub async fn insert_product(&self, p: &Product) -> Result<i32> {
-        self.insert_product_with_slots(p, None).await.map(|(id, _)| id)
+        self.insert_product_with_slots(p, None, None).await.map(|(id, _)| id)
     }
 
-    pub async fn insert_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>) -> Result<(i32, String)> {
+    pub async fn insert_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>, presale: Option<&PresaleSettings>) -> Result<(i32, String)> {
         let mut tx = self.pool.begin().await.map_err(map_err)?;
         let r: i32 = sqlx::query_scalar(
             "INSERT INTO product (product_name, seo_identification, product_sn, product_tsn, product_stock, product_price, market_price, shipping_tpl_id, product_status, product_type, delivery_mode, sale_mode, category_id, brand_id, shop_id, keywords, shop_category_id, check_status, check_reason, click_count, product_weight, is_promote, is_promote_activity, promote_price, promote_start_date, promote_end_date, seckill_max_num, product_brief, product_desc, pic_url, pic_thumb, pic_original, pic_large, comment_tag, free_shipping, integral, add_time, sort_order, store_sort_order, is_delete, is_best, is_new, is_hot, last_update, remark, give_integral, rank_integral, suppliers_id, virtual_sales, limit_number, product_care, product_related, product_service_ids, is_support_return, is_support_cod, product_video, prepay_price, card_group_id, virtual_sample, paid_content, no_shipping, fixed_shipping_type, fixed_shipping_fee, vendor_product_id, vendor_id, shop_pickup_tpl_id, is_shop_pickup, is_logistics, is_shop_delivery, reservation_tpl_id, cost_price, product_unit, is_need_re_import_vendor_product, gift_card_groups_id, attributes_tpl_id, share_info, delivery_service_fee_type, delivery_service_fee_value, server_service_fee_type, server_service_fee_value) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39, $40, $41, $42, $43, $44, $45, $46, $47, $48, $49, $50, $51, $52, $53, $54, $55, $56, $57, $58, $59, $60, $61, $62, $63, $64, $65, $66, $67, $68, $69, $70, $71, $72, $73, $74, $75, $76, $77, $78, $79, $80) RETURNING product_id",
@@ -541,7 +542,7 @@ impl ProductManageRepository {
         // v5.8.61 体积列：保留旧 INSERT 列清单，插入后补写，避免影响历史字段顺序。
         // 2026-11-15 询价标志同路补写。
         // 2026-11-21 销售渠道可见性（论坛帖 507800）与称重标志/计价单位（迁移 024）同路补写（均为我方新增）。
-        sqlx::query("UPDATE product SET product_volume = $1, is_inquiry = $2, min_buy_count = $3, sale_channel = $4, is_weighing = $5, weigh_unit_grams = $6, seo_title = $7, seo_description = $8 WHERE product_id = $9")
+        sqlx::query("UPDATE product SET product_volume = $1, is_inquiry = $2, min_buy_count = $3, sale_channel = $4, is_weighing = $5, weigh_unit_grams = $6, seo_title = $7, seo_description = $8, supplier_ids = $9, transparent_pic_url = $10 WHERE product_id = $11")
             .bind(p.product_volume)
             .bind(p.is_inquiry)
             .bind(p.min_buy_count)
@@ -550,12 +551,17 @@ impl ProductManageRepository {
             .bind(p.weigh_unit_grams)
             .bind(&p.seo_title)
             .bind(&p.seo_description)
+            .bind(&p.supplier_ids)
+            .bind(&p.transparent_pic_url)
             .bind(product_id)
             .execute(&mut *tx)
             .await
             .map_err(map_err)?;
         if let Some(slots) = slots {
             sync_slots(&mut tx, product_id, p, slots).await?;
+        }
+        if let Some(rule) = presale {
+            sync_presale(&mut tx, product_id, p.sale_mode, rule).await?;
         }
         tx.commit().await.map_err(map_err)?;
         Ok((product_id, sn))
@@ -564,10 +570,10 @@ impl ProductManageRepository {
     /// 全列更新商品（调用方先 \"find_product\" 再按入参合并，
     /// 等价于 Java \"updateById\" 的 \"NOT_NULL\" 字段策略）。
     pub async fn update_product(&self, p: &Product) -> Result<u64> {
-        self.update_product_with_slots(p, None).await.map(|(affected, _)| affected)
+        self.update_product_with_slots(p, None, None).await.map(|(affected, _)| affected)
     }
 
-    pub async fn update_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>) -> Result<(u64, String)> {
+    pub async fn update_product_with_slots(&self, p: &Product, slots: Option<&[ReservationSlot]>, presale: Option<&PresaleSettings>) -> Result<(u64, String)> {
         let mut tx = self.pool.begin().await.map_err(map_err)?;
         let r = sqlx::query(
             "UPDATE product SET product_name = $1, seo_identification = $2, product_sn = $3, product_tsn = $4, product_stock = $5, product_price = $6, market_price = $7, shipping_tpl_id = $8, product_status = $9, product_type = $10, delivery_mode = $11, sale_mode = $12, category_id = $13, brand_id = $14, shop_id = $15, keywords = $16, shop_category_id = $17, check_status = $18, check_reason = $19, click_count = $20, product_weight = $21, is_promote = $22, is_promote_activity = $23, promote_price = $24, promote_start_date = $25, promote_end_date = $26, seckill_max_num = $27, product_brief = $28, product_desc = $29, pic_url = $30, pic_thumb = $31, pic_original = $32, pic_large = $33, comment_tag = $34, free_shipping = $35, integral = $36, add_time = $37, sort_order = $38, store_sort_order = $39, is_delete = $40, is_best = $41, is_new = $42, is_hot = $43, last_update = $44, remark = $45, give_integral = $46, rank_integral = $47, suppliers_id = $48, virtual_sales = $49, limit_number = $50, product_care = $51, product_related = $52, product_service_ids = $53, is_support_return = $54, is_support_cod = $55, product_video = $56, prepay_price = $57, card_group_id = $58, virtual_sample = $59, paid_content = $60, no_shipping = $61, fixed_shipping_type = $62, fixed_shipping_fee = $63, vendor_product_id = $64, vendor_id = $65, shop_pickup_tpl_id = $66, is_shop_pickup = $67, is_logistics = $68, is_shop_delivery = $69, reservation_tpl_id = $70, cost_price = $71, product_unit = $72, is_need_re_import_vendor_product = $73, gift_card_groups_id = $74, attributes_tpl_id = $75, share_info = $76, delivery_service_fee_type = $77, delivery_service_fee_value = $78, server_service_fee_type = $79, server_service_fee_value = $80 WHERE product_id = $81",
@@ -657,7 +663,7 @@ impl ProductManageRepository {
         .await
         .map_err(map_err)?;
         // 2026-11-21 销售渠道可见性（论坛帖 507800）与称重标志/计价单位（迁移 024）同路补写（均为我方新增）。
-        sqlx::query("UPDATE product SET product_volume = $1, is_inquiry = $2, min_buy_count = $3, sale_channel = $4, is_weighing = $5, weigh_unit_grams = $6, seo_title = $7, seo_description = $8 WHERE product_id = $9")
+        sqlx::query("UPDATE product SET product_volume = $1, is_inquiry = $2, min_buy_count = $3, sale_channel = $4, is_weighing = $5, weigh_unit_grams = $6, seo_title = $7, seo_description = $8, supplier_ids = $9, transparent_pic_url = $10 WHERE product_id = $11")
             .bind(p.product_volume)
             .bind(p.is_inquiry)
             .bind(p.min_buy_count)
@@ -666,6 +672,8 @@ impl ProductManageRepository {
             .bind(p.weigh_unit_grams)
             .bind(&p.seo_title)
             .bind(&p.seo_description)
+            .bind(&p.supplier_ids)
+            .bind(&p.transparent_pic_url)
             .bind(p.product_id)
             .execute(&mut *tx)
             .await
@@ -674,6 +682,7 @@ impl ProductManageRepository {
             sync_slots(&mut tx, p.product_id, p, slots).await?;
         }
         let sn = if r.rows_affected() > 0 {
+            if let Some(rule) = presale { sync_presale(&mut tx, p.product_id, p.sale_mode, rule).await?; }
             Self::ensure_product_sn(&mut tx, p.product_id, &p.product_sn).await?
         } else {
             p.product_sn.clone()
@@ -2130,7 +2139,12 @@ impl ProductManageRepository {
     /// 商品预售配置（对应 `ProductPresaleService#getByProductId`）。
     pub async fn find_presale(&self, product_id: i32) -> Result<Option<ProductPresale>> {
         sqlx::query_as::<_, ProductPresale>(
-            "SELECT * FROM product_presale WHERE product_id = $1 LIMIT 1",
+            "SELECT presale_id, product_id, sale_mode::int, deposit_type::int, deposit_ratio::int,
+                is_round_down::int, deposit_fixed_amount, final_payment_type::int,
+                final_payment_relative_days::int, final_payment_duration_days::int, final_payment_duration_hours::int,
+                final_payment_start_time, final_payment_end_time, delivery_type::int, delivery_relative_days::int,
+                delivery_relative_hours::int, delivery_date, deposit_start_time, deposit_end_time, status::int, create_time, update_time
+             FROM product_presale WHERE product_id = $1 LIMIT 1",
         )
         .bind(product_id)
         .fetch_optional(&self.pool)
@@ -2493,4 +2507,32 @@ mod tests {
             "SELECT product_id, category_id, product_type, brand_id FROM product WHERE category_id IN ($1) OR product_type IN ($2) OR product_type NOT IN ($3) OR brand_id IN ($4) OR product_id IN ($5) OR product_id NOT IN ($6)",
         );
     }
+}
+
+async fn sync_presale(conn: &mut sqlx::PgConnection, id: i32, mode: i32, r: &PresaleSettings) -> Result<()> {
+    let now = nextrade_core::time::now_seconds_i32();
+    sqlx::query("INSERT INTO product_presale (product_id, sale_mode, deposit_type, deposit_ratio,
+        deposit_fixed_amount, is_round_down, final_payment_type, final_payment_relative_days,
+        final_payment_duration_days, final_payment_duration_hours, final_payment_start_time,
+        final_payment_end_time, delivery_type, delivery_relative_days, delivery_relative_hours,
+        delivery_date, status, create_time, update_time, deposit_start_time, deposit_end_time)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,1,$17,$17,$18,$19)
+        ON CONFLICT (product_id) DO UPDATE SET sale_mode=excluded.sale_mode, deposit_type=excluded.deposit_type,
+        deposit_ratio=excluded.deposit_ratio, deposit_fixed_amount=excluded.deposit_fixed_amount,
+        is_round_down=excluded.is_round_down, final_payment_type=excluded.final_payment_type,
+        final_payment_relative_days=excluded.final_payment_relative_days,
+        final_payment_duration_days=excluded.final_payment_duration_days,
+        final_payment_duration_hours=excluded.final_payment_duration_hours,
+        final_payment_start_time=excluded.final_payment_start_time, final_payment_end_time=excluded.final_payment_end_time,
+        delivery_type=excluded.delivery_type, delivery_relative_days=excluded.delivery_relative_days,
+        delivery_relative_hours=excluded.delivery_relative_hours, delivery_date=excluded.delivery_date,
+        deposit_start_time=excluded.deposit_start_time, deposit_end_time=excluded.deposit_end_time,
+        status=1, update_time=excluded.update_time")
+        .bind(id).bind(mode).bind(r.deposit_type).bind(r.deposit_ratio).bind(r.deposit_fixed_amount)
+        .bind(r.is_round_down).bind(r.final_payment_type).bind(r.final_payment_relative_days)
+        .bind(r.final_payment_duration_days).bind(r.final_payment_duration_hours)
+        .bind(r.final_payment_start_time).bind(r.final_payment_end_time).bind(r.delivery_type)
+        .bind(r.delivery_relative_days).bind(r.delivery_relative_hours).bind(r.delivery_date)
+        .bind(now).bind(r.deposit_start_time).bind(r.deposit_end_time).execute(conn).await.map_err(map_err)?;
+    Ok(())
 }

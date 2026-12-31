@@ -11,7 +11,7 @@ import { Button, Input, InputNumber, Popconfirm, Popover, Radio, RadioGroup, Sel
 import { useI18n } from '../i18n';
 import { enabledSkus, newSku, summary, type Fields, type UpstreamBindingRow } from './productEditorModel';
 
-export default function ProductSkus({ values, patch, giftGroups = [] }: { giftGroups?: {value:number; label:string}[]; values: Fields; patch: (changes: Fields) => void }) {
+export default function ProductSkus({ values, patch, giftGroups = [], onSupply }: { onSupply?: (key: string) => void; giftGroups?: {value:number; label:string}[]; values: Fields; patch: (changes: Fields) => void }) {
   const { t } = useI18n();
   const skuType = Number(values.skuType || 1);
   /** 卡密商品（类型 3）SKU 级卡券组（2026-12-09 下沉）：选项来自卡券组列表端点。 */
@@ -228,7 +228,7 @@ export default function ProductSkus({ values, patch, giftGroups = [] }: { giftGr
           <Input prefix={<IconSearch />} showClear style={{ width: 172 }} placeholder={t('搜索规格或编码')} value={query} onChange={setQuery} />
           <Select aria-label={t('筛选状态')} style={{ width: 112 }} value={filter} onChange={v => setFilter(String(v))}
             optionList={[{ value: 'all', label: t('全部状态') }, { value: 'enabled', label: t('已启用') }, { value: 'disabled', label: t('已停用') }]} />
-          {hasRoutes && <Button theme="borderless" onClick={() => setOpenSupply('')}>
+          {hasRoutes && <Button theme="borderless" onClick={() => (onSupply || setOpenSupply)('')}>
             {t('默认货源')}{defaults.length ? ' (' + defaults.length + ')' : ''}
           </Button>}
           {hasRoutes && <Button theme="borderless" disabled={groups.length > 1}
@@ -282,7 +282,7 @@ export default function ProductSkus({ values, patch, giftGroups = [] }: { giftGr
                 onChange={id=>update(row,{giftCardGroupsId:Number(id)})} /> : hasRoutes ? <button type="button" className="pe-source-action" aria-haspopup="dialog"
                 aria-label={(row.skuValue || t('当前规格')) + ' · ' + t('配置货源与交付')}
                 title={supply.map(b => b.upstreamName || b.displayName).join(' → ') || t('配置货源与交付')}
-                onClick={() => setOpenSupply(row.key)}>
+                onClick={() => (row.isEnabled && onSupply || setOpenSupply)(row.key)}>
                 {row.cardGroupId ? <span className="pe-route-names">{t('本地卡密')}</span> : supply.length ? <>
                   <span className="pe-route-names">{supply[0].skuKey ? supply[0].upstreamName || supply[0].displayName : t('默认货源')}</span>
                   {supply.length > 1 && <small>+{supply.length - 1}</small>}

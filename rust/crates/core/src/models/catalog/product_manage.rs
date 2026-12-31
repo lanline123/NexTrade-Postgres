@@ -640,7 +640,7 @@ pub struct AdminProductDetailVO {
     pub sale_mode: i32,
     /// 派生：`sale_mode > 0 ? 1 : 0`
     pub product_sale_mode: i32,
-    /// 未迁移：预售信息（依赖 `product_presale` 域）
+    /// 当前启用的预售规则
     pub presale_info: Option<serde_json::Value>,
     pub category_id: i32,
     pub brand_id: i32,
@@ -680,6 +680,8 @@ pub struct AdminProductDetailVO {
     pub give_integral: i32,
     pub rank_integral: i32,
     pub suppliers_id: Option<i32>,
+    pub supplier_ids: Vec<i32>,
+    pub transparent_pic_url: Option<String>,
     pub virtual_sales: i32,
     pub limit_number: i32,
     /// 商品起售量（件）：0/1 不限，>=2 生效
@@ -777,15 +779,37 @@ pub struct ReservationSlot {
     pub end_time: String,
 }
 
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PresaleSettings {
+    pub deposit_start_time: Option<i32>,
+    pub deposit_end_time: Option<i32>,
+    pub deposit_type: Option<i32>,
+    pub deposit_ratio: Option<i32>,
+    pub deposit_fixed_amount: Option<Decimal>,
+    pub is_round_down: Option<i32>,
+    pub final_payment_type: Option<i32>,
+    pub final_payment_relative_days: Option<i32>,
+    pub final_payment_duration_days: Option<i32>,
+    pub final_payment_duration_hours: Option<i32>,
+    pub final_payment_start_time: Option<i32>,
+    pub final_payment_end_time: Option<i32>,
+    pub delivery_type: i32,
+    pub delivery_relative_days: Option<i32>,
+    pub delivery_relative_hours: Option<i32>,
+    pub delivery_date: Option<i32>,
+}
+
 /// 商品创建 / 更新入参（对应 Java `ProductSaveParam`；
 /// `ProductEditParam` 为其空子类，共用本结构）。
 ///
-/// 只包含本切片**会落库**的字段；Java 中其余字段（`presaleConfig` /
+/// 只包含本切片**会落库**的字段；Java 中其余字段（
 /// `suppliersList` / `activityInfo` 等，多为出参或
 /// 依赖其它域）未纳入，见 services 层未迁移说明。
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProductSaveDTO {
+    pub presale_config: Option<PresaleSettings>,
     pub product_id: Option<i32>,
     pub product_type: Option<i32>,
     pub sale_mode: Option<i32>,
@@ -848,6 +872,8 @@ pub struct ProductSaveDTO {
     pub fixed_shipping_fee: Option<Decimal>,
     pub remark: Option<String>,
     pub suppliers_id: Option<i32>,
+    pub supplier_ids: Option<Vec<i32>>,
+    pub transparent_pic_url: Option<String>,
     pub virtual_sales: Option<i32>,
     pub limit_number: Option<i32>,
     /// 商品起售量（件）：0/1 不限，>=2 生效
@@ -1130,7 +1156,7 @@ pub struct ClientProductInfoVO {
     pub delivery_files: Vec<super::product_delivery::DeliveryFileVO>,
     pub prepay_price: Option<Decimal>,
     pub card_product: Option<i32>,
-    /// 未迁移：预售信息（依赖预售域）
+    /// 当前启用的预售规则
     pub presale_info: Option<serde_json::Value>,
     /// 未迁移：销售模式文案
     pub sale_mode_text: Option<String>,

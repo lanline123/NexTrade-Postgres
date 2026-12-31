@@ -521,8 +521,17 @@ impl UpstreamSourceRepository {
                 WHERE b.product_id=$1 AND b.sku_id=s.sku_id AND b.enabled=1)")
                 .bind(product_id).bind(stock).execute(&self.pool).await.map_err(map_err)?;
         }
-        sqlx::query("UPDATE product SET product_stock=COALESCE((SELECT LEAST(SUM(sku_stock),2147483647)::integer
-            FROM product_sku WHERE product_id=$1 AND is_enabled=1 HAVING COUNT(*)>0),$2)
+        self.summarize_supply_stock(product_id, stock).await
+    }
+
+    /// 共用同一组货源的规格只计算一次库存，独立库存按规格累加。
+    pub async fn summarize_supply_stock(&self, product_id: i32, stock: i32) -> Result<()> {
+        sqlx::query("UPDATE product SET product_stock=COALESCE((SELECT LEAST(SUM(available),2147483647)::integer
+            FROM (SELECT MAX(s.sku_stock) AS available FROM product_sku s
+              LEFT JOIN LATERAL (SELECT array_agg(DISTINCT b.upstream_product_id ORDER BY b.upstream_product_id) AS ids
+                FROM product_source_binding b WHERE b.enabled=1 AND b.product_id=s.product_id AND
+                b.sku_id=CASE WHEN EXISTS(SELECT 1 FROM product_source_binding x WHERE x.product_id=s.product_id AND x.sku_id=s.sku_id AND x.enabled=1) THEN s.sku_id ELSE 0 END) src ON true
+              WHERE s.product_id=$1 AND s.is_enabled=1 GROUP BY src.ids, CASE WHEN src.ids IS NULL THEN s.sku_id END) shared_stock),$2)
             WHERE product_id=$1")
             .bind(product_id).bind(stock).execute(&self.pool).await.map_err(map_err)?;
         Ok(())
