@@ -122,6 +122,7 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
         seckillValue = {},
         discountValue = {},
         presaleInfo = null,
+        presaleDeliveryTimeText,
         soldCount = 0,
         isWholesaleMode = false,
         titleColor = "",
@@ -388,8 +389,10 @@ const ProductTitleInfo = forwardRef<ProductTitleInfoRef, Props>(function Product
             {/* 批发态：隐藏零售价与营销标题，价格改由详情页外部 WholesalePriceTable 渲染 */}
             {displayMode !== "share" && !isWholesaleMode && (
                 <PriceBanner
-                    config={displayMode === "price" && !priceOverrideText && !showB2bText && !isPresale &&
-                        !isSubCard && !isCycleBuy && type !== "exchange" ? priceBanners : undefined}
+                    config={(displayMode === "price" || !!isPresale) && !priceOverrideText && !showB2bText &&
+                        !isSubCard && !isCycleBuy && type !== "exchange" ? priceBanners ?? (isPresale ? {} : undefined) : undefined}
+                    presale={isPresale ? presaleInfo : undefined}
+                    deliveryText={presaleDeliveryTimeText}
                     id={productInfo.productId}
                     price={productPrice}
                     original={isGroupon || isSeckill || isDiscount ? productOriginPrice : showMarketPrice ? normalStrikePrice : null}

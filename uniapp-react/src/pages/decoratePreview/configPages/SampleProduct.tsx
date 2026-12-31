@@ -4,7 +4,7 @@ import type { ProductItem } from "@/types/product/product";
 import ProductCouponEntry from "@/pages/product/src/productCouponEntry";
 import { activityCard } from "@/pages/product/src/productCoupon/ActivityCard";
 import PriceBanner from "@/pages/product/PriceBanner";
-import { activityKinds, type PriceBanners } from "../../../../../shared/product-detail/priceBanner";
+import { activityEnabled, activityKinds, type PriceBanners } from "../../../../../shared/product-detail/priceBanner";
 
 const colors = ["冰川蓝", "暮光紫", "青柠绿", "落日橙", "深海蓝"];
 
@@ -108,8 +108,10 @@ export function sampleSections(images: string[]) {
 
 export function SamplePriceBanners({ config }: { config: PriceBanners }) {
     const [endTime] = useState(() => Date.now() + 86400000);
-    return <>{activityKinds.map(kind => config.enabled?.[kind] && <PriceBanner key={kind} config={config} id={0}
+    return <>{activityKinds.map(kind => activityEnabled(config, kind) && <PriceBanner key={kind} config={config} id={0}
         price="2499" original="3299" onSku={() => {}} onCoupon={() => {}}
+        presale={kind === "fullPresale" ? { saleMode: 1 } : kind === "depositPresale" ? { saleMode: 2, depositAmount: 499.8 } : undefined}
+        deliveryText="付全款2天后发货"
         group={kind === "group" ? { grouponPrice: "2499", currentGroupNum: 2, endTime } : undefined}
         flash={kind === "flash" ? { seckillEndTime: endTime } : undefined}
         discount={kind === "discount" ? { discountEndTime: endTime } : undefined}

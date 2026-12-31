@@ -14,6 +14,26 @@ const config: PriceBanners = { regular: "subsidy", enabled: { group: true, flash
 const props = { id: 2, price: 159, original: 199, config, children: "原价格区" };
 
 describe("商品价格栏", () => {
+    it("预售优先，切换规格按分拆款，全款显示发货安排", () => {
+        const view = render(<PriceBanner {...props} group={{ grouponPrice: 99 }} presale={{ saleMode: 2, depositAmount: 31.8 }} />);
+        expect(view.container.textContent).toContain("定金预售¥159¥199定金¥31.80+尾款¥127.20");
+        view.rerender(<PriceBanner {...props} price="88.88" presale={{ saleMode: 2, depositAmount: 10.01 }} />);
+        expect(view.container.textContent).toContain("尾款¥78.87");
+        view.rerender(<PriceBanner {...props} presale={{ saleMode: 1 }} deliveryText="付全款2天后发货" />);
+        expect(view.container.textContent).toContain("全款预售¥159¥199下单付全款付全款2天后发货");
+        expect(view.container.textContent).not.toContain("尾款");
+    });
+
+    it("两个预售样式独立开关、限定商品，定金无效时回退", () => {
+        const cfg: PriceBanners = { enabled: { fullPresale: false }, styles: { depositPresale: { limited: true, productIds: "2", label: "新品预订" } } };
+        expect(bannerKind(cfg, 2, "fullPresale")).toBeUndefined();
+        expect(bannerKind(cfg, 12, "depositPresale")).toBeUndefined();
+        const view = render(<PriceBanner {...props} config={cfg} presale={{ saleMode: 2, depositAmount: 50 }} />);
+        expect(view.container.textContent).toContain("新品预订");
+        view.rerender(<PriceBanner {...props} config={cfg} presale={{ saleMode: 2, depositAmount: 159 }} />);
+        expect(view.container.textContent).toBe("原价格区");
+    });
+
     it("旧配置和未开启的活动继续走原组件，不串用普通商品文案", () => {
         expect(bannerKind(undefined, 2)).toBeUndefined();
         expect(bannerKind({ regular: "trade" }, 2, "group")).toBeUndefined();

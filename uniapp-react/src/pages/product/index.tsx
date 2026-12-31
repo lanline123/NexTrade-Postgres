@@ -630,10 +630,8 @@ export default function ProductIndex() {
         // 预售（SKU 联动定金）
         if ((val as any).depositAmount !== undefined && (val as any).depositAmount !== null && isPresale) {
             setProduct((prev) => {
-                const next = { ...prev } as any;
-                if (!next.presaleInfo) next.presaleInfo = {};
-                next.presaleInfo.depositAmount = Number((val as any).depositAmount);
-                return next;
+                if (!prev.presaleInfo) return prev;
+                return { ...prev, presaleInfo: { ...prev.presaleInfo, depositAmount: Number((val as any).depositAmount) } };
             });
         }
     };
@@ -644,8 +642,12 @@ export default function ProductIndex() {
         if (!info || Number(info.saleMode) !== 2) return "";
 
         if (Number(info.finalPaymentType) === 1) {
-            return info.finalPaymentRelativeDays ? t("付定金{0}天后开始", { 0: info.finalPaymentRelativeDays }) : "";
+            const start = info.finalPaymentRelativeDays ? t("付定金{0}天后开始", { 0: info.finalPaymentRelativeDays }) : t("付定金后即可支付");
+            const duration = (info.finalPaymentDurationDays ? info.finalPaymentDurationDays + t("天") : "") +
+                (info.finalPaymentDurationHours ? info.finalPaymentDurationHours + t("小时") : "");
+            return duration ? start + t("，限") + duration : start;
         }
+        if (info.finalPaymentStartTime && info.finalPaymentEndTime) return info.finalPaymentStartTime + " – " + info.finalPaymentEndTime;
         return info.finalPaymentStartTime ? `${info.finalPaymentStartTime}${t("开始")}` : "";
     }, [productPresale]);
 
@@ -1478,8 +1480,11 @@ export default function ProductIndex() {
                                         activity={pdActivityNode} wholesale={isWholesaleMode} exchange={type === "exchange"}
                                         sku={skuStr ? skuStr + " × " + productNumber : undefined}
                                         onSku={() => onShowSpecification()} onCoupon={() => setShowCoupon(true)}
-                                        delivery={isReservation ? renderReserveCard() : isPresale && deliverTimeText ? (
-                                            <View className="pd-section">{t("发货")} {deliverTimeText}</View>
+                                        delivery={isReservation ? renderReserveCard() : isPresale && (deliverTimeText || paymentTimeText) ? (
+                                            <View className="pd-section">
+                                                {paymentTimeText && <View>{t("尾款")} {paymentTimeText}</View>}
+                                                {deliverTimeText && <View>{t("发货")} {deliverTimeText}</View>}
+                                            </View>
                                         ) : selectableSpecs.length > 0 && selectableSpecs.every(spec => spec.fulfillmentType === "stock") ? (
                                             <View className="pd-section">{t("付款后自动交付")}</View>
                                         ) : null}

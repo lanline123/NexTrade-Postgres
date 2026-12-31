@@ -225,7 +225,11 @@ pub async fn ensure_purchase_allowed_for(
 /// 团购阶梯价键（2026-11-20 裁定三实测补）：`minGrouponPrice` 是团购列表/信息
 /// VO 的最低团购价字段，`groupPrice` 是明细行内嵌的阶梯价 JSON 文本——两者都曾在
 /// 种子数据三腿实测中对匿名明文泄漏（itemList / getGrouponInfo），故整键置 null。
-pub const PRICE_KEYS: [&str; 37] = [
+pub const PRICE_KEYS: [&str; 41] = [
+    "depositAmount",
+    "finalPaymentAmount",
+    "deposit_amount",
+    "final_payment_amount",
     "productPrice",
     "marketPrice",
     "costPrice",
@@ -391,6 +395,15 @@ mod tests {
             purchase_gate_error(access, false),
             Some((400, "请先完成实名认证后再购买"))
         );
+    }
+
+    #[test]
+    fn presale_amounts_follow_price_visibility() {
+        let mut item = serde_json::json!({"presaleInfo":{"saleMode":2,"depositAmount":30},"finalPaymentAmount":90});
+        mask_price_keys(&mut item);
+        assert!(item["presaleInfo"]["depositAmount"].is_null());
+        assert!(item["finalPaymentAmount"].is_null());
+        assert_eq!(item["presaleInfo"]["saleMode"], 2);
     }
 
     #[test]

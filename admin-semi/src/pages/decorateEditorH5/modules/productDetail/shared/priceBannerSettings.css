@@ -14,3 +14,8 @@
 .pd-banner-hint { font-size: 12px; line-height: 1.6; margin: 8px 0 12px; color: var(--semi-color-text-2); }
 .pd-banner-select { font: inherit; font-size: 13px; color: var(--semi-color-text-0); background: var(--semi-color-fill-0); border: 0; border-radius: 5px; max-width: 100%; width: 100%; height: 32px; padding: 0 6px; }
 .pd-banner-reset { color: var(--semi-color-primary); }
+
+.dec-settings-panel .pd-banner-scenes > .ad-tabs.ad-tabs--inline { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.pd-banner-parts { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 8px; }
+.pd-banner-parts span { text-align: left; }
+.pd-banner-parts strong { display: block; font-size: 13px; }

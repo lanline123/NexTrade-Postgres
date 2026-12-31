@@ -79,3 +79,13 @@
         .process-item > * { font-weight: 400; font-size: 23rpx; line-height: 1.5; height: auto; width: auto; white-space: nowrap; }
     }
 }
+
+.pd-price-banner {
+    .pd-presale-full, .pd-presale-split { position: relative; z-index: 1; margin-left: auto; font-size: 22rpx; line-height: 1.5; }
+    .pd-presale-full { text-align: right; max-width: 62%; overflow-wrap: anywhere; }
+    .pd-presale-full > :first-child { display: inline-block; padding: 3rpx 15rpx; border-radius: 30rpx; font-weight: 600; }
+    .pd-presale-full > :nth-child(2) { margin-top: 6rpx; }
+    .pd-presale-split { max-width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 16rpx; padding: 9rpx 20rpx; border-radius: 16rpx; }
+    .pd-presale-split > :not(.pd-presale-plus) { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+    .pd-presale-plus { opacity: .65; font-size: 28rpx; }
+}

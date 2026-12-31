@@ -142,7 +142,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
     const hasBuy = !blocks || blocks.some(b => b.key === "buy" && b.visible);
     const showOffers = blocks?.some(b => (b.key === "coupon" || b.key === "activity") && b.visible);
     const { skuId, setPromotionList, grouponDetail } = detail;
-    const { isPresale } = useProductType({ product, isSubCard: detail.isSubCard });
+    const { isPresale, productPresale } = useProductType({ product, isSubCard: detail.isSubCard });
     const showBanner = !!config.priceBanners && !isPresale && !detail.isSubCard && !detail.isCycleBuy && blocks?.some(b => b.key === "price" && b.visible);
     const [skuPrice, setSkuPrice] = useState<Awaited<ReturnType<typeof getProductSkuDetail>>>();
     const group = useMemo(() => {
@@ -257,7 +257,14 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
     const titleNode = (
         <ProductTitleInfo
             samplePreview={!!sample}
-            priceBanners={showBanner ? config.priceBanners : undefined}
+            priceBanners={showBanner || isPresale ? config.priceBanners : undefined}
+            isPresale={isPresale ? 1 : 0}
+            presaleInfo={productPresale}
+            presaleDeliveryTimeText={productPresale && Number(productPresale.deliveryType) === 1
+                ? (Number(productPresale.saleMode) === 1 ? "付全款" : "付尾款") +
+                    (productPresale.deliveryRelativeDays ? productPresale.deliveryRelativeDays + "天" : "") +
+                    (productPresale.deliveryRelativeHours ? productPresale.deliveryRelativeHours + "小时" : "") + "后发货"
+                : productPresale?.deliveryDate ? productPresale.deliveryDate + "开始发货" : undefined}
             onBannerSku={() => {}}
             isGroupon={group ? 1 : 0}
             grouponValue={group}

@@ -64,3 +64,17 @@ it("商品设置草稿只影响本次预览，关闭销量与评价后可恢复"
     expect(page.container.textContent).toContain("已售");
     expect(page.container.textContent).toContain("商品评价");
 });
+
+it("装修示例按独立开关展示全款与定金预售", () => {
+    const props = { type: "productDetailA1", module: { detailBlocks: makeBlocks(["price"]), priceBanners: {
+        enabled: { fullPresale: true, depositPresale: false }
+    } } };
+    const page = render(<ProductConfigPreview {...props} />);
+    expect(page.container.textContent).toContain("全款预售");
+    expect(page.container.textContent).not.toContain("定金预售");
+    page.rerender(<ProductConfigPreview {...props} module={{ ...props.module, priceBanners: {
+        enabled: { fullPresale: false, depositPresale: true }, styles: { depositPresale: { label: "新品预订" } }
+    } }} />);
+    expect(page.container.textContent).toContain("新品预订");
+    expect(page.container.textContent).not.toContain("全款预售");
+});

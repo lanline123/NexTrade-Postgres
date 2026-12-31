@@ -11,6 +11,8 @@ interface Props {
     id: number;
     price: string | number;
     original?: string | number | null;
+    presale?: { saleMode: number; depositAmount?: number } | null;
+    deliveryText?: string;
     group?: Record<string, any>;
     flash?: Record<string, any>;
     discount?: Record<string, any>;
@@ -27,8 +29,12 @@ function saleClock(time: number) {
     };
 }
 
-export default function PriceBanner({ config, id, price, original, group, flash, discount, onSku, onCoupon, children }: Props) {
-    const activity = group ? "group" : flash ? "flash" : discount ? "discount" : undefined;
+export default function PriceBanner({ config, id, price, original, presale, deliveryText, group, flash, discount, onSku, onCoupon, children }: Props) {
+    const mode = Number(presale?.saleMode);
+    const deposit = Math.round(Number(presale?.depositAmount) * 100);
+    const total = Math.round(Number(price) * 100);
+    if (presale) group = flash = discount = undefined;
+    const activity = mode === 2 ? "depositPresale" : mode === 1 ? "fullPresale" : group ? "group" : flash ? "flash" : discount ? "discount" : undefined;
     const kind = bannerKind(config, id, activity);
     const style = kind && bannerStyle(kind, config);
     const start = activityTime(group?.startTime);
@@ -57,7 +63,8 @@ export default function PriceBanner({ config, id, price, original, group, flash,
     }, [ticking, start, end, launch, kind]);
 
     const amount = group ? group.grouponPrice : price;
-    if (!style || !kind || (kind === "launch" && launch <= now) || amount == null || amount === "" ||
+    if ((presale && (!activity || (mode === 2 && !(deposit > 0 && deposit < total)))) ||
+        !style || !kind || (kind === "launch" && launch <= now) || amount == null || amount === "" ||
         !Number.isFinite(Number(amount)) || Number(amount) < 0 || (group ?? flash ?? discount)?.canJoin === false) {
         return <>{children}</>;
     }
@@ -69,6 +76,9 @@ export default function PriceBanner({ config, id, price, original, group, flash,
     const chip = !activity && !launch && style.label && (style.action === "label" || action);
     const timeLabel = clock ? style.label : start > now ? t("距开始") : t("距结束");
     const main = { fontSize: style.fontSize * 2 + "rpx", fontWeight: "600", color: style.color };
+    const partPrice = (cents: number) => <FormatPrice displayPrice hideZeroDecimals priceData={(cents / 100).toFixed(2)}
+        fontStyle={{ fontSize: "30rpx", fontWeight: "600", color: style.accent }}
+        currencyStyle={{ fontSize: "22rpx", color: style.accent }} decimalsStyle={{ fontSize: "24rpx", color: style.accent }} />;
     return <View className="pd-price-banner">
         <View className="pd-price-band" style={{ background: `linear-gradient(110deg, ${style.start}, ${style.end})`, color: style.color }}>
             <View className="pd-price-main">
@@ -85,6 +95,15 @@ export default function PriceBanner({ config, id, price, original, group, flash,
                     </View>}
                 </View>
             </View>
+            {kind === "depositPresale" && <View className="pd-presale-split" style={{ background: style.button, color: style.accent }}>
+                <View><Text>{t("定金")}</Text>{partPrice(deposit)}</View>
+                <Text className="pd-presale-plus">+</Text>
+                <View><Text>{t("尾款")}</Text>{partPrice(total - deposit)}</View>
+            </View>}
+            {kind === "fullPresale" && <View className="pd-presale-full">
+                <Text style={{ background: style.button, color: style.accent }}>{t("下单付全款")}</Text>
+                {!!deliveryText && <View>{deliveryText}</View>}
+            </View>}
             {chip && <View className="pd-price-chip" style={{ background: style.button, color: style.accent }} onClick={action}>
                 <Text>{t(style.label)}</Text>{action && <Text className="pd-price-arrow">›</Text>}
             </View>}

@@ -24,7 +24,7 @@
 //!   （Java `saveProductGallery` 的 early return）
 //!
 //! **未迁移（刻意不编造，依赖其它域就绪后补齐）**：
-//! - 预售配置 `presaleConfig` / `product_presale` 读写
+//! - 管理端预售配置 `presaleConfig` 写入
 //! - 供应商、多门店 O2O（`store_product` 覆盖价/库存、`nearestShopId`）
 //! - 秒杀/拼团/限时折扣/批发/积分兑换/周期购/礼品卡/预约/付费内容等
 //!   营销与会员域字段（VO 中保留字段但恒为 `None`）
@@ -1314,6 +1314,11 @@ impl ProductManageService {
         };
         let is_buy = resolve_is_buy(user_id, paid_exists);
         let mut item = to_client_info(&product, &inquiry);
+        if matches!(product.sale_mode, 1 | 2) {
+            if let Some(rule) = self.repos.catalog.product_manage.find_presale(product_id).await? {
+                item.presale_info = client_presale_info(&rule, product.sale_mode, product.product_price);
+            }
+        }
         item.is_buy = is_buy;
         item.paid_content = apply_buy_gate(is_buy, item.paid_content);
         // 文件型交付（我方新增）：已购才下发附件列表，与 paid_content 同门；
@@ -3059,6 +3064,48 @@ fn apply_buy_gate(
     }
 }
 
+/// 只展示与当前销售模式一致的启用规则，金额复用下单时的计算。
+fn client_presale_info(
+    rule: &nextrade_core::entities::ProductPresale,
+    mode: i32,
+    price: Decimal,
+) -> Option<serde_json::Value> {
+    if rule.status != 1 || rule.sale_mode != mode || !matches!(mode, 1 | 2) {
+        return None;
+    }
+    let deposit = if mode == 2 {
+        nextrade_core::models::trade::check::calc_deposit(
+            price, rule.deposit_type, rule.deposit_ratio, rule.deposit_fixed_amount, rule.is_round_down,
+        )
+    } else {
+        Decimal::ZERO
+    };
+    let date = |time: Option<i32>, fmt: &str| {
+        time.filter(|t| *t > 0)
+            .map(|t| nextrade_core::time::format_epoch_seconds_with(i64::from(t), fmt))
+            .unwrap_or_default()
+    };
+    Some(serde_json::json!({
+        "presaleId": rule.presale_id,
+        "productId": rule.product_id,
+        "saleMode": mode,
+        "status": rule.status,
+        "depositType": rule.deposit_type,
+        "depositAmount": deposit,
+        "isRoundDown": rule.is_round_down,
+        "finalPaymentType": rule.final_payment_type,
+        "finalPaymentRelativeDays": rule.final_payment_relative_days,
+        "finalPaymentDurationDays": rule.final_payment_duration_days,
+        "finalPaymentDurationHours": rule.final_payment_duration_hours,
+        "finalPaymentStartTime": date(rule.final_payment_start_time, "%Y-%m-%d %H:%M"),
+        "finalPaymentEndTime": date(rule.final_payment_end_time, "%Y-%m-%d %H:%M"),
+        "deliveryType": rule.delivery_type,
+        "deliveryRelativeDays": rule.delivery_relative_days,
+        "deliveryRelativeHours": rule.delivery_relative_hours,
+        "deliveryDate": date(rule.delivery_date, "%Y-%m-%d"),
+    }))
+}
+
 /// 商品实体 → 前台详情主体（对应 Java `ProductInfoDTO` 的可迁移部分）。
 fn to_client_info(p: &Product, inquiry: &InquirySummary) -> ClientProductInfoVO {
     // 虚拟类商品不管理库存，库里常为 0；原版前端用 productStock > 0 判断售罄。
@@ -3260,6 +3307,23 @@ mod tests {
         assert_eq!(resolve_order_column(Some("unknownField")), "product_id");
         assert_eq!(resolve_order_column(None), "product_id");
         assert_eq!(resolve_order_column(Some("  ")), "product_id");
+    }
+
+    #[test]
+    fn presale_detail_uses_active_rule_and_order_amounts() {
+        let mut rule = nextrade_core::entities::ProductPresale {
+            status: 1, sale_mode: 2, deposit_type: Some(1), deposit_ratio: Some(20),
+            delivery_type: 1, delivery_relative_days: Some(3), ..Default::default()
+        };
+        let price = Decimal::from(959);
+        let info = client_presale_info(&rule, 2, price).unwrap();
+        assert_eq!(serde_json::from_value::<Decimal>(info["depositAmount"].clone()).unwrap(), Decimal::new(1918, 1));
+        assert_eq!(info["deliveryRelativeDays"], 3);
+        assert!(client_presale_info(&rule, 1, price).is_none());
+        rule.sale_mode = 1;
+        assert_eq!(client_presale_info(&rule, 1, price).unwrap()["depositAmount"], serde_json::json!(Decimal::ZERO));
+        rule.status = 0;
+        assert!(client_presale_info(&rule, 1, price).is_none());
     }
 
     #[test]

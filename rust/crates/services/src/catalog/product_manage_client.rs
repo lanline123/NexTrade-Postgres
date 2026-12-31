@@ -497,13 +497,13 @@ impl ProductManageClientService {
         });
         // 定金预售（Java saleMode == 2 且有预售行才设置两字段）
         if product.sale_mode == 2 {
-            if self.repo().find_presale(id).await?.is_some() {
-                let deposit = self
-                    .presale_deposit(&PresaleDepositQuery {
-                        product_id: id,
-                        sku_id,
-                    })
-                    .await?;
+            if let Some(rule) = self.repo().find_presale(id).await?
+                .filter(|rule| rule.status == 1 && rule.sale_mode == 2)
+            {
+                let deposit = nextrade_core::models::trade::check::calc_deposit(
+                    final_price, rule.deposit_type, rule.deposit_ratio,
+                    rule.deposit_fixed_amount, rule.is_round_down,
+                );
                 if let Some(obj) = resp.as_object_mut() {
                     obj.insert("depositAmount".into(), serde_json::json!(deposit));
                     obj.insert(
