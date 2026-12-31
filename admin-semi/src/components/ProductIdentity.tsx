@@ -1,3 +1,4 @@
+import { pinyin } from 'pinyin-pro';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Plus, Search, X, ArrowUp, ArrowDown } from 'lucide-react';
 import { useI18n } from '../i18n';
@@ -146,19 +147,41 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
     const previous = history.map((n) => options.find((o) => o.id === n)).filter((o): o is Option => !!o);
     return [...new Set([...matches, ...previous])].filter((o) => o.id !== value).slice(0, 4);
   }, [history, options, value, name]);
+  const [browse, setBrowse] = useState(false),
+    [group, setGroup] = useState('');
+  const index = useMemo(
+    () =>
+      options.map((o) => {
+        const py = pinyin(o.name, { toneType: 'none', type: 'array' });
+        return {
+          option: o,
+          keys: normalize(o.name + py.join('') + py.map((w) => w[0]).join('')),
+          group: kind === 'category' ? o.name.split(' / ')[0] : py[0]?.[0]?.toUpperCase() || '#',
+        };
+      }),
+    [options, kind],
+  );
+  const groups = useMemo(
+    () => [...new Set(index.map((r) => r.group))].sort((a, b) => a.localeCompare(b, 'zh-CN')),
+    [index],
+  );
   const hits = useMemo(() => {
     const q = normalize(query);
+    if (!q && browse && group) return index.filter((x) => x.group === group).map((x) => x.option);
     if (!q) return [...new Set([...suggested, ...options])];
-    return options
-      .filter((o) => normalize(o.name).includes(q) || String(o.id) === q)
+    return index
+      .filter((x) => x.keys.includes(q) || String(x.option.id) === q)
+      .map((x) => x.option)
       .sort(
         (a, b) =>
           Number(normalize(leaf(b.name)).startsWith(q)) - Number(normalize(leaf(a.name)).startsWith(q)),
       );
-  }, [options, suggested, query]);
+  }, [options, suggested, query, index, browse, group]);
   const [limit, setLimit] = useState(60);
   function close() {
     show(false);
+    setBrowse(false);
+    setGroup('');
     search('');
     setCursor(0);
     setLimit(60);
@@ -196,8 +219,8 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
           aria-expanded={open}
           aria-activedescendant={open ? id + '-' + cursor : undefined}
           autoComplete="off"
-          placeholder={open ? t('输入名称或编号') : t('搜索或选择') + label}
-          value={open ? query : selected?.name || (value ? '#' + value : '')}
+          placeholder={t(kind === 'category' ? '搜索类目名称、拼音或编号' : '搜索品牌中英文名、拼音或编号')}
+          value={query}
           onFocus={() => show(true)}
           onClick={() => show(true)}
           onChange={(e) => {
@@ -226,7 +249,31 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
             }
           }}
         />
-        {value ? (
+        <button type="button" aria-label={t('展开') + label} onClick={() => input.current?.focus()}>
+          <ChevronDown size={15} />
+        </button>
+      </div>
+      <button
+        type="button"
+        className="pw-browse"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          if (browse) {
+            close();
+            input.current?.blur();
+          } else {
+            setBrowse(true);
+            input.current?.focus();
+            show(true);
+          }
+        }}
+      >
+        {t(browse ? '收起' : kind === 'category' ? '浏览类目' : '全部品牌')}
+        <ChevronDown size={14} />
+      </button>
+      {value != null && !!value && (
+        <div className="pw-current">
+          <span>{selected?.name || '#' + value}</span>
           <button
             type="button"
             aria-label={t('清除') + label}
@@ -235,14 +282,29 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
               close();
             }}
           >
-            <X size={15} />
+            <X size={14} />
           </button>
-        ) : (
-          <button type="button" aria-label={t('展开') + label} onClick={() => input.current?.focus()}>
-            <ChevronDown size={15} />
-          </button>
-        )}
-      </div>
+        </div>
+      )}
+      {browse && !query && (
+        <div className="pw-index">
+          {groups.map((n) => (
+            <button
+              type="button"
+              key={n}
+              aria-pressed={n === group}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setGroup(group === n ? '' : n);
+                setCursor(0);
+                setLimit(60);
+              }}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
       {open && (
         <div
           role="listbox"
@@ -272,7 +334,7 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
           {!hits.length && <small>{t('未找到匹配项')}</small>}
         </div>
       )}
-      {suggested.length > 0 && (
+      {!value && !open && suggested.length > 0 && (
         <footer>
           {suggested.map((o) => (
             <button type="button" key={o.id} title={o.name} onClick={() => choose(o)}>

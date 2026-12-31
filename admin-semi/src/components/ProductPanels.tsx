@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
 import { Button, Input, Modal, Spin, Toast } from '@douyinfe/semi-ui';
 import {
+  GripVertical,
+  RotateCcw,
+  Truck,
+  Receipt,
+  Headphones,
+  Tag,
   ArrowDown,
   ArrowUp,
   Check,
@@ -21,7 +27,13 @@ import { apiGet } from '../api';
 import { useI18n } from '../i18n';
 import ProductPickerModal, { type ProductRow } from './ProductPickerModal';
 
-export type Entry = { value: number; label: string; description?: string; image?: string };
+export type Entry = {
+  value: number;
+  label: string;
+  description?: string;
+  image?: string;
+  defaultOn?: boolean;
+};
 type Selection = { value: number[]; onChange: (ids: number[]) => void };
 export function Choices({
   value,
@@ -52,25 +64,47 @@ export function Choices({
   );
 }
 
-function Rows({
+export function Rows({
   value,
   onChange,
   options,
   primary = false,
-}: Selection & { options: Entry[]; primary?: boolean }) {
+  service = false,
+}: Selection & { options: Entry[]; primary?: boolean; service?: boolean }) {
   const { t } = useI18n();
+  const drag = useRef<number | null>(null);
   function move(i: number, to: number) {
     const next = [...value];
     next.splice(to, 0, ...next.splice(i, 1));
     onChange(next);
   }
   return (
-    <div className="pw-rows">
+    <div className={'pw-rows' + (service ? ' pw-selected-services' : '')}>
       {value.map((id, i) => {
         const item = options.find((x) => x.value === id);
         return (
-          <div key={id}>
-            <small>{String(i + 1).padStart(2, '0')}</small>
+          <div
+            key={id}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (drag.current !== null) move(drag.current, i);
+              drag.current = null;
+            }}
+          >
+            <span
+              className="pw-grab"
+              draggable
+              title={t('拖动排序')}
+              onDragStart={(e) => {
+                drag.current = i;
+                e.dataTransfer.setData('text/plain', String(id));
+              }}
+              onDragEnd={() => (drag.current = null)}
+            >
+              <GripVertical size={16} />
+            </span>
+            {service && !item?.image && <ServiceIcon label={item?.label || ''} />}
             {item?.image && <img src={item.image} alt="" />}
             <span>
               {item?.label || '#' + id}
@@ -119,6 +153,66 @@ function Rows({
   );
 }
 
+export function ServiceIcon({ label }: { label: string }) {
+  const Icon = /退货|换货/.test(label)
+    ? RotateCcw
+    : /配送|发货|运费/.test(label)
+      ? Truck
+      : /保修|联保/.test(label)
+        ? Store
+        : /发票/.test(label)
+          ? Receipt
+          : /售后|客服/.test(label)
+            ? Headphones
+            : /价格/.test(label)
+              ? Tag
+              : ShieldCheck;
+  return (
+    <i className="pw-svc-icon">
+      <Icon size={18} />
+    </i>
+  );
+}
+export function ServiceLibrary({
+  value,
+  onChange,
+  options,
+  query,
+}: Selection & { options?: Entry[]; query: string }) {
+  const { t } = useI18n();
+  if (!options) return <Spin />;
+  const results = options.filter((x) =>
+    (x.label + ' ' + (x.description || '') + ' ' + x.value)
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <>
+      <div className="pw-catalog pw-library">
+        {results.map((x) => {
+          const checked = value.includes(x.value);
+          return (
+            <button
+              type="button"
+              key={x.value}
+              aria-pressed={checked}
+              onClick={() => onChange(checked ? value.filter((id) => id !== x.value) : [...value, x.value])}
+            >
+              {x.image ? <img src={x.image} alt="" /> : <ServiceIcon label={x.label} />}
+              <span>
+                {x.label}
+                <small>{x.description}</small>
+              </span>
+              {checked ? <Check size={16} /> : <Plus size={16} />}
+            </button>
+          );
+        })}
+      </div>
+      {!results.length && <small>{t(query ? '未找到匹配的服务' : '暂无可选服务')}</small>}
+      <p className="pe-muted">{t('服务说明用于展示承诺。退货与货到付款规则在「销售设置」中单独配置。')}</p>
+    </>
+  );
+}
 export function OrderedSelection({
   value,
   onChange,
@@ -126,12 +220,11 @@ export function OrderedSelection({
   name,
   options,
   loading,
-}: Selection & { kind: 'vendor' | 'service' | 'article'; name: string; options: Entry[]; loading: boolean }) {
+}: Selection & { kind: 'vendor' | 'article'; name: string; options: Entry[]; loading: boolean }) {
   const { t } = useI18n();
   const [query, search] = useState('');
   const [draft, setDraft] = useState<number[]>();
-  const inline = kind === 'service',
-    Icon = inline ? ShieldCheck : kind === 'vendor' ? Store : FileText;
+  const Icon = kind === 'vendor' ? Store : FileText;
   const selected = draft ?? value;
   function toggle(id: number) {
     const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
@@ -139,8 +232,7 @@ export function OrderedSelection({
       Toast.warning(t('最多添加 10 篇文章'));
       return;
     }
-    if (inline) onChange(next);
-    else setDraft(next);
+    setDraft(next);
   }
   const found = options.filter((item) =>
     (item.label + ' ' + item.value).toLowerCase().includes(query.trim().toLowerCase()),
@@ -175,39 +267,33 @@ export function OrderedSelection({
   );
   return (
     <>
-      {inline ? (
-        picker
-      ) : (
-        <>
-          <div className="pe-between">
-            <span className="pe-muted">
-              {t('已选择')} {value.length}
-              {kind === 'article' ? ' / 10' : ''}
-            </span>
-            <Button
-              icon={<Plus size={15} />}
-              onClick={() => {
-                search('');
-                setDraft([...value]);
-              }}
-            >
-              {t('选择') + t(name)}
-            </Button>
-          </div>
-          <Modal
-            width="min(620px,95vw)"
-            title={t('选择') + t(name) + ' · ' + selected.length}
-            visible={!!draft}
-            onCancel={() => setDraft(undefined)}
-            onOk={() => {
-              onChange(selected);
-              setDraft(undefined);
-            }}
-          >
-            {picker}
-          </Modal>
-        </>
-      )}
+      <div className="pe-between">
+        <span className="pe-muted">
+          {t('已选择')} {value.length}
+          {kind === 'article' ? ' / 10' : ''}
+        </span>
+        <Button
+          icon={<Plus size={15} />}
+          onClick={() => {
+            search('');
+            setDraft([...value]);
+          }}
+        >
+          {t('选择') + t(name)}
+        </Button>
+      </div>
+      <Modal
+        width="min(620px,95vw)"
+        title={t('选择') + t(name) + ' · ' + selected.length}
+        visible={!!draft}
+        onCancel={() => setDraft(undefined)}
+        onOk={() => {
+          onChange(selected);
+          setDraft(undefined);
+        }}
+      >
+        {picker}
+      </Modal>
       <Rows value={value} onChange={onChange} primary={kind === 'vendor'} options={options} />
     </>
   );
@@ -331,7 +417,9 @@ export function InternalNote({
       />
       {locked ? (
         <div>
-          <button onClick={() => edit(value)}>{t('修改')}</button>
+          <button className="pw-note-action" onClick={() => edit(value)}>
+            {t('修改')}
+          </button>
         </div>
       ) : (
         <div>
@@ -357,13 +445,14 @@ export function InternalNote({
           {draft !== undefined && <button onClick={() => edit(undefined)}>{t('取消')}</button>}
           <Button
             theme="solid"
+            className="pw-note-action"
             disabled={Array.from(value).length > 255 || value === saved}
             onClick={() => {
               onChange(value);
               edit(undefined);
             }}
           >
-            {t('保存备注')}
+            {t('保存')}
           </Button>
         </div>
       )}

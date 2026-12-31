@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, DatePicker, Modal, Switch } from '@douyinfe/semi-ui';
-import { CalendarClock, CirclePause, CirclePlay, ChevronDown, Check, Clock3, X } from 'lucide-react';
+import { CalendarClock, ChevronDown, Check, Clock3, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import type { Fields } from './productEditorModel';
 
@@ -112,16 +112,15 @@ export default function ProductPublishing({
           {t(listed ? '已上架' : '已下架')}
         </label>
         {!unavailable && (
-          <div role="group" aria-label={t('可售状态')}>
-            <button type="button" aria-pressed={enabled} onClick={() => setMode(1)}>
-              <CirclePlay size={16} />
-              {t('正常销售')}
-            </button>
-            <button type="button" aria-pressed={!enabled} onClick={() => setMode(0)}>
-              <CirclePause size={16} />
-              {t('暂停销售')}
-            </button>
-          </div>
+          <label>
+            <Switch
+              size="small"
+              aria-label={t('可售状态')}
+              checked={enabled}
+              onChange={(next) => setMode(Number(next))}
+            />
+            {t(enabled ? '可售' : '已暂停')}
+          </label>
         )}
       </div>
       {open && !unavailable ? (

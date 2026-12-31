@@ -7,6 +7,7 @@ interface ImageUploaderProps {
   value: string[];
   onChange: (next: string[]) => void;
   addLabel?: string;
+  onAdd?: () => void;
   max?: number;
   single?: boolean;
   disabled?: boolean;
@@ -16,6 +17,7 @@ export default function ImageUploader({
   value,
   onChange,
   addLabel,
+  onAdd,
   max = 9,
   single = false,
   disabled = false,
@@ -121,7 +123,7 @@ export default function ImageUploader({
             type="button"
             disabled={disabled}
             className="image-uploader-add is-gallery"
-            onClick={() => setPickerOpen(true)}
+            onClick={onAdd ?? (() => setPickerOpen(true))}
           >
             <IconGallery />
             <span>{t(addLabel || '素材中心')}</span>

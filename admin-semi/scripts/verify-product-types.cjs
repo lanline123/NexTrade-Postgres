@@ -10,6 +10,8 @@ const root = path.resolve(__dirname, '..');
       loader: 'tsx',
       contents: `
  import {createRoot} from 'react-dom/client';
+ import './src/styles.css';
+ import './src/styles/forms.css';
  import Editor from './src/components/ProductFormDrawer';
  import * as model from './src/components/productEditorModel';
  import {replaceRoutes} from './src/components/ProductSources';
@@ -85,6 +87,21 @@ const root = path.resolve(__dirname, '..');
           body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#445599"/></svg>',
         });
       let data = [];
+      if (u.endsWith('/productServices/list'))
+        data = [
+          {
+            productServiceId: 1,
+            productServiceName: '正品保障',
+            productServiceDesc: '支持核验',
+            defaultOn: 1,
+          },
+          {
+            productServiceId: 2,
+            productServiceName: '极速发货',
+            productServiceDesc: '快速出库',
+            defaultOn: 0,
+          },
+        ];
       if (u.endsWith('/themeSettings')) data = { themeStyle: '{}' };
       if (u.endsWith('/product/product/detail')) data = item;
       if (u.endsWith('/product/product/saleStatus')) data = { saleStatus: 1 };
@@ -223,6 +240,30 @@ const root = path.resolve(__dirname, '..');
       return tests;
     });
     assert.equal(results.length, 8);
+    await p.getByRole('combobox', { name: '商品类目' }).fill('shuma');
+    await p.locator('.pw-results button').first().click();
+    await tab('服务说明');
+    await p.getByText('恢复默认', { exact: true }).click();
+    assert.equal(await p.locator('.pw-selected-services>div').count(), 1);
+    await p.getByPlaceholder('查找服务').fill('出库');
+    await p.locator('.pw-library button').click();
+    assert.equal(await p.locator('.pw-selected-services>div').count(), 2);
+    if (process.env.TEST_H5) {
+      const frame = p.frameLocator('.pw-preview iframe').first();
+      await frame.getByText('极速发货', { exact: true }).first().waitFor({ timeout: 15000 });
+      await p.getByText('查看买家弹层', { exact: true }).click();
+      await frame.locator('.product-service-close').first().click();
+    }
+    await tab('商品详情');
+    await p.getByRole('button', { name: '添加文字', exact: true }).click();
+    await p.locator('.pw-writing textarea').fill('示例正文');
+    await p.getByText('缩略排序', { exact: true }).click();
+    await p.locator('.pw-thumb').first().click();
+    await p.locator('.pw-gap button').first().click();
+    await p.getByText('插入文字', { exact: true }).click();
+    assert.equal(await p.locator('.pw-writing').count(), 2);
+    await p.locator('.pw-undo').click();
+    assert.equal(await p.locator('.pw-writing').count(), 1);
     for (const [i, name] of [
       [1, '销售设置'],
       [2, '货源与交付'],
@@ -234,6 +275,7 @@ const root = path.resolve(__dirname, '..');
       [8, '电子礼品卡'],
     ]) {
       await tab('商品信息');
+      await p.locator('.pw-kind').click();
       await p
         .locator('.pe-types button')
         .nth(i - 1)
@@ -274,7 +316,7 @@ const root = path.resolve(__dirname, '..');
     assert.equal(writes.find((w) => w.u.endsWith('/binding/save')).body.localGroupId, 13);
     assert.equal(writes.find((w) => w.u.endsWith('/product/update')).body.productStock, 35);
     await p.evaluate(() => window.show());
-    await p.locator('.pe-types').waitFor();
+    await p.locator('.pw-kind').waitFor();
     await p.evaluate(() => window.show(42));
     await tab('货源与交付');
     await p.locator('.scRow').getByText('已绑定', { exact: true }).waitFor();

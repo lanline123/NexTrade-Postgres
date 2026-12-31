@@ -17,6 +17,13 @@ import {
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
+  Blocks,
+  Eye,
+  RotateCcw,
+  ChevronDown,
+  Diamond,
+  Sparkles,
+  Flame,
   Boxes,
   Package,
   FileText,
@@ -37,6 +44,8 @@ import {
 import {
   Choices,
   OrderedSelection,
+  Rows,
+  ServiceLibrary,
   RelatedProducts,
   InternalNote,
   DeliveryArt,
@@ -68,20 +77,23 @@ import {
   coveredBySupply,
   emptyValues,
   fromDetail,
+  summary,
   hasSupply,
   validateProduct,
   type Fields,
   type UpstreamBindingRow,
 } from './productEditorModel';
 import { saveProduct, type SavedProduct } from './saveProduct';
+import GalleryPickerModal from './GalleryPickerModal';
+import { uploadGalleryFile } from './galleryUpload';
 import './ProductEditor.css';
 import './ProductWorkspace.css';
 
 const standardTabs = [
-  { id: 'basic', label: '商品信息', icon: Package, sections: ['basic', 'media'] },
+  { id: 'basic', label: '商品信息', icon: Package, sections: ['basic', 'classify', 'media', 'overview'] },
   { id: 'price', label: '价格与库存', icon: Boxes, sections: ['price'] },
   { id: 'detail', label: '商品详情', icon: FileText, sections: ['detail', 'parameters'] },
-  { id: 'service', label: '服务说明', icon: ShieldCheck, sections: ['service'] },
+  { id: 'service', label: '服务说明', icon: ShieldCheck, sections: ['service', 'library'] },
   { id: 'related', label: '推荐与关联', icon: Link2, sections: ['recommend', 'related', 'articles'] },
   {
     id: 'sales',
@@ -92,6 +104,8 @@ const standardTabs = [
   { id: 'seo', label: '搜索与备注', icon: Search, sections: ['seo', 'note'] },
 ];
 const icons: Record<string, typeof Package> = {
+  library: Blocks,
+  overview: Boxes,
   media: Tags,
   parameters: ClipboardList,
   shipping: Truck,
@@ -148,6 +162,7 @@ function useOptions() {
           setOptions((o) => ({
             ...o,
             [field]: rows.map((r) => ({
+              defaultOn: Number(r.defaultOn) === 1,
               description: r.productServiceDesc,
               image: r.icoImg,
               label: r[label] || r.shipping_tpl_name || r.name || String(r[id]),
@@ -194,12 +209,21 @@ function ProductEditor({
   const [pending, setPending] = useState<SavedProduct>();
   const [failure, setFailure] = useState('');
   const [erase, setErase] = useState(false);
+  const [request, navigate] = useState<{ target: string; index?: number }>();
+  const [serviceQuery, searchServices] = useState('');
+  const [typesOpen, toggleTypes] = useState(false);
+  const [moreOpen, toggleMore] = useState(false);
   const [active, setActive] = useState('basic');
   const [expanded, setExpanded] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [detailBusy, setUploading] = useState(false);
+  const [galleryBusy, uploadGallery] = useState(false);
+  const [chooseGallery, openGallery] = useState(false);
+  const galleryFile = useRef<HTMLInputElement>(null);
+  const uploading = detailBusy || galleryBusy;
   const [visited, setVisited] = useState(new Set(['basic']));
   const activate = (id: string) => {
     setActive(id);
+    toggleTypes(false);
     setVisited((prev) => new Set([...prev, id]));
     scroller.current?.scrollTo(0, 0);
   };
@@ -290,6 +314,7 @@ function ProductEditor({
   const [noteDraft, editNote] = useState<string>();
   const [requestedSource, requestSource] = useState<{ key: string }>();
   const [trial, focus] = useState<string>();
+  const [priceTrial, tryPrice] = useState<string>();
   const special = [
     '',
     '',
@@ -303,7 +328,7 @@ function ProductEditor({
   ][type];
   const tabs = [...standardTabs];
   if (special)
-    tabs.splice(2, 0, {
+    tabs.splice(type === 4 ? 3 : 2, 0, {
       id: 'fulfill',
       label: special,
       icon: type >= 5 ? ClipboardList : FileDown,
@@ -327,7 +352,7 @@ function ProductEditor({
   const close = () => {
     if (saving) return;
     if (uploading) {
-      Toast.info(t('请等待详情图片上传完成'));
+      Toast.info(t('请等待图片上传完成'));
       return;
     }
     if (!dirty) return onCancel();
@@ -340,6 +365,7 @@ function ProductEditor({
     });
   };
   const firstError = () => {
+    toggleMore(true);
     const key = Object.keys(validateProduct(v))[0];
     activate(errorTabs[key] || 'basic');
     requestAnimationFrame(() => {
@@ -425,8 +451,15 @@ function ProductEditor({
       <Input
         aria-label={t(label)}
         placeholder={t(placeholder || label)}
-        showClear
         maxLength={max}
+        showClear={true}
+        suffix={
+          max ? (
+            <small className="pe-muted">
+              {String(v[key] || '').length} / {max}　
+            </small>
+          ) : undefined
+        }
         value={v[key] ?? ''}
         onChange={(value) => set(key, value)}
       />,
@@ -473,6 +506,31 @@ function ProductEditor({
       {t(label)}
     </label>
   );
+  async function addGallery(files: File[]) {
+    if (!files.length || galleryBusy) return;
+    if (isDemo()) {
+      Toast.warning(t('演示模式不支持上传'));
+      return;
+    }
+    const free = 9 - v.gallery.length;
+    if (files.length > free) Toast.info(t('商品图片最多 9 张'));
+    uploadGallery(true);
+    const added: string[] = [];
+    try {
+      for (const file of files.slice(0, free)) {
+        try {
+          const url = await uploadGalleryFile(file, false);
+          if (!url) throw new Error();
+          added.push(url);
+        } catch {
+          Toast.error(file.name + ' · ' + t('上传失败'));
+        }
+      }
+      if (added.length) set('gallery', [...v.gallery, ...added]);
+    } finally {
+      uploadGallery(false);
+    }
+  }
   const parameters = v.parameters as Fields[];
   const sections: { id: string; title: string; body: ReactNode; note?: string }[] = [];
   const section = (id: string, title: string, body: ReactNode, note?: string) =>
@@ -485,22 +543,56 @@ function ProductEditor({
       <div className="pe-span-3 pw-media">
         <div className="pw-gallery">
           <div className="pe-label">
-            {t('商品图片')} <b>*</b>
+            {t('商品图片')} <b>*</b> <small>{v.gallery.length} / 9</small>
+            {v.gallery.length > 0 && (
+              <Button size="small" theme="borderless" disabled={galleryBusy} onClick={() => setErase(true)}>
+                {t('AI智能消除')}
+              </Button>
+            )}
+            <Button
+              theme="borderless"
+              size="small"
+              disabled={v.gallery.length >= 9 || galleryBusy}
+              onClick={() => openGallery(true)}
+            >
+              {t('从素材中心选择')}
+            </Button>
           </div>
           {field(
             'gallery',
             '',
             <>
+              <input
+                ref={galleryFile}
+                hidden
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
+                onChange={(e) => {
+                  void addGallery(Array.from(e.target.files || []));
+                  e.target.value = '';
+                }}
+              />
+              {chooseGallery && (
+                <GalleryPickerModal
+                  visible
+                  multiple
+                  limit={9 - v.gallery.length}
+                  onCancel={() => openGallery(false)}
+                  onConfirm={(urls) => {
+                    set('gallery', [...v.gallery, ...urls].slice(0, 9));
+                    openGallery(false);
+                  }}
+                />
+              )}
               <ImageUploader
-                addLabel="添加图片"
+                disabled={galleryBusy}
+                onAdd={() => galleryFile.current?.click()}
+                addLabel={galleryBusy ? '上传中' : '上传图片'}
                 value={v.gallery}
                 onChange={(urls) => set('gallery', urls)}
               />
-              {v.gallery.length > 0 && (
-                <Button size="small" onClick={() => setErase(true)}>
-                  {t('AI智能消除')}
-                </Button>
-              )}
+
               {erase && (
                 <AiEraseModal
                   visible
@@ -532,7 +624,7 @@ function ProductEditor({
           <div>
             <div className="pe-label">{t('商品视频')}</div>
             <ProductVideoField
-              addLabel="添加视频"
+              addLabel="素材中心"
               value={v.productVideo}
               onChange={(url) => set('productVideo', url)}
             />
@@ -540,85 +632,92 @@ function ProductEditor({
           </div>
         </div>
       </div>
-      {input('productName', '商品名称', '请输入商品名称', 3, 200, true)}
+      {input('productName', '商品名称', '填写商品名称，建议包含品牌和型号', 3, 200, true)}
       {field(
         'brief',
         '商品卖点',
         <SellingPoints value={v.productBrief} onChange={(text) => set('productBrief', text)} />,
         3,
       )}
-      <div className="pe-span-3 pw-classify">
-        {field(
-          'categoryId',
-          '商品类目',
-          <QuickChoice
-            options={categories}
-            name={v.productName}
-            kind="category"
-            value={v.categoryId}
-            onChange={(id) => set('categoryId', id)}
-          />,
-          1,
-          true,
-        )}
-        {field(
-          'brandId',
-          '商品品牌',
-          <QuickChoice
-            options={brands}
-            name={v.productName}
-            kind="brand"
-            value={v.brandId}
-            onChange={(id) => set('brandId', id)}
-          />,
-        )}
-      </div>
     </>,
   );
   section(
+    'classify',
+    '类目与品牌',
+    <div className="pe-span-3 pw-classify">
+      {field(
+        'categoryId',
+        '商品类目',
+        <QuickChoice
+          options={categories}
+          name={v.productName}
+          kind="category"
+          value={v.categoryId}
+          onChange={(id) => set('categoryId', id)}
+        />,
+        1,
+        true,
+      )}
+      {field(
+        'brandId',
+        '商品品牌',
+        <QuickChoice
+          options={brands}
+          name={v.productName}
+          kind="brand"
+          value={v.brandId}
+          onChange={(id) => set('brandId', id)}
+        />,
+      )}
+    </div>,
+  );
+  const typeSelector =
+    !productId &&
+    field(
+      'type',
+      '商品类型',
+      <ProductTypeSelector
+        value={type}
+        onChange={(next) => {
+          toggleTypes(false);
+          if (next === type) return;
+          const change = () => {
+            const skuRows = v.skuRows
+              .filter((r: Fields) => !r.fromPicker)
+              .map((r: Fields) => ({ ...r, cardGroupId: 0, giftCardGroupsId: 0 }));
+            focus(undefined);
+            requestSource(undefined);
+            tryPrice(undefined);
+            patch({
+              productType: next,
+              giftCardGroupsId: undefined,
+              cardGroupId: 0,
+              saleMode: 0,
+              reservationTplId: undefined,
+              reservationTimes: [],
+              skuType: skuRows.length ? v.skuType : 1,
+              bindings: [],
+              supplyTarget: undefined,
+              skuRows,
+              matrix: readMatrix(skuRows, v.matrix ? specAttributes(v.matrix) : v.attrList?.spe),
+            });
+          };
+          if (v.bindings.length)
+            Modal.confirm({
+              title: t('切换类型将移除待绑定的货源及其生成的规格，继续吗？'),
+              onOk: change,
+            });
+          else change();
+        }}
+      />,
+      3,
+      true,
+      '保存后不能更改商品类型',
+    );
+  section(
     'media',
-    '类型与编码',
+    '编码、条码与更多信息',
     <>
-      {!productId &&
-        field(
-          'type',
-          '商品类型',
-          <ProductTypeSelector
-            value={type}
-            onChange={(next) => {
-              if (next === type) return;
-              const change = () => {
-                const skuRows = v.skuRows
-                  .filter((r: Fields) => !r.fromPicker)
-                  .map((r: Fields) => ({ ...r, cardGroupId: 0, giftCardGroupsId: 0 }));
-                focus(undefined);
-                requestSource(undefined);
-                patch({
-                  productType: next,
-                  giftCardGroupsId: undefined,
-                  cardGroupId: 0,
-                  saleMode: 0,
-                  reservationTplId: undefined,
-                  reservationTimes: [],
-                  skuType: skuRows.length ? v.skuType : 1,
-                  bindings: [],
-                  supplyTarget: undefined,
-                  skuRows,
-                  matrix: readMatrix(skuRows, v.matrix ? specAttributes(v.matrix) : v.attrList?.spe),
-                });
-              };
-              if (v.bindings.length)
-                Modal.confirm({
-                  title: t('切换类型将移除待绑定的货源及其生成的规格，继续吗？'),
-                  onOk: change,
-                });
-              else change();
-            }}
-          />,
-          3,
-          true,
-          '保存后不能更改商品类型',
-        )}
       {select('shopCategoryId', '店铺商品分类')}
       {input('productSn', '商品编码', '新建时留空自动生成，编辑时留空保留原编码')}
       {field(
@@ -647,6 +746,23 @@ function ProductEditor({
     </>,
   );
 
+  const totals = summary(v);
+  section(
+    'overview',
+    '价格与库存',
+    <div className="pw-summary pe-span-3">
+      <span>{t(single ? '单规格' : '多规格')}</span>
+      <span>
+        {t('售价')} <b>¥{totals.price}</b>
+      </span>
+      <span>
+        {t('库存合计')} <b>{[5, 6].includes(type) ? t('按预约') : totals.stock}</b>
+      </span>
+      <Button theme="borderless" onClick={() => activate('price')}>
+        {t('管理规格')} →
+      </Button>
+    </div>,
+  );
   if (type >= 5)
     section(
       'source',
@@ -705,6 +821,8 @@ function ProductEditor({
           values={v}
           patch={patch}
           giftGroups={giftGroups}
+          onTrial={tryPrice}
+          trial={priceTrial}
           onSupply={(key) => {
             requestSource({ key });
             activate('fulfill');
@@ -768,6 +886,7 @@ function ProductEditor({
       'productDesc',
       '',
       <ProductStory
+        onFocusBlock={(index) => navigate({ target: 'paragraph', index })}
         value={v.productDesc}
         gallery={v.gallery}
         onChange={(html) => set('productDesc', html)}
@@ -823,7 +942,7 @@ function ProductEditor({
     </>,
   );
 
-  const ordered = (key: string, name: string, kind: 'service' | 'vendor' | 'article', choices?: Entry[]) =>
+  const ordered = (key: string, name: string, kind: 'vendor' | 'article', choices?: Entry[]) =>
     field(
       key,
       '',
@@ -837,40 +956,74 @@ function ProductEditor({
       />,
       3,
     );
+  const services = options.productServiceIds;
   section(
     'service',
     '服务说明',
-    ordered('productServiceIds', '服务', 'service', options.productServiceIds),
-    '按选中顺序展示给买家',
+    field(
+      'productServiceIds',
+      '',
+      v.productServiceIds.length ? (
+        <Rows
+          service
+          value={v.productServiceIds}
+          options={services || []}
+          onChange={(ids) => set('productServiceIds', ids)}
+        />
+      ) : (
+        <div className="pe-empty">{t('从下方选取服务，买家可在详情页查看说明。')}</div>
+      ),
+      3,
+    ),
+  );
+  section(
+    'library',
+    '服务库',
+    field(
+      'library',
+      '',
+      <ServiceLibrary
+        query={serviceQuery}
+        value={v.productServiceIds}
+        options={services}
+        onChange={(ids) => set('productServiceIds', ids)}
+      />,
+      3,
+    ),
   );
   section(
     'recommend',
-    '推荐展示',
+    '推荐标签',
     <>
       {field(
         'recommend',
-        '推荐标签',
+        '',
         <div className="pw-flags">
           {[
             ['isBest', '精品', '精选商品'],
             ['isNew', '新品', '新上架商品'],
             ['isHot', '热销', '人气商品'],
-          ].map(([key, title, desc]) => (
-            <button type="button" key={key} aria-pressed={!!v[key]} onClick={() => set(key, !v[key])}>
-              <span>{t(title)}</span>
-              <small>{t(desc)}</small>
-              {!!v[key] && <Check size={16} />}
-            </button>
-          ))}
+          ].map(([key, title, desc], i) => {
+            const I = [Diamond, Sparkles, Flame][i];
+            return (
+              <button type="button" key={key} aria-pressed={!!v[key]} onClick={() => set(key, !v[key])}>
+                <i title={t(desc)}>
+                  <I size={19} />
+                </i>
+                <span>{t(title)}</span>
+                {!!v[key] && <Check size={16} />}
+              </button>
+            );
+          })}
         </div>,
-        2,
+        3,
       )}
       {number('virtualSales', '显示销量')}
     </>,
   );
   section(
     'related',
-    '相关商品',
+    '关联商品',
     field(
       'related',
       '',
@@ -917,11 +1070,11 @@ function ProductEditor({
   if (physical)
     section(
       'shipping',
-      '配送与售后',
+      '配送方式',
       <>
         {field(
           'shipping',
-          '配送方式',
+          '',
           <>
             {type === 1 && toggle('noShipping', '无需配送')}
             {(!v.noShipping || type === 7) && (
@@ -1070,7 +1223,7 @@ function ProductEditor({
       aria-label={t(productId ? '编辑商品' : '新增商品')}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !document.querySelector('.semi-modal-wrap,.semi-sidesheet'))
-          expanded ? setExpanded(false) : close();
+          expanded ? setExpanded(false) : typesOpen ? toggleTypes(false) : close();
       }}
     >
       <header className="pw-bar">
@@ -1090,7 +1243,7 @@ function ProductEditor({
         <button className="pw-mobile" title={t('商城预览')} onClick={() => setExpanded(true)}>
           <Smartphone size={18} />
         </button>
-        <label className="pe-toggle">
+        <label className="pe-toggle" hidden={active === 'sales'}>
           <Switch
             size="small"
             checked={!!v.productStatus}
@@ -1170,6 +1323,69 @@ function ProductEditor({
                     <header>
                       <Icon size={18} />
                       <h3>{t(s.title)}</h3>
+                      {s.id === 'basic' && !productId && (
+                        <Button
+                          className="pw-kind"
+                          type="tertiary"
+                          aria-expanded={typesOpen}
+                          onClick={() => toggleTypes(!typesOpen)}
+                        >
+                          {t(productTypeLabels[type])}
+                          <ChevronDown size={14} />
+                        </Button>
+                      )}
+                      {s.id === 'media' && (
+                        <button
+                          type="button"
+                          className="pw-fold"
+                          aria-expanded={moreOpen}
+                          aria-label={t('编码、条码与更多信息')}
+                          onClick={() => toggleMore(!moreOpen)}
+                        >
+                          <ChevronDown size={16} />
+                        </button>
+                      )}
+                      {s.id === 'service' && (
+                        <>
+                          <small className="pe-muted">
+                            {t('已选')} {v.productServiceIds.length} {t('项')}
+                          </small>
+                          <Button
+                            disabled={!v.productServiceIds.length}
+                            icon={<Eye size={16} />}
+                            onClick={() => {
+                              if (window.innerWidth <= 980) setExpanded(true);
+                              navigate({ target: 'services' });
+                            }}
+                          >
+                            {t('查看买家弹层')}
+                          </Button>
+                        </>
+                      )}
+                      {s.id === 'library' && (
+                        <div className="pw-lib-actions">
+                          <Input
+                            prefix={<Search size={15} />}
+                            showClear
+                            placeholder={t('查找服务')}
+                            value={serviceQuery}
+                            onChange={searchServices}
+                          />
+                          <Button
+                            theme="borderless"
+                            disabled={!services?.length}
+                            icon={<RotateCcw size={14} />}
+                            onClick={() =>
+                              set(
+                                'productServiceIds',
+                                services?.filter((x) => x.defaultOn).map((x) => x.value) || [],
+                              )
+                            }
+                          >
+                            {t('恢复默认')}
+                          </Button>
+                        </div>
+                      )}
                       {s.note && <span className="pe-muted">{t(s.note)}</span>}
                       {s.id === 'basic' && productId && (
                         <Tag>
@@ -1177,14 +1393,20 @@ function ProductEditor({
                         </Tag>
                       )}
                     </header>
-                    <div className="pe-grid">{s.body}</div>
+                    {s.id === 'basic' && typesOpen && <div className="pw-kind-picker">{typeSelector}</div>}
+                    <div className="pe-grid" hidden={s.id === 'media' && !moreOpen}>
+                      {s.body}
+                    </div>
                   </section>
                 );
               })}
             </div>
           </main>
           <ProductLivePreview
-            focusKey={active === 'fulfill' || active === 'sales' ? trial : undefined}
+            request={request}
+            focusKey={
+              active === 'price' ? priceTrial : ['fulfill', 'sales'].includes(active) ? trial : undefined
+            }
             v={v}
             productId={productId}
             services={options.productServiceIds}

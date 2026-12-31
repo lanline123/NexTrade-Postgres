@@ -6,12 +6,13 @@ import ImageUploader from './ImageUploader';
 import { axis, choice, readMatrix, rebuild, type Axis } from './skuMatrix';
 import { IconHandle, IconPlus, IconSearch, IconMore, IconClose, IconGallery, IconChevronDown } from '@douyinfe/semi-icons';
 import { useState } from 'react';
+import {Boxes,ClipboardList} from 'lucide-react';
 import { Button, Input, InputNumber, Popconfirm, Popover, Radio, RadioGroup, Select, Space, Switch, Toast } from '@douyinfe/semi-ui';
 
 import { useI18n } from '../i18n';
 import { enabledSkus, newSku, summary, type Fields, type UpstreamBindingRow } from './productEditorModel';
 
-export default function ProductSkus({ values, patch, giftGroups = [], onSupply }: { onSupply?: (key: string) => void; giftGroups?: {value:number; label:string}[]; values: Fields; patch: (changes: Fields) => void }) {
+export default function ProductSkus({ values, patch, giftGroups = [], onSupply, onTrial, trial }: { onTrial?:(key:string)=>void; trial?:string; onSupply?: (key: string) => void; giftGroups?: {value:number; label:string}[]; values: Fields; patch: (changes: Fields) => void }) {
   const { t } = useI18n();
   const skuType = Number(values.skuType || 1);
   /** 卡密商品（类型 3）SKU 级卡券组（2026-12-09 下沉）：选项来自卡券组列表端点。 */
@@ -121,10 +122,8 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply }
   const targets = visible.filter(r => r.isEnabled);
   const edits = Object.fromEntries(Object.entries(batch).filter(([, v]) => v !== '' && v != null));
   const grid = {
-    gridTemplateColumns: 'repeat(' + (groups.length || 1) + ', minmax(92px, 1fr)) 108px ' +
-      (isGift ? '90px minmax(210px,1.8fr)' : hasRoutes ? '62px minmax(192px,1.65fr)' : '90px minmax(108px,1fr)') +
-      ' 88px 40px ' + (groups.length ? '58px' : '100px'),
-    minWidth: (isGift ? 696 : hasRoutes ? 650 : 594) + Math.max(1, groups.length) * 104 + (groups.length ? 0 : 42),
+    gridTemplateColumns: 'minmax(138px,1.3fr) minmax(88px,1fr) minmax(75px,.85fr) minmax('+(isGift||hasRoutes?'160px':'100px')+',1.2fr) 42px 38px '+(groups.length?'36px':'90px'),
+    minWidth: (isGift||hasRoutes?706:636)+(groups.length?0:54)
   };
   const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const append = (g: Axis) => {
@@ -134,14 +133,16 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply }
     if (editGroup(g, { choices: [...g.choices, item] })) focus(item.id);
   };
   const resetFilter = () => { setQuery(''); setFilter('all'); };
-  return <div className="pe-skus">
+  const totals=summary(values);
+  const maxPrice=active.reduce((max,row)=>Math.max(max,Number(row.skuPrice)||0),0);
+  return <div className="pe-skus" data-multi={skuType===2}>
+    <div className="pw-spec-card">
     <div className="pe-between pe-spec-mode">
-      <Space><strong>{t('销售规格')}</strong>
+      <Space><strong><Boxes size={18}/>{t('价格与库存')}</strong>
         <RadioGroup type="button" value={skuType} onChange={event => { resetFilter(); setOpenSupply(null); switchTo(Number(event.target.value)); }}
           options={[{ label: t('单规格'), value: 1 }, { label: t('多规格'), value: 2 }]} />
       </Space>
-      {skuType === 2 && <div className="pe-totals">{t('已启用')} <b>{active.length} / {rows.length}</b>
-        <span />{t('库存合计')} <b>{summary(values).stock}</b></div>}
+
     </div>
     {skuType === 1 && rows.some(r => r.skuId && r.isEnabled) &&
       <div className="pe-error">{t('保存单规格后将移除原有启用规格，切回多规格可继续编辑。')}</div>}
@@ -221,9 +222,13 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply }
           </div>
         </div>
       </>}
+      <div className="pe-totals">{t('启用')} <b>{active.length} / {rows.length}</b>{t('库存合计')} <b>{booking?t('按预约'):totals.stock}</b>{t('售价')} <b>¥{totals.price}{maxPrice>totals.price?' – '+maxPrice:''}</b></div>
+      </>}
+    </div>
+    {skuType===2&&<div className="pw-variant-card">
       {isGift && <span className="pe-muted">{t('未单独选组的规格沿用默认礼品卡组。卡面额由卡组决定，售价可单独设置。')}</span>}
       <div className="pe-between pe-sku-tools">
-        <strong>{t('规格明细')} <span className="pe-count">{visible.length}</span></strong>
+        <strong><ClipboardList size={18}/>{t('规格明细')} <span className="pe-count">{visible.length}</span></strong>
         <Space wrap>
           <Input prefix={<IconSearch />} showClear style={{ width: 172 }} placeholder={t('搜索规格或编码')} value={query} onChange={setQuery} />
           <Select aria-label={t('筛选状态')} style={{ width: 112 }} value={filter} onChange={v => setFilter(String(v))}
@@ -259,16 +264,18 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply }
       </div>}
       <div className="pe-scroll">
         <div className="pe-sku-line pe-muted" style={grid}>
-          {groups.map(g => <span key={g.id}>{g.name || t('规格名')}</span>)}
-          {[...(groups.length ? [] : ['规格值']), '售价', '库存', isGift ? '礼品卡组' : hasRoutes ? '货源与交付' : 'SKU编码', '销售状态', '默认', '操作'].map(k => <span key={k}>{t(k)}</span>)}
+          {[(groups.length ? '规格组合 · 点击试选' : '规格值'), '售价 (¥)', '库存', isGift ? '礼品卡组' : hasRoutes ? '货源与交付' : 'SKU编码', '启用', '默认', '更多'].map(k => <span key={k}>{t(k)}</span>)}
         </div>
         {!visible.length && <div className="pe-empty">{t('没有匹配的规格')}<Button theme="borderless" onClick={resetFilter}>{t('清除筛选')}</Button></div>}
         {visible.map(row => {
           const supply = routes(row);
+          const choices=groups.map((g,i)=>g.choices.find(c=>c.id===row.choiceIds?.[i]));
+          const pic=choices.find(c=>c?.meta.attrPic)?.meta.attrPic;
           const linked = values.bindings.some((b: UpstreamBindingRow) => b.skuKey === row.key && !b.removed);
           return <div key={row.key} className="pe-sku" data-disabled={!row.isEnabled}>
             <div className="pe-sku-line" style={grid}>
-              {groups.length ? groups.map((g, i) => { const name = g.choices.find(c => c.id === row.choiceIds[i])?.value; return <span key={g.id} title={name}>{name || '—'}</span>; }) :
+              {groups.length ? <button className="pw-sku-trial" aria-pressed={trial===row.key} disabled={!row.isEnabled} onClick={()=>onTrial?.(row.key)}>
+               {pic&&<img src={pic} alt=""/>}<span>{choices.map((c,i)=><span key={groups[i].id}>{c?.value||'—'}</span>)}</span></button> :
               <Input value={row.skuValue} placeholder={t('如 红色 / 大号')} onChange={skuValue => update(row, { skuValue })} />}
               <InputNumber value={row.skuPrice} min={0} precision={2} disabled={!!row.isInquiry || !!values.isInquiry}
                 onChange={skuPrice => update(row, { skuPrice })} />
@@ -292,11 +299,11 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply }
               </button> : <Input value={row.skuSn || ''} placeholder={t('自动生成')} onChange={skuSn => update(row, { skuSn })} />}
               <label className="pe-sku-status" title={t('停用后无法购买，保留价格和货源设置')}>
                 <Switch size="small" aria-label={row.skuValue + t('销售状态')} checked={!!row.isEnabled} onChange={v => update(row, { isEnabled: +v, isDefault: v ? row.isDefault : 0 })} />
-                {t(row.isEnabled ? '启用' : '停用')}
+
               </label>
               <Radio checked={preferred === row} disabled={!row.isEnabled} onChange={() => setRows(rows.map(r => ({ ...r, isDefault: +(r === row) })))} />
               <Space spacing={0}>
-                <Button theme="borderless" size="small" onClick={() => setExpanded(expanded === row.key ? '' : row.key)}>{t(expanded === row.key ? '收起' : '更多')}</Button>
+                <Button theme="borderless" size="small" onClick={() => setExpanded(expanded === row.key ? '' : row.key)} aria-label={t(expanded === row.key ? '收起' : '更多')} aria-expanded={expanded === row.key}><IconChevronDown /></Button>
                 {!groups.length && <Popconfirm title={t('确定移除此规格？')} onConfirm={() => setRows(rows.filter(r => r !== row))}>
                   <Button theme="borderless" size="small" type="danger" disabled={linked || (!!row.skuId && !row.isEnabled)}>{t('移除')}</Button>
                 </Popconfirm>}
@@ -320,7 +327,7 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply }
       {hasRoutes && openSupply !== null && <SupplyDialog values={values} patch={patch}
         initialTarget={openSupply} close={() => setOpenSupply(null)} />}
       {!groups.length && <Button onClick={() => setRows([...rows, add()])}>{t('+ 添加规格')}</Button>}
-    </>}
+    </div>}
   </div>;
 }
 

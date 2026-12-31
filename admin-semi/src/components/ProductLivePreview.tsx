@@ -1,6 +1,6 @@
 import { ruleOf, amountOf, timeText } from './PresaleEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Spin } from '@douyinfe/semi-ui';
+import { Button, Spin, Toast } from '@douyinfe/semi-ui';
 import { Maximize2, Minimize2, Smartphone, X, Check } from 'lucide-react';
 import { EMBED_ORIGIN, EMBED_URL } from '../pages/decorateEditorH5/components/canvasBridge';
 import { useI18n } from '../i18n';
@@ -24,6 +24,15 @@ export function buyerDraft(
     skus = enabledSkus(v);
   const trial = skus.find((s) => s.key === trialKey);
   const selected = trial || skus.find((s) => s.isDefault) || skus[0];
+  const trialPic = (v.matrix || [])
+    .map(
+      (axis: Fields, i: number) =>
+        axis.choices.find((c: Fields) => c.id === trial?.choiceIds?.[i])?.meta?.attrPic,
+    )
+    .find(Boolean);
+  const pictures: string[] = trialPic
+    ? [trialPic, ...v.gallery.filter((url: string) => url !== trialPic)]
+    : v.gallery;
   const productPrice = String(trial?.skuPrice ?? (price || 0));
   const rule = ruleOf(v);
   const presaleInfo =
@@ -60,7 +69,7 @@ export function buyerDraft(
     product,
     productPrice,
     productStock: product.productStock,
-    picList: v.gallery.map((picUrl: string) => ({ picUrl, picLarge: picUrl })),
+    picList: pictures.map((picUrl: string) => ({ picUrl, picLarge: picUrl })),
     videoList: v.productVideo ? [{ videoUrl: v.productVideo }] : [],
     descArr: description,
     skuLabel: selected?.skuValue || '',
@@ -107,7 +116,9 @@ export default function ProductLivePreview({
   expanded,
   setExpanded,
   focusKey,
+  request,
 }: {
+  request?: { target: string; index?: number };
   focusKey?: string;
   v: Fields;
   productId?: number;
@@ -127,6 +138,20 @@ export default function ProductLivePreview({
   const rows = useRelatedRows(v.productRelated);
   const [trial, setTrial] = useState<string>();
   const [choosing, choose] = useState(false);
+  const handled = useRef<typeof request>(undefined);
+  useEffect(() => {
+    if (!shown || !request || request === handled.current) return;
+    if (
+      (request.target === 'services' && active !== 'service') ||
+      (request.target === 'paragraph' && active !== 'detail')
+    )
+      return;
+    const timer = setTimeout(() => {
+      handled.current = request;
+      frame.current?.contentWindow?.postMessage({ type: 'product-editor-focus', ...request }, EMBED_ORIGIN);
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [request, shown, active]);
   const skus = enabledSkus(v);
   const description = useMemo(() => previewBlocks(v.productDesc), [v.productDesc]);
 
@@ -148,6 +173,10 @@ export default function ProductLivePreview({
   useEffect(() => {
     function receive(e: MessageEvent) {
       if (e.origin !== EMBED_ORIGIN || e.source !== frame.current?.contentWindow) return;
+      if (e.data?.type === 'product-editor-service-unavailable') {
+        Toast.info(t('当前商城模板未展示服务入口'));
+        return;
+      }
       if (e.data?.type === 'product-editor-sku') {
         choose(true);
         return;
@@ -202,7 +231,13 @@ export default function ProductLivePreview({
   }, [serialized, ready, template]);
   useEffect(() => {
     choose(false);
-    if (shown) jump(targets[active] || 'image');
+    if (!shown) return;
+    const target = targets[active] || 'image';
+    jump(target);
+    // The iframe receives updated SKU data after the tab switch.
+    if (target !== 'detail') return;
+    const timer = setTimeout(() => jump(target), 275);
+    return () => clearTimeout(timer);
   }, [active, shown]);
   return (
     <aside className={'pw-preview' + (expanded ? ' pw-expanded' : '')}>
@@ -211,7 +246,7 @@ export default function ProductLivePreview({
           <Smartphone size={17} />
           <strong>{t('商城预览')}</strong>
           <i data-ready={shown} />
-          <small>H5 · {template?.type.slice(-2)}</small>
+          <small>H5 · {template === standard ? t('标准版') : template?.type.slice(-2)}</small>
           <Button
             type="tertiary"
             theme="borderless"
