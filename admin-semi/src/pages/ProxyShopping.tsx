@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Avatar,
   Button,
-  Card,
+  Popover,
   Empty,
   Input,
   InputNumber,
@@ -24,7 +24,10 @@ import { formatMoney } from '../framework/valueFormat';
 import RegionSelect from '../components/RegionSelect';
 import { useI18n } from '../i18n';
 
-const { Text, Title } = Typography;
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, CircleHelp, LayoutGrid, List, Minus, Package, Plus, ShoppingBag, Trash2, UserRound } from 'lucide-react';
+import './proxy-shopping.css';
+
+const { Text } = Typography;
 
 interface ProxyUser {
   userId: number;
@@ -55,7 +58,7 @@ interface ProxyCartItem {
   price?: number;
   quantity?: number;
   subtotal?: number;
-  skuData?: string;
+  skuData?: unknown;
   skuId?: number;
 }
 
@@ -112,6 +115,17 @@ const newIdempotencyKey = () =>
     return v.toString(16);
   });
 
+function skuLabel(data: unknown): string {
+  if (typeof data === 'string') {
+    if (!/^[\[{]/.test(data.trim())) return data;
+    try { return skuLabel(JSON.parse(data)); } catch { return ''; }
+  }
+  if (Array.isArray(data)) return data.map(skuLabel).filter(Boolean).join(' / ');
+  if (!data || typeof data !== 'object') return '';
+  const row = data as Record<string, unknown>;
+  return String(row.skuValue ?? row.attrValue ?? row.value ?? '');
+}
+
 const flattenCart = (payload: any): ProxyCartItem[] => {
   if (Array.isArray(payload)) return payload;
   if (Array.isArray(payload?.list)) return payload.list;
@@ -142,6 +156,7 @@ export default function ProxyShopping() {
   const [cartItems, setCartItems] = useState<ProxyCartItem[]>([]);
   const [cartLoading, setCartLoading] = useState(false);
   const [checkData, setCheckData] = useState<any>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
   const [checkLoading, setCheckLoading] = useState(false);
   const [addressId, setAddressId] = useState<number | undefined>();
   const [deliveryType, setDeliveryType] = useState<number | undefined>();
@@ -153,7 +168,17 @@ export default function ProxyShopping() {
   // SKU 规格弹窗（对应旧版 ProductSpecPop）
   const [specTarget, setSpecTarget] = useState<ProxyProduct | null>(null);
   const [specRows, setSpecRows] = useState<SkuRow[]>([]);
-  const [specLoading, setSpecLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [userLoading, setUserLoading] = useState(false);
+  const [productError, setProductError] = useState(false);
+  const [cartError, setCartError] = useState(false);
+  const [addressList, setAddressList] = useState<CheckAddress[]>([]);
+  const [fallbackPayments, setFallbackPayments] = useState<CheckPaymentType[]>([]);
+  const productRequest = useRef(0);
+  const userRequest = useRef(0);
+  const cartRequest = useRef(0);
+  const locked = busy || cartLoading || submitting || checkLoading;
   const [specSkuId, setSpecSkuId] = useState<number | undefined>();
   const [specNumber, setSpecNumber] = useState(1);
   // 行改价（对应旧版 AlterPriceDrawer）
@@ -190,60 +215,95 @@ export default function ProxyShopping() {
   const [addressSaving, setAddressSaving] = useState(false);
 
   const loadUserList = (keyword = '') => {
+    const seq = ++userRequest.current;
+    setUserLoading(true);
     apiGet<{ records?: ProxyUser[]; list?: ProxyUser[] }>('/proxyShopping/user/list', {
-      page: 1,
-      size: 20,
-      keyword,
-    })
-      .then((result) => setUserList(result.records || result.list || []))
-      .catch((error) => Toast.error({ content: error.message }));
+      page: 1, size: 20, keyword,
+    }).then(result => {
+      if (seq === userRequest.current) setUserList(result.records || result.list || []);
+    }).catch(error => {
+      if (seq === userRequest.current) Toast.error({ content: error.message });
+    }).finally(() => {
+      if (seq === userRequest.current) setUserLoading(false);
+    });
   };
 
   const openUserDialog = () => {
     setUserKeyword('');
-    loadUserList();
     setUserDialogOpen(true);
   };
 
-  const loadProducts = (page = 1, keyword = '') => {
+  useEffect(() => {
+    if (!userDialogOpen) return;
+    setUserList([]);
+    setUserLoading(true);
+    const timer = window.setTimeout(() => loadUserList(userKeyword.trim()), userKeyword ? 300 : 0);
+    return () => { window.clearTimeout(timer); userRequest.current++; };
+  }, [userKeyword, userDialogOpen]);
+
+  const pageSize = 12;
+  const loadProducts = (page = 1, keyword = productKeyword.trim()) => {
+    const seq = ++productRequest.current;
     setProductLoading(true);
-    apiPost('/proxyShopping/product/getProduct', { page, size: 10, keyword, userId: user?.userId })
+    setProductError(false);
+    apiPost('/proxyShopping/product/getProduct', { page, size: pageSize, keyword, userId: user?.userId })
       .then((result: any) => {
+        if (seq !== productRequest.current) return;
         const records = result?.records || result?.list || [];
         setProducts(records);
-        setProductTotal(result?.total ?? records.length);
+        setProductTotal(Number(result?.total ?? records.length));
         setProductPage(page);
       })
-      .catch((error) => Toast.error({ content: error.message }))
-      .finally(() => setProductLoading(false));
+      .catch(() => {
+        if (seq === productRequest.current) setProductError(true);
+      })
+      .finally(() => {
+        if (seq === productRequest.current) setProductLoading(false);
+      });
   };
 
-  const loadCart = () => {
+  const loadCart = async () => {
     if (!user) return;
+    const seq = ++cartRequest.current;
     setCartLoading(true);
-    apiPost('/proxyShopping/cart/list', { userId: user.userId })
-      .then((result) => setCartItems(flattenCart(result)))
-      .catch((error) => Toast.error({ content: error.message }))
-      .finally(() => setCartLoading(false));
+    setCartError(false);
+    try {
+      const result = await apiPost('/proxyShopping/cart/list', { userId: user.userId });
+      if (seq !== cartRequest.current) return;
+      const rows = flattenCart(result);
+      setCartItems(rows);
+      return rows;
+    } catch {
+      if (seq === cartRequest.current) {
+        setCartItems([]);
+        setCartError(true);
+      }
+    } finally {
+      if (seq === cartRequest.current) setCartLoading(false);
+    }
   };
 
   useEffect(() => {
-    loadProducts(1);
+    setProductLoading(true);
+    const timer = window.setTimeout(() => loadProducts(), productKeyword ? 300 : 0);
+    return () => { window.clearTimeout(timer); productRequest.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [user?.userId, productKeyword]);
 
   useEffect(() => {
     if (user) loadCart();
+    return () => { cartRequest.current++; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.userId]);
 
   /** 选择商品：多规格先弹规格弹窗（对齐旧版 ProductSpecPop），单规格直接加购。 */
   const chooseProduct = async (product: ProxyProduct) => {
     if (!user) {
-      Toast.warning({ content: t('请先选择下单会员') });
+      openUserDialog();
       return;
     }
-    if (product.isTimeDiscount === 1) return;
+    if (locked || product.isTimeDiscount === 1) return;
+    setBusy(true);
     try {
       const result = await apiGet<{ records?: SkuRow[] }>('/product/product/skuList', {
         id: product.productId,
@@ -251,6 +311,10 @@ export default function ProxyShopping() {
         size: 100,
       });
       const skus = (result?.records || []).filter((item) => Number(item.skuId || 0) > 0 && Number(item.isEnabled ?? 1) !== 0);
+      if ((result?.records?.length && !skus.length) || (skus.length === 1 && Number(skus[0].skuStock ?? 1) <= 0)) {
+        Toast.warning({ content: t('暂无可售规格') });
+        return;
+      }
       if (skus.length > 1) {
         setSpecTarget(product);
         setSpecRows(skus);
@@ -259,8 +323,10 @@ export default function ProxyShopping() {
         return;
       }
       await addToCart(product, skus[0]?.skuId);
-    } catch {
-      await addToCart(product, undefined);
+    } catch (error) {
+      Toast.error({ content: error instanceof Error ? error.message : t('规格加载失败') });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -269,6 +335,7 @@ export default function ProxyShopping() {
       Toast.warning({ content: t('请先选择下单会员') });
       return;
     }
+    setBusy(true);
     try {
       await apiPost('/proxyShopping/cart/addToCart', {
         userId: user.userId,
@@ -276,41 +343,49 @@ export default function ProxyShopping() {
         number,
         skuId,
       });
-      Toast.success({ content: t('已加入已选商品') });
       setSpecTarget(null);
-      loadCart();
+      await loadCart();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('加入失败') });
+    } finally {
+      setBusy(false);
     }
   };
 
   const updateQty = async (item: ProxyCartItem, quantity: number) => {
+    setBusy(true);
     try {
       await apiPost('/proxyShopping/cart/updateItem', {
         cartId: item.cartId,
         data: { quantity },
       });
-      loadCart();
+      await loadCart();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('更新失败') });
+    } finally {
+      setBusy(false);
     }
   };
 
   const removeCart = async (item: ProxyCartItem) => {
+    setBusy(true);
     try {
       await apiPost('/proxyShopping/cart/removeItem', {
         userId: user?.userId,
         cartIds: [item.cartId],
       });
-      loadCart();
+      await loadCart();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('移除失败') });
+    } finally {
+      setBusy(false);
     }
   };
 
   /** 行改价（对齐旧版 AlterPriceDrawer：一口价改价，走 check/changePrice）。 */
   const submitChangePrice = async () => {
     if (!user || !priceTarget) return;
+    setBusy(true);
     try {
       await apiPost('/proxyShopping/order/check/changePrice', {
         userId: user.userId,
@@ -326,15 +401,20 @@ export default function ProxyShopping() {
           },
         ],
       });
-      Toast.success({ content: t('改价成功') });
-      setPriceTarget(null);
-      loadCart();
+      const refreshed = await loadCart();
+      const changed = refreshed?.find(row => row.cartId === priceTarget.cartId);
+      if (changed && Math.abs(lineTotal(changed) - priceValue) < 0.005) {
+        setPriceTarget(null);
+      } else {
+        Toast.warning({ content: t('商品小计未更新，请核对改价结果') });
+      }
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('改价失败') });
+    } finally {
+      setBusy(false);
     }
   };
 
-  const cartCount = cartItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
 
   /** 结算/更新（对齐旧版 check/update：地址/配送/支付/抵扣/自提 一次性提交并刷新 VO）。 */
   const updateCheck = async (patch: Record<string, any>, silent = false) => {
@@ -359,7 +439,9 @@ export default function ProxyShopping() {
         ...patch,
       });
       if (result) setCheckData(result);
+      setCheckFailed(!result);
     } catch (error) {
+      setCheckFailed(true);
       if (!silent) Toast.error({ content: error instanceof Error ? error.message : t('更新失败') });
     } finally {
       if (!silent) setCheckLoading(false);
@@ -385,7 +467,9 @@ export default function ProxyShopping() {
         buyerNote,
       });
       if (result) setCheckData(result);
+      setCheckFailed(!result);
     } catch (error) {
+      setCheckFailed(true);
       Toast.error({ content: error instanceof Error ? error.message : t('优惠券更新失败') });
     } finally {
       setCheckLoading(false);
@@ -395,7 +479,7 @@ export default function ProxyShopping() {
   const loadPickups = async () => {
     try {
       const result = await apiGet<any>('/proxyShopping/order/check/pickupList', { page: 1, size: 50 });
-      setPickupRows(result?.records || result?.list || []);
+      setPickupRows(Array.isArray(result) ? result : result?.records || result?.list || []);
     } catch {
       setPickupRows([]);
     }
@@ -413,20 +497,35 @@ export default function ProxyShopping() {
     }
   };
 
+  const fetchAddresses = async () => {
+    const data = await apiPost<any>('/proxyShopping/address/list', { userId: user?.userId, page: 1, size: 100 });
+    const rows: CheckAddress[] = Array.isArray(data) ? data : data?.records || data?.list || [];
+    setAddressList(rows);
+    return rows;
+  };
+
   const goCheck = () => {
     if (!user || !cartItems.length) return;
     setFulfillShopId(undefined);
     setFulfillMode(0);
+    setCheckFailed(false);
+    setCheckData(null);
+    setAddressList([]);
+    setFallbackPayments([]);
     setStep('check');
     setCheckLoading(true);
     apiPost<any>('/proxyShopping/order/check/index', { userId: user.userId, flowType: 15, selectFrom: 1 })
       .then(async (result) => {
         setCheckData(result);
-        const addresses: CheckAddress[] = result?.addressList || result?.addressInfo?.list || [];
+        setUsePoint(0);
+        setUseBalance(0);
+        setSelectedCouponIds([]);
+        const addresses: CheckAddress[] = result?.addressList || result?.addressInfo?.list || await fetchAddresses();
+        setAddressList(addresses);
         const selected = addresses.find((item) => item.isSelected === 1) || addresses[0];
-        if (selected?.addressId) setAddressId(selected.addressId);
+        setAddressId(selected?.addressId);
         loadFulfillCandidates(selected?.addressId);
-        if (result?.deliveryOption?.deliveryType) setDeliveryType(Number(result.deliveryOption.deliveryType));
+        setDeliveryType(Number(result?.deliveryOption?.deliveryType || 1));
         let payments: CheckPaymentType[] = result?.paymentTypes || [];
         if (!payments.length) {
           // check/index 未携带支付方式时，按 flowType 显式获取
@@ -440,7 +539,9 @@ export default function ProxyShopping() {
             payments = [];
           }
         }
-        if (payments.length) setPayTypeId(Number(payments[0].payTypeId ?? payments[0].payType ?? 0));
+        setFallbackPayments(payments);
+        const first = payments.find(pay => pay.isShow !== false && pay.isShow !== 0 && !pay.disabled);
+        setPayTypeId(first ? Number(first.payTypeId ?? first.typeId ?? first.payType) : undefined);
         const coupons = result?.couponList?.enableCoupons || result?.coupon_list?.enableCoupons || [];
         const defaultIds = result?.selectUserCouponIds || result?.select_user_coupon_ids || [];
         if (defaultIds.length) setSelectedCouponIds(defaultIds.map(Number));
@@ -491,6 +592,9 @@ export default function ProxyShopping() {
       setFulfillShopId(undefined);
       setFulfillMode(0);
       setFulfillCandidates([]);
+      setPickupId(undefined);
+      setPickupContactName('');
+      setPickupContactMobile('');
       setBuyerNote('');
       setSelectedCouponIds([]);
       setUsePoint(0);
@@ -513,10 +617,11 @@ export default function ProxyShopping() {
     try {
       const payload = {
         userId: user.userId,
-        contact: addressForm.contact.trim(),
+        consignee: addressForm.contact.trim(),
         mobile: addressForm.mobile.trim(),
         address: addressForm.address.trim(),
-        regionIds: addressForm.regionId ? [Number(addressForm.regionId)] : undefined,
+        regionIds: addressForm.regionId && addressForm.regionId !== addressEditing?.regionIds?.at(-1)
+          ? [Number(addressForm.regionId)] : addressEditing?.regionIds,
       };
       if (addressEditing?.addressId) {
         await apiPost('/proxyShopping/address/update', { ...payload, addressId: addressEditing.addressId });
@@ -525,28 +630,10 @@ export default function ProxyShopping() {
       }
       Toast.success({ content: t('保存成功') });
       setAddressModalOpen(false);
-      // 刷新结算页地址列表
-      if (checkData) {
-        setCheckLoading(true);
-        apiPost<any>('/proxyShopping/order/check/update', {
-          userId: user.userId,
-          flowType: 15,
-          selectFrom: 2,
-          addressId,
-          deliveryType,
-          payTypeId,
-          usePoint,
-          useBalance,
-          selectUserCouponIds: selectedCouponIds,
-          buyerNote,
-        })
-          .then((result) => {
-            setCheckData(result);
-            const addresses: CheckAddress[] = result?.addressList || result?.addressInfo?.list || [];
-            if (!addressId && addresses[0]?.addressId) setAddressId(addresses[0].addressId);
-          })
-          .finally(() => setCheckLoading(false));
-      }
+      const rows = await fetchAddresses();
+      const next = addressId ?? rows[0]?.addressId;
+      setAddressId(next);
+      await updateCheck({ addressId: next });
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('保存失败') });
     } finally {
@@ -554,209 +641,107 @@ export default function ProxyShopping() {
     }
   };
 
-  const addresses: CheckAddress[] = checkData?.addressList || checkData?.addressInfo?.list || [];
-  const payments: CheckPaymentType[] = checkData?.paymentTypes || [];
+  const addresses = addressList;
+  const payments: CheckPaymentType[] = (checkData?.paymentTypes?.length ? checkData.paymentTypes : fallbackPayments)
+    .filter((pay: CheckPaymentType) => pay.isShow !== false && pay.isShow !== 0)
+    .map((pay: CheckPaymentType) => ({ ...pay, payTypeId: pay.payTypeId ?? pay.typeId ?? pay.payType, name: pay.name || pay.typeName }));
   const coupons: CheckCoupon[] = checkData?.couponList?.enableCoupons || checkData?.coupon_list?.enableCoupons || [];
   const totalInfo = checkData?.total || {};
   const availablePoints = Number(checkData?.availablePoints ?? checkData?.available_points ?? 0);
   const balanceUsable = Number(user?.balance ?? 0) > 0;
   const cartChangePrice = checkData?.hasChangePrice === true || checkData?.has_change_price === true;
 
+  const checking = step === 'check';
+  const pages = Math.max(1, Math.ceil(productTotal / pageSize));
+  const lineTotal = (item: ProxyCartItem) => Number(item.subtotal ?? Number(item.price || 0) * Number(item.quantity || 1));
+  const lines = checking && Array.isArray(checkData?.cartList) ? flattenCart(checkData) : cartItems;
+  const cartCount = lines.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const subtotal = lines.reduce((sum, item) => sum + lineTotal(item), 0);
+  const due = totalInfo.unpaidAmount ?? checkData?.payAmount ?? totalInfo.totalAmount;
+  const stock = specRows.find(row => row.skuId === specSkuId)?.skuStock;
+
   return (
-    <div className="proxy-shopping" data-widget="proxy-shopping-flow">
-      {step === 'index' ? (
-        <Card shadows="hover">
-          <div className="proxy-notice">
-            <Text strong>{t('注意事项：')}</Text>
-            <ol>
-              <li>{t('1、代客下单存在支付金额与用户自主下单金额不一致的风险，请仔细核对订单金额，确保交易金额准确无误。')}</li>
-              <li>{t('2、订单支付金额可在商品列表中进行修改。')}</li>
-              <li>{t('3、虚拟商品、卡密商品、付费内容、礼品卡只能单独购买。')}</li>
-            </ol>
+    <div className="proxy-shopping ps-desk" data-widget="proxy-shopping-flow">
+      <div className="ps-panel ps-member">
+        <div className="ps-identity">
+          <Avatar size="default" src={user?.avatar || undefined}>
+            {user ? (user.nickname || user.username || '?').slice(0, 1) : <UserRound size={20} />}
+          </Avatar>
+          <div>
+            <strong>{user ? user.nickname || user.username || user.mobile : t('下单会员')}</strong>
+            <small>{user ? <>{user.mobile} · {t('余额')} {formatMoney(user.balance)}</> : t('选择会员后即可添加商品')}</small>
           </div>
-
-          <div className="proxy-user-row">
-            {user ? (
-              <div className="proxy-user-card">
-                <Avatar size="extra-large" src={user.avatar || undefined}>
-                  {(user.nickname || user.username || '?').slice(0, 1)}
-                </Avatar>
-                <div className="proxy-user-info">
-                  <Title heading={6} style={{ margin: 0 }}>
-                    {user.nickname || user.username || '-'}
-                  </Title>
-                  <Text type="tertiary">{t('手机号：')}{user.mobile || '-'}</Text>
-                  <Text type="tertiary">{t('可用余额：')}{formatMoney(user.balance)}</Text>
-                </div>
-                <Button onClick={openUserDialog}>{t('重新选择')}</Button>
-              </div>
-            ) : (
-              <Button theme="solid" type="primary" onClick={openUserDialog}>
-                {t('选择下单会员')}
-              </Button>
-            )}
+          {!checking && <Button theme={user ? 'light' : 'solid'} disabled={locked} onClick={openUserDialog}>
+            {user ? t('切换会员') : t('选择会员')}
+          </Button>}
+        </div>
+        <div className="ps-progress">
+          <span className="ps-active"><i>{checking ? <Check size={14} /> : 1}</i>{t('挑选商品')}</span>
+          <span className={checking ? 'ps-active' : ''}><i>2</i>{t('确认订单')}</span>
+        </div>
+        <Popover trigger="click" position="bottomRight" content={
+          <div className="ps-tips">
+            <strong>{t('下单须知')}</strong>
+            <p>{t('代客下单的金额可能与会员自行下单不同。可在已选商品中改价，提交前请核对实付金额。')}</p>
+            {t('虚拟商品、卡密商品、付费内容和礼品卡需单独购买。')}
           </div>
-
-          <div className="proxy-two-col">
-            <div className="proxy-panel">
-              <div className="proxy-panel-head">
-                <Text strong>{t('全部商品')}</Text>
-                <Space>
-                  <Input
-                    prefix={<IconSearch />}
-                    placeholder={t('商品名称/编码')}
-                    value={productKeyword}
-                    onChange={setProductKeyword}
-                    onEnterPress={() => loadProducts(1, productKeyword)}
-                    style={{ width: 220 }}
-                  />
-                  <Button theme="solid" type="primary" onClick={() => loadProducts(1, productKeyword)}>
-                    {t('搜索')}
-                  </Button>
-                </Space>
-              </div>
-              <div className="proxy-product-header">
-                <span className="proxy-h-idx">{t('序号')}</span>
-                <span>{t('商品/编码')}</span>
-                <span className="proxy-product-cell">{t('售价(currency)')}</span>
-                <span className="proxy-product-cell">{t('库存')}</span>
-                <span className="proxy-product-cell">{t('操作')}</span>
-              </div>
-              <Spin spinning={productLoading}>
-                {products.length ? (
-                  products.map((product) => (
-                    <div className="proxy-product-row" key={product.productId}>
-                      {product.picUrl || product.picThumb ? (
-                        <img src={product.picUrl || product.picThumb} alt="" />
-                      ) : (
-                        <div className="proxy-product-placeholder" />
-                      )}
-                      <div className="proxy-product-info">
-                        <div>{product.productName || '-'}</div>
-                        <Text type="tertiary" size="small">
-                          {t('编码：')}{product.productSn || '-'}
-                        </Text>
-                      </div>
-                      <div className="proxy-product-cell">{product.productPrice ?? '-'}</div>
-                      <div className="proxy-product-cell">{product.productStock ?? '-'}</div>
-                      <div className="proxy-product-cell">
-                        <Button
-                          theme="borderless"
-                          type="primary"
-                          size="small"
-                          disabled={!user || product.isTimeDiscount === 1}
-                          onClick={() => chooseProduct(product)}
-                        >
-                          {t('选择')}
-                        </Button>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <Empty description={productLoading ? t('加载中...') : t('暂无数据')} />
-                )}
-              </Spin>
-              {productTotal > products.length ? (
-                <Space>
-                  <Button size="small" disabled={productPage <= 1} onClick={() => loadProducts(productPage - 1, productKeyword)}>
-                    {t('上一页')}
-                  </Button>
-                  <Text type="tertiary">
-                    {t('第 {page} 页 / 共 {total} 件', { page: productPage, total: productTotal })}
-                  </Text>
-                  <Button
-                    size="small"
-                    disabled={productPage >= Math.ceil(productTotal / 10)}
-                    onClick={() => loadProducts(productPage + 1, productKeyword)}
-                  >
-                    {t('下一页')}
-                  </Button>
-                </Space>
-              ) : null}
-            </div>
-
-            <div className="proxy-panel">
-              <div className="proxy-panel-head">
-                <Text strong>{t('已选商品')}{cartCount > 0 ? `（${cartCount}）` : ''}</Text>
-              </div>
-              <div className="proxy-product-header">
-                <span className="proxy-h-idx">{t('序号')}</span>
-                <span>{t('商品/编码')}</span>
-                <span className="proxy-product-cell">{t('单价(currency)')}</span>
-                <span className="proxy-product-cell">{t('数量')}</span>
-                <span className="proxy-product-cell">{t('小计(currency)')}</span>
-                <span className="proxy-product-cell">{t('操作')}</span>
-              </div>
-              <Spin spinning={cartLoading}>
-                {cartItems.length ? (
-                  cartItems.map((item) => (
-                    <div className="proxy-product-row" key={item.cartId}>
-                      {item.picThumb ? <img src={item.picThumb} alt="" /> : <div className="proxy-product-placeholder" />}
-                      <div className="proxy-product-info">
-                        <div>{item.productName || '-'}</div>
-                        {item.skuData ? (
-                          <Text type="tertiary" size="small">
-                            {item.skuData}
-                          </Text>
-                        ) : null}
-                        <Text type="tertiary" size="small">
-                          {t('编码：')}{item.productSn || '-'}
-                        </Text>
-                      </div>
-                      <div className="proxy-product-cell">{item.price != null ? formatMoney(item.price) : '-'}</div>
-                      <div className="proxy-product-cell">
-                        <InputNumber
-                          size="small"
-                          min={1}
-                          precision={0}
-                          style={{ width: 100 }}
-                          value={Number(item.quantity || 1)}
-                          onChange={(next) => updateQty(item, Number(next || 1))}
-                        />
-                      </div>
-                      <div className="proxy-product-cell">{item.subtotal != null ? formatMoney(item.subtotal) : '-'}</div>
-                      <div className="proxy-product-cell">
-                        <Space spacing={2}>
-                          {!isCrossFulfill && (
-                            <Button
-                              theme="borderless"
-                              size="small"
-                              onClick={() => {
-                                setPriceTarget(item);
-                                setPriceValue(Number(item.price || 0));
-                              }}
-                            >
-                              {t('改价')}
-                            </Button>
-                          )}
-                          <Button theme="borderless" type="danger" size="small" onClick={() => removeCart(item)}>
-                            {t('移除')}
-                          </Button>
-                        </Space>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <Empty description={user ? t('暂无已选商品') : t('请先选择下单会员')} />
-                )}
-              </Spin>
-              <div className="proxy-checkout-row">
-                <Button theme="solid" type="primary" disabled={!user || !cartItems.length} onClick={goCheck}>
-                  {t('结算')}
-                </Button>
+        }>
+          <button type="button" className="ps-help" aria-label={t('下单须知')}><CircleHelp size={17} />{t('下单须知')}</button>
+        </Popover>
+      </div>
+      <div className="ps-layout">
+        {!checking ? (
+          <section className="ps-panel ps-catalog">
+            <div className="ps-bar">
+              <strong>{t('商品库')} <small>{productTotal}</small></strong>
+              <Input prefix={<IconSearch />} showClear placeholder={t('搜索商品名称或编码')} value={productKeyword} onChange={setProductKeyword} />
+              <div className="ps-toggle">
+                <button aria-pressed={!compact} aria-label={t('网格视图')} onClick={() => setCompact(false)}><LayoutGrid size={16} /></button>
+                <button aria-pressed={compact} aria-label={t('列表视图')} onClick={() => setCompact(true)}><List size={17} /></button>
               </div>
             </div>
-          </div>
-        </Card>
-      ) : (
-        <Card
-          shadows="hover"
-          title={t('确认订单信息')}
-          headerExtraContent={
-            <Button onClick={() => setStep('index')}>{t('返回修改商品')}</Button>
-          }
-        >
-          <Spin spinning={checkLoading}>
+            <Spin spinning={productLoading}>
+              <div className={compact ? 'ps-products ps-list' : 'ps-products'}>
+                {!productError && products.map(product => {
+                  const unavailable = product.isTimeDiscount === 1 || Number(product.productStock ?? 1) <= 0;
+                  const src = product.picThumb || product.picUrl;
+                  return (
+                    <button className="ps-product" key={product.productId} title={product.productName}
+                      disabled={locked || productLoading || unavailable} onClick={() => chooseProduct(product)}>
+                      <span className="ps-picture"><Package size={28} />{src && <img loading="lazy" src={src} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</span>
+                      <span className="ps-description">
+                        <b>{product.productName || product.productSn}</b>
+                        <small>{compact && product.productSn && product.productSn + ' · '}
+                          {product.isTimeDiscount === 1 ? t('限时折扣商品不可选') : unavailable ? t('已售罄') : t('库存 {n}', { n: product.productStock ?? '—' })}
+                        </small>
+                      </span>
+                      <span className="ps-price">{formatMoney(product.productPrice)}{!unavailable && <i><Plus size={16} /></i>}</span>
+                    </button>
+                  );
+                })}
+                {(productError || !products.length) && !productLoading && (
+                  <div className="ps-empty">
+                    <Package size={32} />
+                    {productError ? t('商品加载失败') : productKeyword ? t('没有匹配的商品') : t('暂无商品')}
+                    {productError ? <Button onClick={() => loadProducts()}>{t('重新加载')}</Button>
+                      : productKeyword && <Button onClick={() => setProductKeyword('')}>{t('清空搜索')}</Button>}
+                  </div>
+                )}
+              </div>
+            </Spin>
+            {pages > 1 && !productError && <div className="ps-pages">
+              <Button aria-label={t('上一页')} disabled={productLoading || productPage <= 1} icon={<ChevronLeft size={16} />} onClick={() => loadProducts(productPage - 1)} />
+              {productPage} / {pages}
+              <Button aria-label={t('下一页')} disabled={productLoading || productPage >= pages} icon={<ChevronRight size={16} />} onClick={() => loadProducts(productPage + 1)} />
+            </div>}
+          </section>
+        ) : (
+          <section className="ps-panel ps-settings">
+            <div className="ps-bar">
+              <strong>{t('确认订单信息')}</strong>
+              <Button theme="borderless" disabled={locked} icon={<ArrowLeft size={15} />} onClick={() => setStep('index')}>{t('返回修改商品')}</Button>
+            </div>
+            <Spin spinning={checkLoading}>
             <div className="proxy-check-grid">
               <div className="proxy-check-section">
                 <Text strong>{t('收货地址')}</Text>
@@ -764,8 +749,8 @@ export default function ProxyShopping() {
                   <RadioGroup value={addressId} onChange={(e) => { const next = Number(e.target.value); setAddressId(next); loadFulfillCandidates(next); updateCheck({ addressId: next }); }}>
                     {addresses.map((addr) => (
                       <Radio key={addr.addressId} value={Number(addr.addressId)}>
-                        {addr.contact} {addr.mobile}（
-                        {addr.regionNames || addr.address}
+                        {addr.consignee || addr.contact} {addr.mobile}（
+                        {Array.isArray(addr.regionNames) ? addr.regionNames.join(' ') : addr.regionNames}
                         {addr.address || ''}）
                       </Radio>
                     ))}
@@ -784,18 +769,18 @@ export default function ProxyShopping() {
                   >
                     {t('新增地址')}
                   </Button>
-                  {addresses.map((addr) => (
+                  {addresses.filter(addr => addr.addressId === addressId).map((addr) => (
                     <Button
                       key={`edit-${addr.addressId}`}
                       size="small"
                       theme="borderless"
                       onClick={() => {
                         setAddressEditing(addr);
-                        setAddressForm({ contact: addr.contact || '', mobile: addr.mobile || '', address: addr.address || '' });
+                        setAddressForm({ regionId: addr.regionIds?.at(-1), contact: addr.consignee || addr.contact || '', mobile: addr.mobile || '', address: addr.address || '' });
                         setAddressModalOpen(true);
                       }}
                     >
-                      {t('编辑')}（{addr.contact || addr.addressId}）
+                      {t('编辑所选地址')}
                     </Button>
                   ))}
                 </Space>
@@ -878,8 +863,8 @@ export default function ProxyShopping() {
                       placeholder={t('请选择自提点')}
                       value={pickupId}
                       optionList={pickupRows.map((row) => ({
-                        label: `${row.pickupName || row.name || ''}（${row.address || ''}）`,
-                        value: Number(row.pickupId ?? row.id),
+                        label: `${row.pickupName || row.shopTitle || row.name || ''}（${row.address || ''}）`,
+                        value: Number(row.pickupId ?? row.shopId ?? row.id),
                       }))}
                       onChange={(next: any) => {
                         setPickupId(Number(next));
@@ -910,7 +895,7 @@ export default function ProxyShopping() {
                 {payments.length ? (
                   <RadioGroup value={payTypeId} onChange={(e) => { const next = Number(e.target.value); setPayTypeId(next); updateCheck({ payTypeId: next }); }}>
                     {payments.map((pay) => (
-                      <Radio key={pay.payTypeId ?? pay.name} value={Number(pay.payTypeId ?? 0)}>
+                      <Radio disabled={Boolean(pay.disabled)} key={pay.payTypeId ?? pay.name} value={Number(pay.payTypeId ?? 0)}>
                         {pay.name || t('支付方式{n}', { n: pay.payTypeId ?? '' })}
                       </Radio>
                     ))}
@@ -980,62 +965,114 @@ export default function ProxyShopping() {
                 <Text strong>{t('订单备注')}</Text>
                 <TextArea value={buyerNote} onChange={setBuyerNote} placeholder={t('买家备注')} />
               </div>
-              <div className="proxy-check-section proxy-check-amount">
-                {checkData?.totalAmount != null && (
-                  <span>
-                    {t('商品总额：')}<b>{formatMoney(totalInfo.goodsAmount ?? checkData.totalAmount)}</b>
-                  </span>
-                )}
-                {cartChangePrice && <Tag color="orange">{t('已改价')}</Tag>}
-                {checkData?.discountAmount != null && (
-                  <span>
-                    {t('优惠：')}<b>{formatMoney(checkData.discountAmount)}</b>
-                  </span>
-                )}
-                {checkData?.payAmount != null && (
-                  <Tag color="red" size="large">
-                    {t('应付：')}{formatMoney(checkData.payAmount)}
-                  </Tag>
-                )}
-                <Button
-                  theme="solid"
-                  type="primary"
-                  loading={submitting}
-                  disabled={!checkData}
-                  onClick={submitOrder}
-                >
-                  {t('提交订单')}
-                </Button>
-              </div>
+            </div>
+            </Spin>
+          </section>
+        )}
+        <aside className="ps-panel ps-basket">
+          <div className="ps-bar">
+            <strong><ShoppingBag size={18} />{checking ? t('订单明细') : t('已选商品')}</strong>
+            <small aria-live="polite">{t('{count} 件', { count: cartCount })}</small>
+          </div>
+          <Spin spinning={cartLoading}>
+            <div className="ps-lines">
+              {!lines.length && <div className="ps-empty">
+                <i><ShoppingBag size={34} strokeWidth={1.5} /></i>
+                <strong>{cartError ? t('清单加载失败') : t('还没有添加商品')}</strong>
+                {cartError ? <Button onClick={loadCart}>{t('重新加载')}</Button> : user ? t('点击商品选择规格或直接添加') : t('请先选择下单会员')}
+              </div>}
+              {lines.map(item => (
+                <div className="ps-line" key={item.cartId}>
+                  <span className="ps-picture"><Package size={20} />{item.picThumb && <img src={item.picThumb} alt="" onError={e => { e.currentTarget.hidden = true; }} />}</span>
+                  <div>
+                    <b>{item.productName}</b>
+                    <small>{skuLabel(item.skuData) || item.productSn} · {formatMoney(item.price)} × {item.quantity}</small>
+                  </div>
+                  <b>{formatMoney(lineTotal(item))}</b>
+                  {!checking && <div className="ps-actions">
+                    <div className="ps-quantity">
+                      <button aria-label={t('减少数量')} disabled={locked || Number(item.quantity) <= 1} onClick={() => updateQty(item, Number(item.quantity) - 1)}><Minus size={13} /></button>
+                      <input key={item.quantity} aria-label={t('商品数量')} inputMode="numeric" disabled={locked} defaultValue={item.quantity}
+                        onKeyDown={event => {
+                          if (event.key === 'Enter') event.currentTarget.blur();
+                          if (event.key === 'Escape') event.currentTarget.value = String(item.quantity);
+                        }}
+                        onBlur={event => {
+                          const next = Number(event.currentTarget.value);
+                          event.currentTarget.value = String(item.quantity);
+                          if (Number.isSafeInteger(next) && next > 0 && next !== Number(item.quantity)) updateQty(item, next);
+                        }} />
+                      <button aria-label={t('增加数量')} disabled={locked} onClick={() => updateQty(item, Number(item.quantity) + 1)}><Plus size={13} /></button>
+                    </div>
+                    {!isCrossFulfill && <Button disabled={locked} size="small" theme="borderless" onClick={() => {
+                      setPriceTarget(item);
+                      setPriceValue(lineTotal(item));
+                    }}>{t('改价')}</Button>}
+                    <Button disabled={locked} size="small" theme="borderless" type="tertiary" aria-label={t('移除')} icon={<Trash2 size={15} />} onClick={() => removeCart(item)} />
+                  </div>}
+                </div>
+              ))}
             </div>
           </Spin>
-        </Card>
-      )}
+          <div className="ps-footer">
+            {checking && <>
+              <div>{t('商品金额')}{cartChangePrice && <Tag color="orange">{t('已改价')}</Tag>}<b>{formatMoney(totalInfo.productAmount ?? checkData?.totalAmount ?? subtotal)}</b></div>
+              {Number(totalInfo.shippingFee) > 0 && <div>{t('运费')}<b>{formatMoney(totalInfo.shippingFee)}</b></div>}
+              {Number(totalInfo.discountAmount ?? checkData?.discountAmount) > 0 && <div>{t('优惠')}<b>−{formatMoney(totalInfo.discountAmount ?? checkData?.discountAmount)}</b></div>}
+              {Number(totalInfo.pointsAmount) > 0 && <div>{t('积分抵扣')}<b>−{formatMoney(totalInfo.pointsAmount)}</b></div>}
+              {Number(totalInfo.balance) > 0 && <div>{t('余额抵扣')}<b>−{formatMoney(totalInfo.balance)}</b></div>}
+            </>}
+            <div className="ps-total">{checking ? t('应付金额') : t('商品小计')}
+              <strong>{checking ? due == null ? '—' : formatMoney(due) : formatMoney(subtotal)}</strong>
+            </div>
+            {checking && checkFailed && <Button onClick={() => updateCheck({})}>{t('金额更新失败，点击重试')}</Button>}
+            {checking ? <Button block size="large" theme="solid" loading={submitting} disabled={locked || due == null || !lines.length || checkFailed} onClick={submitOrder}>{t('提交订单')}</Button>
+              : <Button block size="large" theme="solid" disabled={locked || !user || !cartItems.length} onClick={goCheck}>{t('去结算')} <ArrowRight size={16} /></Button>}
+          </div>
+        </aside>
+      </div>
 
       <Modal
         title={t('选择下单会员')}
         visible={userDialogOpen}
         footer={null}
         onCancel={() => setUserDialogOpen(false)}
-        width={560}
+        width="min(560px, 94vw)"
       >
         <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
           <Input
+            autoFocus
+            showClear
+            prefix={<IconSearch />}
             placeholder={t('会员名称/手机号')}
             value={userKeyword}
             onChange={setUserKeyword}
             onEnterPress={() => loadUserList(userKeyword)}
           />
-          <Button theme="solid" type="primary" onClick={() => loadUserList(userKeyword)}>
+          <Button theme="solid" type="primary" loading={userLoading} onClick={() => loadUserList(userKeyword)}>
             {t('搜索')}
           </Button>
         </div>
-        <div className="proxy-user-list">
+        <div className="proxy-user-list ps-members">
           {userList.map((item) => (
-            <div
+            <button type="button"
               key={item.userId}
               className="proxy-user-row-item"
               onClick={() => {
+                if (item.userId !== user?.userId) {
+                  setCartItems([]);
+                  setCheckData(null);
+                  setBuyerNote('');
+                  setSelectedCouponIds([]);
+                  setUsePoint(0);
+                  setUseBalance(0);
+                  setPickupId(undefined);
+                  setPickupContactName('');
+                  setPickupContactMobile('');
+                  setFulfillShopId(undefined);
+                  setFulfillMode(0);
+                  idempotencyKeyRef.current = newIdempotencyKey();
+                }
                 setUser(item);
                 setUserDialogOpen(false);
               }}
@@ -1043,16 +1080,16 @@ export default function ProxyShopping() {
               <Avatar size="default" src={item.avatar || undefined}>
                 {(item.nickname || item.username || '?').slice(0, 1)}
               </Avatar>
-              <div className="proxy-user-info">
-                <div>{item.nickname || item.username || '-'}</div>
+              <span className="proxy-user-info">
+                <b>{item.nickname || item.username || '-'}</b>
                 <Text type="tertiary" size="small">
                   {item.mobile || '-'} · {t('余额')} {formatMoney(item.balance)}
                 </Text>
-              </div>
-              <Button size="small">{t('选择')}</Button>
-            </div>
+              </span>
+              <span>{t('选择')}</span>
+            </button>
           ))}
-          {!userList.length ? <Empty description={t('暂无匹配会员')} /> : null}
+          {userLoading ? <Spin /> : !userList.length ? <Empty description={t('暂无匹配会员')} /> : null}
         </div>
       </Modal>
 
@@ -1062,16 +1099,16 @@ export default function ProxyShopping() {
         visible={Boolean(specTarget)}
         footer={null}
         onCancel={() => setSpecTarget(null)}
-        width={620}
+        width="min(620px, 94vw)"
       >
-        <div style={{ display: 'grid', gap: 8 }}>
+        <div className="ps-specs">
           {specRows.map((sku) => (
             <div
               key={sku.skuId}
               className={`proxy-spec-row ${specSkuId === sku.skuId ? 'is-active' : ''}`}
-              onClick={() => setSpecSkuId(sku.skuId)}
+              onClick={() => Number(sku.skuStock ?? 1) > 0 && setSpecSkuId(sku.skuId)}
             >
-              <Radio checked={specSkuId === sku.skuId} />
+              <Radio disabled={Number(sku.skuStock ?? 1) <= 0} onChange={() => setSpecSkuId(sku.skuId)} checked={specSkuId === sku.skuId} />
               <span>{sku.skuValue || t('默认规格')}</span>
               <span className="proxy-spec-price">{formatMoney(sku.skuPrice ?? specTarget?.productPrice ?? 0)}</span>
               <span className="proxy-spec-stock">
@@ -1079,22 +1116,23 @@ export default function ProxyShopping() {
               </span>
             </div>
           ))}
-          <Space>
+          <Space wrap>
             <span>{t('数量')}</span>
             <InputNumber
               style={{ width: 120 }}
               min={1}
               precision={0}
+              max={stock}
               value={specNumber}
               onChange={(next) => setSpecNumber(Number(next || 1))}
             />
             <Button
               theme="solid"
               type="primary"
-              disabled={!specSkuId}
+              disabled={busy || !specSkuId || specNumber > Number(stock ?? Infinity)}
               onClick={() => specTarget && addToCart(specTarget, specSkuId, specNumber)}
             >
-              {t('加入已选商品')}
+              {t('添加商品')}
             </Button>
           </Space>
         </div>
@@ -1105,10 +1143,11 @@ export default function ProxyShopping() {
         title={priceTarget ? `${t('订单改价')}：${priceTarget.productName || ''}` : t('订单改价')}
         visible={Boolean(priceTarget)}
         onOk={submitChangePrice}
+        okButtonProps={{ loading: busy }}
         onCancel={() => setPriceTarget(null)}
         okText={t('确定')}
         cancelText={t('取消')}
-        width={440}
+        width="min(440px, 94vw)"
       >
         {priceTarget && (
           <div style={{ display: 'grid', gap: 8 }}>
@@ -1122,7 +1161,7 @@ export default function ProxyShopping() {
               precision={2}
               value={priceValue}
               onChange={(next) => setPriceValue(Number(next ?? 0))}
-              addonBefore="¥"
+              addonBefore={t('行小计 ¥')}
             />
           </div>
         )}
@@ -1137,7 +1176,7 @@ export default function ProxyShopping() {
         onCancel={() => setAddressModalOpen(false)}
         okText={t('保存')}
         cancelText={t('取消')}
-        width={520}
+        width="min(520px, 94vw)"
       >
         <div style={{ display: 'grid', gap: 10 }}>
           <span>{t('联系人')}</span>
