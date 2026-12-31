@@ -16,8 +16,9 @@ import { isPickup, marks, orderStatusTone, type ListOrder } from './orderListMod
 import DeliverySheet, { readyToShip, recipient } from './DeliverySheet';
 import './orders.css';
 import './deliver-orders.css';
+import { ExchangeAmount, ExchangeHeader, type ExchangeAmounts } from './ExchangeOrderControls';
 
-type DeliverOrderRow = ListOrder & { taxRateAmount?: number | string; isExchangeOrder?: number };
+type DeliverOrderRow = ListOrder & ExchangeAmounts & { isExchangeOrder?: number };
 export type DeliverOrdersVariant = 'deliver' | 'exchange' | 'cycle';
 
 const TABS = [
@@ -51,6 +52,7 @@ export default function DeliverOrders({ variant = 'deliver' }: { variant?: Deliv
 
 function DeliveryList({ variant }: { variant: DeliverOrdersVariant }) {
   const { t } = useI18n();
+  const exchange = variant === 'exchange';
   const tabs = variant === 'deliver' ? TABS : FULL_TABS;
   const [activeTab, setActiveTab] = useState(tabs[0].value);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -196,14 +198,28 @@ function DeliveryList({ variant }: { variant: DeliverOrdersVariant }) {
     });
   };
 
+  const switchStatus = (next: number) => {
+    if (next === activeTab) return;
+    setSelectedIds([]);
+    setActiveTab(next);
+    setPage(1);
+  };
+  const utilities = <div className="dl-utilities">
+    {activeTab === 1 && <Button type="tertiary" theme="outline" icon={<FileSpreadsheet size={16} />}
+      onClick={() => { setFile(undefined); setImportResult(undefined); setExcelOpen(true); }}>{t('Excel批量发货')}</Button>}
+    <Button type="tertiary" theme="borderless" aria-label={t('刷新')} title={t('刷新')} loading={loading}
+      icon={<RefreshCw size={16} />} onClick={reload} />
+  </div>;
+
   const renderOrderCard = (row: DeliverOrderRow) => {
     const checked = selectedIds.includes(row.orderId);
     const actions = row.availableActions;
     const open = () => setDetailId(row.orderId);
     const pickup = isPickup(row);
-    const state = row.orderStatusName || FULL_TABS.find(tab => tab.value === row.orderStatus)?.label;
+    const shortState = exchange && ['已确认，待发货', '处理中，已发货'].includes(row.orderStatusName);
+    const state = (shortState ? '' : row.orderStatusName) || FULL_TABS.find(tab => tab.value === row.orderStatus)?.label;
     const flag = row.mark ? marks[row.mark - 1] : undefined;
-    const address = row.userAddress ? row.userAddress.slice(0, 16) + '…' : '—';
+    const address = exchange ? row.userAddress || '—' : row.userAddress ? row.userAddress.slice(0, 16) + '…' : '—';
     return <article key={row.orderId} className="deliver-order-card" data-selected={checked} aria-label={t('订单号') + row.orderSn}>
       <header className="deliver-order-head">
         <Checkbox aria-label={t('选择订单') + row.orderSn} checked={checked}
@@ -214,8 +230,9 @@ function DeliveryList({ variant }: { variant: DeliverOrdersVariant }) {
         </div>
         <time>{row.addTime}</time>
         {row.orderSource && <span className="dl-source">{row.orderSource}</span>}
-        {!!row.isExchangeOrder && <span className="dl-source">{t('积分兑换')}</span>}
+        {!exchange && !!row.isExchangeOrder && <span className="dl-source">{t('积分兑换')}</span>}
         <div className="dl-head-actions">
+          {exchange && !!row.isDel && <StatusBadge tone="neutral">{t('已删除')}</StatusBadge>}
           {!!row.afterSalesIng && <StatusBadge tone="warning">{t('售后中')}</StatusBadge>}
           <StatusBadge tone={orderStatusTone(row.orderStatus, state)}>{t(state || '未知')}</StatusBadge>
           <button type="button" className="dl-icon" aria-label={t('备注与标记')} title={row.adminNote || t('备注与标记')} onClick={() => openMark(row)}>
@@ -235,20 +252,20 @@ function DeliveryList({ variant }: { variant: DeliverOrdersVariant }) {
       <div className="dl-grid dl-body">
         <div className="orders-view"><Goods row={row} open={open} /></div>
         <div className="dl-cell dl-recipient">
-          {pickup ? <span>{t('自提订单')}</span> : <><span>{recipient(row)}</span><small>{address}</small></>}
+          {pickup ? <span>{t('自提订单')}</span> : <><span>{recipient(row)}</span><small title={exchange ? address : undefined}>{address}</small></>}
           {row.user?.username && <small>{t('会员')} · {row.user.username}</small>}
         </div>
         <div className="dl-cell dl-shipping">
           <span>{row.logisticsName || row.shippingTypeName || (pickup ? t('自提订单') : '—')}</span>
           {row.trackingNo && <div className="dl-number"><small>{row.trackingNo}</small><CopyValue value={row.trackingNo} label="快递单号" /></div>}
           {row.deliveryTimeText && <small>{row.deliveryTimeText}</small>}
-          <small>{t(row.payTypeId === 1 ? '在线支付' : row.payTypeId === 2 ? '货到付款' : '线下支付')}</small>
+          {(!exchange || Number(row.totalAmount) > 0) && <small>{t(row.payTypeId === 1 ? '在线支付' : row.payTypeId === 2 ? '货到付款' : '线下支付')}</small>}
         </div>
-        <div className="dl-cell dl-amount">
+        {exchange ? <ExchangeAmount row={row}/> : <div className="dl-cell dl-amount">
           <strong>{money(row.totalAmount)}</strong>
           <small>{t('含运费：')}{money(row.shippingFee ?? 0)}</small>
           {!!Number(row.taxRateAmount) && <small>{t('税费：')}{money(row.taxRateAmount)}</small>}
-        </div>
+        </div>}
         <div className="dl-actions">
           {readyToShip(row) && <Button theme="solid" size="small" icon={<Truck size={15} />}
             onClick={e => { shipTrigger.current = e.currentTarget; setShipping({ orders: [row], batch: false }); }}>{t('发货')}</Button>}
@@ -264,9 +281,11 @@ function DeliveryList({ variant }: { variant: DeliverOrdersVariant }) {
     </article>;
   };
 
-  return <div className="deliver-orders" ref={top}>
+  return <div className={exchange ? 'deliver-orders ex-orders' : 'deliver-orders'} ref={top}>
     <section className="dl-filters">
-      <div className="dl-top">
+      {exchange ? <ExchangeHeader active={activeTab} counts={counts} total={loading || error ? undefined : total} onChange={switchStatus}>
+        {utilities}
+      </ExchangeHeader> : <div className="dl-top">
         <nav className="dl-tabs" aria-label={t('订单状态')}>
           {tabs.map(tab => {
             const count = counts[tab.countField] ?? (tab.value === activeTab && !loading && !error ? total : undefined);
@@ -279,21 +298,17 @@ function DeliveryList({ variant }: { variant: DeliverOrdersVariant }) {
             </button>;
           })}
         </nav>
-        <div className="dl-utilities">
-          {activeTab === 1 && <Button type="tertiary" theme="outline" icon={<FileSpreadsheet size={16} />}
-            onClick={() => { setFile(undefined); setImportResult(undefined); setExcelOpen(true); }}>{t('Excel批量发货')}</Button>}
-          <Button type="tertiary" theme="borderless" aria-label={t('刷新')} title={t('刷新')} loading={loading}
-            icon={<RefreshCw size={16} />} onClick={reload} />
-        </div>
-      </div>
+        {utilities}
+      </div>}
       <div className="dl-query">
         <Input prefix={<Search size={16} />} showClear aria-label={t('订单号/收货人姓名/商品名称')}
           placeholder={t('订单号/收货人姓名/商品名称')} value={filters.keyword}
-          onChange={keyword => setFilters(prev => ({ ...prev, keyword }))} onEnterPress={search} />
+          onChange={keyword => setFilters(prev => ({ ...prev, keyword }))} onEnterPress={search}
+          onClear={() => { if (exchange && applied.keyword) removeFilter('keyword'); }} />
         <DateRangeFilter value={filters.addTime} onChange={addTime => setFilters(prev => ({ ...prev, addTime }))} />
         <div className="dl-buttons">
           <Button type="tertiary" icon={<SlidersHorizontal size={15} />} aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}>{t('更多筛选')}<ChevronDown size={14} /></Button>
+            onClick={() => setExpanded(!expanded)}>{t(exchange && expanded ? '收起筛选' : '更多筛选')}<ChevronDown size={14} /></Button>
           <Button theme="solid" onClick={search}>{t('搜索')}</Button>
           <Button type="tertiary" theme="borderless" onClick={reset}>{t('重置')}</Button>
         </div>
@@ -331,9 +346,11 @@ function DeliveryList({ variant }: { variant: DeliverOrdersVariant }) {
     </div>
     <section className="dl-results" aria-busy={loading}>
       {loading ? <LoadingSkeleton layout="orders" rows={3} /> : error ? <EmptyState variant="error" description={error} onAction={reload} />
-        : !rows.length ? (chips.length ? <EmptyState variant="filtered" title={t('未找到符合条件的发货单')} onAction={reset} /> : <EmptyState title={t('暂无订单')} />)
+        : !rows.length ? (chips.length ? <EmptyState variant="filtered" title={t(exchange ? '没有符合条件的积分订单' : '未找到符合条件的发货单')} onAction={reset} /> : exchange && activeTab !== -1
+          ? <EmptyState title={t('该状态下暂无积分订单')} actionLabel={t('查看全部')} onAction={() => switchStatus(-1)} />
+          : <EmptyState title={t(exchange ? '暂无积分订单' : '暂无订单')} />)
         : <>
-          <div className="dl-grid dl-headings">{['商品信息', '收货人 / 会员', '物流 / 配送', '订单金额', '操作'].map(key => <span key={key}>{t(key)}</span>)}</div>
+          <div className="dl-grid dl-headings">{[exchange ? '兑换商品' : '商品信息', '收货人 / 会员', '物流 / 配送', exchange ? '积分 / 订单金额' : '订单金额', '操作'].map(key => <span key={key}>{t(key)}</span>)}</div>
           {rows.map(renderOrderCard)}
           <ListPager total={total} page={page} pageSize={size}
             onChange={next => { setPage(next); top.current?.scrollIntoView({ block: 'start' }); }}
