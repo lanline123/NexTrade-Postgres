@@ -163,7 +163,7 @@ export default function RiderIndex() {
 
             <View className="rider-card">
                 <View className="rider-row" style={{ padding: convertInlineRpx("22rpx 0") }} onClick={() => Taro.navigateTo({ url: "/pages/rider/hall" })}>
-                    <Text style={{ fontSize: convertInlineRpx("30rpx") }}>{t("接单大厅")}</Text>
+                    <Text style={{ fontSize: convertInlineRpx("30rpx") }}>{t("抢单大厅")}</Text>
                     <Text className="rider-sub">{t("本店待抢订单")} ›</Text>
                 </View>
                 <View className="rider-row" style={{ padding: convertInlineRpx("22rpx 0"), borderTop: convertInlineRpx("1rpx solid #f0f1f3") }} onClick={() => Taro.navigateTo({ url: "/pages/rider/orders" })}>

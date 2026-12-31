@@ -1,0 +1,75 @@
+.grab-hall {
+  container: grab / inline-size;
+  min-width: 0;
+  color: var(--semi-color-text-0);
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  --gh-soft: color-mix(in srgb, var(--primary) 7%, var(--semi-color-bg-1));
+}
+.gh-panel {
+  background: var(--semi-color-bg-1);
+  border: 1px solid var(--semi-color-border);
+  border-radius: 15px;
+  padding: 21px 23px;
+  box-shadow: 0 3px 12px rgb(26 47 99 / 3%);
+}
+.gh-between, .gh-tabs, .gh-tabs button, .gh-intro h3, .gh-top a, .gh-refresh div,
+.gh-time, .gh-kind, .gh-route > div, .gh-empty {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.gh-between { justify-content: space-between; flex-wrap: wrap; }
+.gh-intro h3 { margin: 0; font-size: 18px; }
+.gh-intro h3 span { color: var(--primary); background: var(--gh-soft); font-size: 14px; padding: 1px 10px; border-radius: 12px; }
+.grab-hall p, .gh-refresh, .gh-sn, .gh-bottom > span, .gh-modal > span {
+  color: var(--semi-color-text-2);
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.gh-top a { color: var(--primary); padding: 8px 13px; border-radius: 8px; background: var(--gh-soft); text-decoration: none; }
+.gh-top a:hover { box-shadow: inset 0 0 0 1px var(--primary); }
+.gh-controls { margin-top: 20px; }
+.gh-tabs { gap: 3px; border-radius: 10px; padding: 4px; background: var(--semi-color-fill-0); }
+.gh-tabs button { font: inherit; border: 0; background: none; cursor: pointer; color: var(--semi-color-text-1); border-radius: 7px; padding: 6px 15px; }
+.gh-tabs button[aria-pressed=true] { color: var(--primary); font-weight: 600; background: var(--semi-color-bg-1); box-shadow: 0 1px 5px rgb(26 47 99 / 10%); }
+.gh-controls .gh-search { width: min(100%, 300px); border-radius: 9px; min-height: 37px; }
+.gh-search .semi-input-prefix { padding: 0 7px 0 11px; }
+.gh-refresh { margin: 13px 0; }
+.gh-refresh div { margin-left: auto; }
+.gh-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.gh-task { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.gh-task strong { font-size: 21px; }
+.gh-kind { color: var(--primary); background: var(--gh-soft); border-radius: 8px; padding: 5px 10px; font-size: 13px; font-weight: 600; }
+.gh-kind.service { color: #087c65; background: #e2f7ef; }
+.gh-route { padding: 16px; margin: 16px 0 8px; border-radius: 10px; background: var(--semi-color-fill-0); }
+.gh-route > div { align-items: flex-start; position: relative; gap: 12px; }
+.gh-route > div:first-child { padding-bottom: 16px; }
+.gh-route > div:first-child::after { position: absolute; content: ''; top: 24px; left: 7px; bottom: 1px; border-left: 1px dashed var(--semi-color-text-3); }
+.gh-route svg { margin-top: 3px; color: var(--primary); flex: none; }
+.gh-route > div:last-child svg { color: #059974; }
+.gh-route p { margin: 1px 0 0; }
+.gh-time, .gh-task summary { color: var(--primary); margin-top: 6px; font-size: 13px; }
+.gh-task summary { cursor: pointer; }
+.gh-task details { margin-bottom: 5px; }
+.gh-bottom { padding-top: 14px; margin-top: auto; }
+.gh-bottom .semi-button { margin-left: auto; border-radius: 8px; }
+.gh-empty { flex-direction: column; justify-content: center; grid-column: 1/-1; min-height: 390px; text-align: center; }
+.gh-empty b { font-size: 17px; }
+.gh-picture { width: 200px; height: 145px; background: url('./proxy-hall-empty.svg') center / contain no-repeat; }
+.gh-modal { display: grid; gap: 14px; }
+.gh-modal [role=alert] { color: var(--semi-color-danger); }
+.grab-hall > .semi-page { margin-top: 18px; justify-content: flex-end; overflow-x: auto; }
+@container grab (min-width: 1480px) { .gh-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container grab (max-width: 825px) {
+  .gh-list { grid-template-columns: minmax(0, 1fr); }
+  .gh-controls .gh-search { width: 100%; }
+}
+@container grab (max-width: 500px) {
+  .gh-panel { padding: 15px; }
+  .gh-tabs { width: 100%; }
+  .gh-tabs button { padding-inline: 3px; flex: 1; justify-content: center; font-size: 13px; }
+  .gh-tabs button svg { display: none; }
+  .gh-refresh { font-size: 12px; }
+}

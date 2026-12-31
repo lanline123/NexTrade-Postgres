@@ -48,6 +48,8 @@ pub struct Pg {
     pub end_time: Option<i64>,
     /// 工作状态筛选（0 下班 1 空闲 2 忙碌；人员列表/定位总览用）
     pub work_status: Option<i32>,
+    /// 仅展示人员端可抢的派送单。
+    pub grab_only: Option<bool>,
 }
 
 fn json_ids(body: &Value) -> Vec<i64> {
@@ -295,6 +297,7 @@ async fn do_dispatch(
     tenant: &TenantContext,
     delivery_order_id: i64,
     staff_id: i64,
+    grab_only: bool,
 ) -> Result<(), Error> {
     let row: Option<(i32, i32, i32)> = sqlx::query_as(
         "SELECT shop_id, type, status FROM delivery_order WHERE delivery_order_id = $1 AND is_delete = 0",
@@ -336,7 +339,7 @@ async fn do_dispatch(
     let now = nextrade_common::utils::now_seconds();
     let new_status = if status == 30 { 30 } else { 20 };
     let affected = sqlx::query(
-        "UPDATE delivery_order SET staff_id = $1, staff_name = $2, staff_phone = $3,          status = $4, dispatch_mode = 2, dispatch_time = $5, grab_time = NULL          WHERE delivery_order_id = $6 AND status = $7 AND is_delete = 0",
+        "UPDATE delivery_order SET staff_id = $1, staff_name = $2, staff_phone = $3,          status = $4, dispatch_mode = 2, dispatch_time = $5, grab_time = NULL          WHERE delivery_order_id = $6 AND status = $7 AND is_delete = 0 AND (NOT $8 OR (status = 10 AND dispatch_mode = 1 AND staff_id IS NULL))",
     )
     .bind(staff_id)
     .bind(name)
@@ -345,6 +348,7 @@ async fn do_dispatch(
     .bind(now as i32)
     .bind(delivery_order_id)
     .bind(status)
+    .bind(grab_only)
     .execute(&pool(state))
     .await
     .map_err(db)?
@@ -406,7 +410,7 @@ async fn h_6(
         .and_then(Value::as_i64)
         .unwrap_or(0);
     let staff_id = body.get("staffId").and_then(Value::as_i64).unwrap_or(0);
-    do_dispatch(&state, &tenant, doid, staff_id).await?;
+    do_dispatch(&state, &tenant, doid, staff_id, false).await?;
     ok(())
 }
 
@@ -431,7 +435,7 @@ async fn h_8(
         .and_then(Value::as_i64)
         .unwrap_or(0);
     let staff_id = body.get("staffId").and_then(Value::as_i64).unwrap_or(0);
-    do_dispatch(&state, &tenant, doid, staff_id).await?;
+    do_dispatch(&state, &tenant, doid, staff_id, false).await?;
     ok(())
 }
 
@@ -1447,25 +1451,28 @@ async fn h_delivery_list(
     let dtype = q.r#type.unwrap_or(0);
     let status = q.status.unwrap_or(-1);
     let staff_id = q.staff_id.unwrap_or(0);
-    let (total,): (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM delivery_order WHERE ($1 = 0 OR shop_id = $2) AND ($3 = 0 OR type = $4) AND ($5 = -1 OR status = $6) AND ($7 = 0 OR staff_id = $8) AND (delivery_order_sn ILIKE $9 OR order_sn ILIKE $10 OR consignee ILIKE $11)",
-    )
-    .bind(shop_id).bind(shop_id)
-    .bind(dtype).bind(dtype)
-    .bind(status).bind(status)
-    .bind(staff_id).bind(staff_id)
-    .bind(&kw).bind(&kw).bind(&kw)
-    .fetch_one(&pool(&state))
-    .await
-    .map_err(db)?;
+    // 与人员端 grab_list 使用相同的候选条件，计数和分页共用筛选。
+    let filter = "is_delete = 0 AND ($1 = 0 OR shop_id = $1) AND ($2 = 0 OR type = $2)
+        AND ($3 = -1 OR status = $3) AND ($4 = 0 OR staff_id = $4)
+        AND (delivery_order_sn ILIKE $5 OR order_sn ILIKE $5 OR consignee ILIKE $5)
+        AND (NOT $6 OR (status = 10 AND dispatch_mode = 1 AND staff_id IS NULL))";
+    let grab_only = q.grab_only.unwrap_or(false);
+    let (total,): (i64,) = sqlx::query_as(&format!("SELECT COUNT(*) FROM delivery_order WHERE {filter}"))
+        .bind(shop_id).bind(dtype).bind(status).bind(staff_id).bind(&kw).bind(grab_only)
+        .fetch_one(&pool(&state)).await.map_err(db)?;
+    let fields = if grab_only {
+        ", 'pickupAddress', pickup_address, 'pickupRegionNames', pickup_region_names,
+           'serviceTime', service_time, 'shopTitle', (SELECT shop_title FROM shop WHERE shop_id = delivery_order.shop_id),
+           'items', (SELECT json_agg(json_build_object('name', product_name, 'quantity', quantity) ORDER BY item_id)
+                     FROM order_item WHERE order_id = delivery_order.order_id)"
+    } else {
+        ""
+    };
     let rows: Vec<(Value,)> = sqlx::query_as(&format!(
-        "SELECT json_build_object({DELIVERY_JSON}) FROM delivery_order WHERE ($1 = 0 OR shop_id = $2) AND ($3 = 0 OR type = $4) AND ($5 = -1 OR status = $6) AND ($7 = 0 OR staff_id = $8) AND (delivery_order_sn ILIKE $9 OR order_sn ILIKE $10 OR consignee ILIKE $11) ORDER BY delivery_order_id DESC LIMIT $12 OFFSET $13"
+        "SELECT json_build_object({DELIVERY_JSON}{fields}) FROM delivery_order WHERE {filter}
+         ORDER BY delivery_order_id DESC LIMIT $7 OFFSET $8"
     ))
-    .bind(shop_id).bind(shop_id)
-    .bind(dtype).bind(dtype)
-    .bind(status).bind(status)
-    .bind(staff_id).bind(staff_id)
-    .bind(&kw).bind(&kw).bind(&kw)
+    .bind(shop_id).bind(dtype).bind(status).bind(staff_id).bind(&kw).bind(grab_only)
     .bind(s).bind(off)
     .fetch_all(&pool(&state))
     .await
@@ -1511,7 +1518,8 @@ async fn h_delivery_dispatch(
         .and_then(Value::as_i64)
         .unwrap_or(0);
     let staff_id = body.get("staffId").and_then(Value::as_i64).unwrap_or(0);
-    do_dispatch(&state, &tenant, doid, staff_id).await?;
+    let grab_only = body.get("grabOnly").and_then(Value::as_bool).unwrap_or(false);
+    do_dispatch(&state, &tenant, doid, staff_id, grab_only).await?;
     ok(())
 }
 

@@ -51,6 +51,7 @@ export interface DeliveryOrderRow {
     orderAmount?: number;
     serviceFee?: number;
     buyerNote?: string;
+    items?: { name: string; quantity: number }[] | null;
     serviceTime?: number | null;
     createTime?: number;
     grabTime?: number | null;

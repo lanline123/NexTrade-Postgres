@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import {
-  Button, Input, Modal, Pagination, Popover, Select, Spin, TabPane, Tabs, Toast, Typography,
+  Button, Input, Modal, Pagination, Popover, Select, Spin, Switch, Toast,
 } from '@douyinfe/semi-ui';
 import {
-  CircleAlert, CircleHelp, ClipboardCheck, Clock3, Inbox, MapPin, Navigation, RefreshCw, Store,
+  CheckCircle2, CircleAlert, CircleHelp, ClipboardCheck, Clock3, Copy, Inbox, MapPin, Navigation,
+  Package, RefreshCw, Store, UserRound,
 } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { formatDateTimeMinute, formatListAmount } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import './proxy-hall.css';
 
-const { Text } = Typography;
+function distance(meters?: number | null) {
+  if (meters == null) return '—';
+  return meters < 1000 ? meters + ' m' : (meters / 1000).toFixed(1) + ' km';
+}
 
 /**
  * 代客下单接单大厅（我方新增，二期，论坛帖 547750 余项）：
@@ -57,10 +61,11 @@ function Deadline({ deadline }: { deadline: number }) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const running = deadline > now;
   useEffect(() => {
+    setNow(Math.floor(Date.now() / 1000));
     if (!running) return;
     const timer = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
     return () => window.clearInterval(timer);
-  }, [running]);
+  }, [running, deadline]);
 
   if (!deadline) return <span className="hall-secondary">{t('不限时')}</span>;
   const left = deadline - now;
@@ -77,7 +82,13 @@ function Deadline({ deadline }: { deadline: number }) {
 
 export default function ProxyHall() {
   const { t } = useI18n();
-  const [tab, setTab] = useState('pool');
+  const [tab, setTab] = useState<'pool' | 'mine'>('pool');
+  const [otherCount, setOtherCount] = useState<number>();
+  const [auto, setAuto] = useState(false);
+  const [shopError, setShopError] = useState('');
+  const [shopRetry, setShopRetry] = useState(0);
+  const viewerShop = Number(localStorage.getItem('shopId'));
+  const platform = localStorage.getItem('adminType') === 'admin';
   const pool = tab === 'pool';
   const [poolSort, setPoolSort] = useState('deadline');
   const [rows, setRows] = useState<HallRow[]>([]);
@@ -132,6 +143,7 @@ export default function ProxyHall() {
     message: string,
     extra?: { shopId: number } | { reason: string },
   ) => {
+    if (pending !== undefined) return;
     setPending(orderId);
     try {
       await apiPost(`/proxyShopping/hall/${action}`, { orderId, ...extra });
@@ -141,6 +153,7 @@ export default function ProxyHall() {
       refresh();
     } catch (reason) {
       Toast.error({ content: reason instanceof Error ? reason.message : t('操作失败') });
+      if (action === 'accept' || action === 'ready') refresh();
     } finally {
       setPending(undefined);
     }
@@ -150,228 +163,241 @@ export default function ProxyHall() {
     if (!assignRow) return;
     let cancelled = false;
     setFindingShops(true);
+    setShopError('');
     apiGet<Candidate[]>('/proxyShopping/order/check/fulfillCandidates', {})
       .then((shops) => {
         if (!cancelled) setAssignCandidates(Array.isArray(shops) ? shops : []);
       })
-      .catch(() => {
-        if (!cancelled) setAssignCandidates([]);
+      .catch((reason) => {
+        if (cancelled) return;
+        setAssignCandidates([]);
+        setShopError(reason instanceof Error ? reason.message : t('门店加载失败'));
       })
       .finally(() => {
         if (!cancelled) setFindingShops(false);
       });
     return () => { cancelled = true; };
-  }, [assignRow]);
+  }, [assignRow, shopRetry, t]);
 
   const busy = loading || pending !== undefined;
+  const paused = busy || !!assignRow || !!rejectRow;
   const distanceFirst = pool && poolSort === 'distance';
-  const count = updatedAt && <span className="hall-count">{total}</span>;
+  const other = pool ? 'mine' : 'pool';
+
+  // 另一个列表只需要总数，加载失败不阻塞当前列表。
+  useEffect(() => {
+    let cancelled = false;
+    apiGet<HallResult>('/proxyShopping/hall/' + other, { page: 1, pageSize: 1 })
+      .then(result => { if (!cancelled) setOtherCount(Number(result.total)); })
+      .catch(() => { if (!cancelled) setOtherCount(undefined); });
+    return () => { cancelled = true; };
+  }, [other, refreshId]);
+
+  useEffect(() => {
+    if (!auto || paused) return;
+    const tick = () => {
+      if (!document.hidden) setRefreshId(value => value + 1);
+    };
+    const timer = window.setInterval(tick, 30000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [auto, paused]);
+
+  function switchTab(next: 'pool' | 'mine') {
+    if (next === tab) return;
+    setTab(next);
+    setPage(1);
+    setOtherCount(updatedAt ? total : undefined);
+    setRows([]);
+    setUpdatedAt('');
+    setLoading(true);
+  }
+
+  async function copyNumber(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      Toast.success(t('订单号已复制'));
+    } catch {
+      Toast.error(t('复制失败，请手动选择订单号复制'));
+    }
+  }
+
+  const tabs = [
+    { key: 'pool', title: t('待接单'), desc: t('同体系门店可接订单'), icon: Inbox },
+    { key: 'mine', title: t('我的接单'), desc: t('本店已接单及已备货订单'), icon: ClipboardCheck },
+  ] as const;
 
   return (
     <section className="proxy-hall">
       <div className="hall-header">
-        <Tabs
-          activeKey={tab}
-          onChange={(key) => {
-            setTab(key);
-            setPage(1);
-            setRows([]);
-            setUpdatedAt('');
-            setLoading(true);
-          }}
-        >
-          <TabPane itemKey="pool" tab={
-            <span className="hall-tab"><Inbox size={18} /><span>{t('待接单')}</span>{pool && count}</span>
-          } />
-          <TabPane itemKey="mine" tab={
-            <span className="hall-tab"><ClipboardCheck size={18} /><span>{t('我的接单')}</span>{!pool && count}</span>
-          } />
-        </Tabs>
+        <div className="hall-title">
+          <h2>{t('接单大厅')}</h2>
+          <Popover trigger="click" position="bottomLeft" content={
+            <div className="hall-rules">
+              <b>{t('接单规则')}</b>
+              <p>{t('同一体系内的营业门店可以接单。下单店可指派体系内的营业门店履约。')}</p>
+              <p>{t('超时未接单时，系统按订单设置处理。拒单后订单退回大厅，本店将不再看到该订单。')}</p>
+            </div>
+          }>
+            <Button theme="borderless" type="tertiary" icon={<CircleHelp size={15}/>}>{t('接单规则')}</Button>
+          </Popover>
+        </div>
         <div className="hall-refresh">
           {updatedAt && <span className="hall-secondary">{t('更新于 {time}', { time: updatedAt })}</span>}
-          <Button icon={<RefreshCw size={15} />} loading={loading} onClick={refresh}
-            aria-label={t('刷新')} theme="outline">
-            <span>{t('刷新')}</span>
-          </Button>
+          <span className="hall-auto">
+            <Switch size="small" checked={auto} onChange={setAuto} aria-label={t('自动刷新')}/>
+            {t('每 30 秒刷新')}
+          </span>
+          <Button theme="light" icon={<RefreshCw size={15}/>} disabled={busy} loading={loading}
+            onClick={refresh}>{t('刷新')}</Button>
         </div>
+      </div>
+      <div className="hall-tabs" role="group" aria-label={t('订单列表')}>
+        {tabs.map(({ key, title, desc, icon: Icon }) => {
+          const active = tab === key;
+          const count = active ? (updatedAt ? total : undefined) : otherCount;
+          return <button key={key} type="button" className="hall-tab" aria-pressed={active}
+            disabled={pending !== undefined} onClick={() => switchTab(key)}>
+            <span className="hall-icon"><Icon size={24}/></span>
+            <span><span className="hall-label">{title}<strong>{count ?? '—'}</strong></span>
+              <span className="hall-secondary">{desc}</span>
+            </span>
+            <Icon className="hall-watermark" size={106} strokeWidth={1.2} aria-hidden/>
+          </button>;
+        })}
       </div>
 
       <div className="hall-tools">
-        {pool ? (
-          <div className="hall-sort" role="group" aria-label={t('排序')}>
-            <button type="button" aria-pressed={!distanceFirst}
-              onClick={() => { setPoolSort('deadline'); setPage(1); }}>
-              <Clock3 size={15} />{t('截止优先')}
+        {pool ? <div className="hall-sort" role="group" aria-label={t('排序')}>
+          {(['deadline', 'distance'] as const).map(sort => (
+            <button type="button" key={sort} aria-pressed={poolSort === sort} disabled={pending !== undefined}
+              onClick={() => { if (poolSort !== sort) { setPoolSort(sort); setPage(1); } }}>
+              {sort === 'deadline' ? <Clock3 size={15}/> : <Navigation size={15}/>}
+              {sort === 'deadline' ? t('截止优先') : t('距离优先')}
             </button>
-            <button type="button" aria-pressed={distanceFirst}
-              onClick={() => { setPoolSort('distance'); setPage(1); }}>
-              <Navigation size={15} />{t('距离优先')}
-            </button>
-          </div>
-        ) : <span className="hall-secondary">{t('按接单时间从新到旧排列')}</span>}
-        {distanceFirst && <span className="hall-secondary hall-hint">{t('按本店到收货地址的距离排序，缺少坐标的订单排在最后。')}</span>}
-        <Popover trigger="click" position="bottomRight" content={
-          <div className="hall-rules">
-            {t('选择大厅接单的代客订单，仅同一体系内的营业门店可见。门店可直接接单，也可指派其他门店履约。超时无人接单时，系统将按订单设置自动处理。')}
-          </div>
-        }>
-          <Button theme="borderless" type="tertiary" icon={<CircleHelp size={15} />}>{t('接单规则')}</Button>
-        </Popover>
+          ))}
+        </div> : <b>{t('本店履约订单')}</b>}
+        <span className="hall-secondary">
+          {!pool ? t('按接单时间从新到旧排列') : distanceFirst ? t('按本店到收货地址的距离排序，距离未知的订单排在最后')
+            : t('剩余 5 分钟内的订单将标红提醒')}
+        </span>
       </div>
-
       <div className="hall-results" aria-busy={loading}>
         {error ? (
           <div className="hall-empty" role="alert">
-            <CircleAlert size={36} />
-            <strong>{t('订单加载失败')}</strong>
-            <span>{error}</span>
+            <CircleAlert size={36}/>
+            <strong>{t('订单加载失败')}</strong><span>{error}</span>
             <Button onClick={refresh}>{t('重新加载')}</Button>
           </div>
-        ) : rows.length === 0 ? (
+        ) : !rows.length ? (
           <div className="hall-empty" role="status">
-            {loading ? <Spin /> : (
-              <>
-                <div className="hall-illustration" aria-hidden />
-                <strong>{pool ? t('暂无待接订单') : t('暂无接单记录')}</strong>
-                <span>{pool ? t('仅同一体系内的营业门店可查看待接订单。') : t('本店已接单和已备货的订单会显示在这里。')}</span>
-              </>
-            )}
+            {loading ? <Spin/> : <>
+              <div className="hall-illustration" aria-hidden/>
+              <strong>{pool ? t('暂无待接订单') : t('暂无接单记录')}</strong>
+              <span>{platform ? t('请切换到营业门店账号查看订单。') : pool
+                ? t('同一体系内的新订单会显示在这里。') : t('本店已接单和已备货的订单会显示在这里。')}</span>
+              {!platform && (!pool || !auto) && <Button theme="light" onClick={() => pool ? setAuto(true) : switchTab('pool')}>
+                {pool ? t('开启自动刷新') : t('查看待接单')}
+              </Button>}
+            </>}
           </div>
-        ) : (
-          <table className="hall-table">
-            <thead>
-              <tr>
-                <th>{t('下单店 / 订单号')}</th>
-                <th>{t('商品 / 金额')}</th>
-                <th>{t('收货信息')}</th>
-                <th>{pool ? t('接单倒计时') : t('状态')}</th>
-                <th>{t('操作')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.orderId}>
-                  <td className="hall-order">
-                    <div className="hall-shop"><Store size={15} />{row.proxyShopTitle || `#${row.proxyShopId}`}</div>
-                    <div className="hall-sn">{row.orderSn}</div>
-                    <div className="hall-secondary">{formatDateTimeMinute(row.addTime)}</div>
-                  </td>
-                  <td className="hall-product">
-                    <div>{row.firstProductName || '—'}</div>
-                    <div className="hall-price">
-                      <strong>{formatListAmount(row.totalAmount)}</strong>
-                      <span className="hall-secondary">{t('共 {count} 件', { count: row.itemCount })}</span>
-                    </div>
-                  </td>
-                  <td className="hall-recipient">
-                    <div>{row.consignee} <span>{row.mobile}</span></div>
-                    <div className="hall-secondary">{row.address}</div>
-                    <div className="hall-distance">
-                      <MapPin size={13} />
-                      {row.distanceMeters == null ? '—' : row.distanceMeters < 1000
-                        ? `${row.distanceMeters} m` : `${(row.distanceMeters / 1000).toFixed(1)} km`}
-                    </div>
-                  </td>
-                  <td className="hall-progress">
-                    {pool ? <Deadline deadline={row.hallDeadline} /> : (
-                      <>
-                        <span className={row.hallStatus === 3 ? 'hall-badge is-ready' : 'hall-badge'}>
-                          {row.hallStatus === 3 ? t('已备货') : t('已接单')}
-                        </span>
-                        {row.assignType === 3 && <div className="hall-secondary">{t('超时改派')}</div>}
-                      </>
-                    )}
-                  </td>
-                  <td className="hall-actions">
-                    {pool ? (
-                      <>
-                        <Button theme="solid" disabled={busy} onClick={() => act('accept', row.orderId, '接单成功')}>
-                          {t('接单')}
-                        </Button>
-                        <Button disabled={busy} onClick={() => {
-                          setAssignTarget(undefined);
-                          setAssignCandidates([]);
-                          setAssignRow(row);
-                        }}>{t('派单')}</Button>
-                      </>
-                    ) : row.hallStatus === 2 ? (
-                      <>
-                        <Button theme="solid" disabled={busy} onClick={() => act('ready', row.orderId, '已标记备货完成')}>
-                          {t('备货完成')}
-                        </Button>
-                        <Button type="danger" disabled={busy} onClick={() => {
-                          setRejectRow(row);
-                          setRejectReason('');
-                        }}>{t('拒单')}</Button>
-                      </>
-                    ) : <span className="hall-secondary">—</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        ) : rows.map(row => {
+          const ready = row.hallStatus === 3;
+          const canAssign = platform || !viewerShop || viewerShop === row.proxyShopId;
+          const acting = pending === row.orderId;
+          return <article key={row.orderId} className="hall-card">
+            <div className="hall-card-head">
+              <span className="hall-shop"><Store size={16}/>{row.proxyShopTitle || '#' + row.proxyShopId}</span>
+              {pool ? <Deadline deadline={row.hallDeadline}/> :
+                <span className={'hall-badge' + (ready ? ' is-ready' : '')}>
+                  {ready ? <CheckCircle2 size={14}/> : <Package size={14}/>}
+                  {ready ? t('已备货') : t('待备货')}
+                </span>}
+            </div>
+            <div className="hall-meta">
+              <span>{row.orderSn}</span>
+              <button type="button" aria-label={t('复制订单号')} title={t('复制订单号')} onClick={() => copyNumber(row.orderSn)}><Copy size={13}/></button>
+              <span>{formatDateTimeMinute(row.addTime)}</span>
+            </div>
+            <div className="hall-product">
+              <span className="hall-box"><Package size={21}/></span>
+              <div><b>{row.firstProductName || t('商品信息暂无')}</b>
+                <span className="hall-secondary">{t('共 {count} 件', { count: row.itemCount })}</span>
+              </div>
+              <strong>{formatListAmount(row.totalAmount)}</strong>
+            </div>
+            <div className="hall-recipient"><UserRound size={15}/>{row.consignee || '—'} <span>{row.mobile}</span></div>
+            <div className="hall-address"><MapPin size={15}/><span>{row.address || t('暂无收货地址')}</span>
+              {row.distanceMeters != null && <span className="hall-distance"><Navigation size={12}/>{distance(row.distanceMeters)}</span>}
+            </div>
+            <div className="hall-actions">
+              <span className="hall-secondary">{pool
+                ? (row.reassignCount > 0 ? t('已退回 {count} 次', { count: row.reassignCount }) :
+                  row.hallDeadline ? t('截止') + ' ' + formatDateTimeMinute(row.hallDeadline) : '')
+                : (row.assignType === 3 ? t('超时改派') : row.assignType === 2 ? t('门店派单') : t('自主接单')) +
+                  (row.acceptTime ? ' · ' + formatDateTimeMinute(row.acceptTime) : '')}</span>
+              <div>
+                {pool ? <>
+                  {canAssign && <Button disabled={busy} theme="outline" onClick={() => {
+                    setAssignTarget(undefined);
+                    setAssignCandidates([]);
+                    setFindingShops(true);
+                    setShopError('');
+                    setAssignRow(row);
+                  }}>{t('派单')}</Button>}
+                  <Button theme="solid" disabled={busy} loading={acting && !assignRow}
+                    onClick={() => act('accept', row.orderId, '接单成功')}>{t('接单')}</Button>
+                </> : row.hallStatus === 2 && <>
+                  <Button theme="borderless" type="danger" disabled={busy} onClick={() => {
+                    setRejectReason('');
+                    setRejectRow(row);
+                  }}>{t('拒单')}</Button>
+                  <Button theme="solid" disabled={busy} loading={acting && !rejectRow}
+                    onClick={() => act('ready', row.orderId, '已标记备货完成')}>{t('备货完成')}</Button>
+                </>}
+              </div>
+            </div>
+          </article>;
+        })}
       </div>
-      {!error && total > PAGE_SIZE && updatedAt && (
-        <div className="hall-pages">
-          <Pagination currentPage={page} pageSize={PAGE_SIZE} total={total} disabled={busy}
-            showTotal onPageChange={setPage} />
+      {!error && total > PAGE_SIZE && updatedAt && <div className="hall-pages">
+        <Pagination currentPage={page} pageSize={PAGE_SIZE} total={total} disabled={busy}
+          showTotal onPageChange={setPage}/>
+      </div>}
+      <Modal title={t('指派履约门店')} visible={!!assignRow} confirmLoading={pending !== undefined}
+        width="min(460px, 94vw)" okText={t('确认派单')} cancelText={t('取消')}
+        onCancel={() => { if (pending === undefined) setAssignRow(null); }}
+        onOk={() => {
+          if (assignRow && assignTarget && !busy) void act('assign', assignRow.orderId, '派单成功', { shopId: assignTarget });
+        }}
+        okButtonProps={{ disabled: !assignTarget || findingShops || busy }}>
+        <div className="hall-dialog">
+          <b>{assignRow?.orderSn} · {formatListAmount(assignRow?.totalAmount)}</b>
+          <span>{assignRow?.address}</span>
+          {shopError ? <div role="alert">{shopError} <Button onClick={() => setShopRetry(v => v + 1)}>{t('重新加载')}</Button></div> :
+            findingShops ? <Spin/> : !assignCandidates.length ? <span>{t('暂无可选门店，请检查门店营业状态及跨店履约设置。')}</span> :
+            <Select filter style={{ width: '100%' }} placeholder={t('搜索或选择履约门店')} value={assignTarget}
+              disabled={busy} optionList={assignCandidates.map(c => ({
+                label: (c.shopTitle || '#' + c.shopId) + (c.isSelf ? ' · ' + t('本店') : '') +
+                  (c.distanceMeters != null ? ' · ' + distance(c.distanceMeters) : ''),
+                value: Number(c.shopId),
+              }))} onChange={next => setAssignTarget(Number(next) || undefined)}/>}
         </div>
-      )}
-      <Modal
-        title={t('派单')}
-        visible={!!assignRow}
-        confirmLoading={pending !== undefined}
-        onCancel={() => { if (!pending) setAssignRow(null); }}
-        onOk={() => {
-          if (assignRow && assignTarget) {
-            act('assign', assignRow.orderId, '派单成功', { shopId: assignTarget });
-          }
-        }}
-        okButtonProps={{ disabled: !assignTarget }}
-      >
-        <Text type="tertiary" style={{ display: 'block', marginBottom: 8 }}>
-          {t('把订单 {orderSn} 指派给体系内门店履约', { orderSn: assignRow?.orderSn || '' })}
-        </Text>
-        <Select
-          style={{ width: '100%' }}
-          placeholder={t('选择履约门店')}
-          value={assignTarget}
-          loading={findingShops}
-          optionList={assignCandidates.map((c) => ({
-            label: `${c.shopTitle || ''}${c.isSelf ? `（${t('本店')}）` : ''}${
-              c.distanceMeters != null ? `（${(Number(c.distanceMeters) / 1000).toFixed(1)} km）` : ''
-            }`,
-            value: Number(c.shopId),
-          }))}
-          onChange={(next) => setAssignTarget(Number(next) || undefined)}
-        />
-        {!findingShops && assignCandidates.length === 0 && (
-          <Text type="warning" style={{ display: 'block', marginTop: 8 }}>
-            {t('暂无可选门店（需以店铺账号操作且已开启跨店履约）')}
-          </Text>
-        )}
       </Modal>
-      <Modal
-        title={t('拒单退回大厅')}
-        visible={!!rejectRow}
-        confirmLoading={pending !== undefined}
-        onCancel={() => { if (!pending) setRejectRow(null); }}
+      <Modal title={t('拒单退回大厅')} visible={!!rejectRow} confirmLoading={pending !== undefined}
+        width="min(460px, 94vw)" okType="danger" okText={t('确认退回')} cancelText={t('取消')}
+        onCancel={() => { if (pending === undefined) setRejectRow(null); }}
         onOk={() => {
-          if (rejectRow) {
-            act('reject', rejectRow.orderId, '已退回大厅', { reason: rejectReason });
-          }
-        }}
-      >
-        <Text type="tertiary" style={{ display: 'block', marginBottom: 8 }}>
-          {t('拒单后订单退回大厅由其他门店接单，本店将不再看到该订单。')}
-        </Text>
-        <Input
-          value={rejectReason}
-          onChange={setRejectReason}
-          placeholder={t('拒单原因（可选）')}
-          maxLength={255}
-        />
+          if (rejectRow && !busy) void act('reject', rejectRow.orderId, '已退回大厅', { reason: rejectReason.trim() });
+        }}>
+        <div className="hall-dialog">
+          <b>{rejectRow?.orderSn} · {formatListAmount(rejectRow?.totalAmount)}</b>
+          <span>{t('拒单后订单退回大厅由其他门店接单，本店将不再看到该订单。')}</span>
+          <Input value={rejectReason} disabled={busy} onChange={setRejectReason} placeholder={t('拒单原因（可选）')} maxLength={255}/>
+        </div>
       </Modal>
     </section>
   );

@@ -214,6 +214,10 @@ export const navGroups: NavGroup[] = [
           {
             "key": "proxyHallManage",
             "label": "接单大厅"
+          },
+          {
+            "key": "grabHallManage",
+            "label": "抢单大厅"
           }
         ]
       },
@@ -2066,6 +2070,7 @@ export const pageTitles: Record<string, string> = {
   "orderExportManage": "订单导出",
   "proxyShoppingManage": "代客下单",
   "proxyHallManage": "接单大厅",
+  "grabHallManage": "抢单大厅",
   "aftersalesManage": "售后申请",
   "purchaseOrderManage": "采购订单",
   "purchaseReceiptManage": "采购入库单",

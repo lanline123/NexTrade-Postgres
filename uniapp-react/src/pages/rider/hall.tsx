@@ -1,5 +1,5 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Text, View } from "@tarojs/components";
 import Taro, { useDidShow, usePullDownRefresh } from "@tarojs/taro";
 
@@ -12,24 +12,42 @@ import { currentCoords, fmtTime } from "./location";
 import "./hall.scss";
 
 /**
- * 接单大厅（我方新增）：仅显示本人所属店铺、同类型的待抢派送单
+ * 抢单大厅（我方新增）：仅显示本人所属店铺、同类型的待抢派送单
  * （作用域在后端按人员绑定强制过滤）；下线状态后端不下发可抢标记并拒绝抢单。
  */
 export default function RiderHall() {
     const [rows, setRows] = useState<DeliveryOrderRow[]>([]);
     const [canTake, setCanTake] = useState(true);
-    const [loaded, setLoaded] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
     const [grabbing, setGrabbing] = useState(0);
+    const [page, setPage] = useState(1);
+    const [total, setTotal] = useState(0);
+    const requestId = useRef(0);
+    const size = 20;
 
-    const load = async () => {
+    const load = async (target = 1) => {
+        const id = ++requestId.current;
+        setLoading(true);
+        setError("");
         try {
-            const res = await riderGrabList({ page: 1, size: 50 });
-            setRows(res?.records || []);
-            setCanTake(res?.canTakeOrders !== false);
-        } catch {
+            const res = await riderGrabList({ page: target, size });
+            if (requestId.current !== id) return;
+            const last = Math.max(1, Math.ceil(res.total / size));
+            if (target > last) {
+                await load(last);
+                return;
+            }
+            setPage(target);
+            setTotal(res.total);
+            setRows(res.records || []);
+            setCanTake(res.canTakeOrders !== false);
+        } catch (e) {
+            if (id !== requestId.current) return;
             setRows([]);
+            setError(e instanceof Error ? e.message : t("加载失败"));
         } finally {
-            setLoaded(true);
+            if (requestId.current === id) setLoading(false);
         }
     };
 
@@ -41,7 +59,7 @@ export default function RiderHall() {
     });
 
     const grab = async (row: DeliveryOrderRow) => {
-        if (grabbing) return;
+        if (grabbing || loading || !canTake) return;
         setGrabbing(row.deliveryOrderId);
         try {
             const coords = await currentCoords();
@@ -57,19 +75,25 @@ export default function RiderHall() {
     };
 
     return (
-        <View className="rider-page">
-            {!canTake && (
+        <View className="rider-page rider-grab">
+            <View className="rider-row grab-toolbar">
+                <Text className="rider-title">{t("抢单大厅")}{!error && !loading && canTake ? " · " + total : ""}</Text>
+                <Text className="grab-link" onClick={() => !loading && !grabbing && void load()}>{loading ? t("加载中") : t("刷新")}</Text>
+            </View>
+            {!error && !loading && !canTake && (
                 <View className="rider-card" style={{ borderColor: "#f0c1c1" }}>
                     <Text style={{ color: "#e93d3d", fontSize: convertInlineRpx("27rpx") }}>{t("当前已下线，上线后才能抢单")}</Text>
                 </View>
             )}
-            {loaded && rows.length === 0 && <View className="rider-empty">{t("暂无待抢订单")}</View>}
-            {rows.map((row) => (
+            {error && <View className="rider-empty">{error}<View className="grab-link" onClick={() => void load()}>{t("重试")}</View></View>}
+            {!loading && canTake && !error && rows.length === 0 && <View className="rider-empty">{t("暂无待抢订单")}</View>}
+            {!loading && rows.map((row) => (
                 <View key={row.deliveryOrderId} className="rider-card">
                     <View className="rider-row">
                         <Text className="rider-tag">{row.type === 2 ? t("上门服务") : t("同城配送")}</Text>
                         <Text className="rider-amount"><FormatPrice base showText={false} priceData={Number(row.orderAmount || 0)} /></Text>
                     </View>
+                    <View className="rider-sub">{row.deliveryOrderSn} · {fmtTime(row.createTime)}</View>
                     <View style={{ marginTop: convertInlineRpx("18rpx") }}>
                         <View className="rider-addr-label">{row.type === 2 ? t("出发（店铺）") : t("取货（店铺）")}</View>
                         <View className="rider-addr">{(row.pickupRegionNames || "") + (row.pickupAddress || "")}</View>
@@ -81,6 +105,7 @@ export default function RiderHall() {
                             {row.consignee} · {row.mobile}
                             {row.serviceTime ? ` · ${t("预约")} ${fmtTime(row.serviceTime)}` : ""}
                         </View>
+                        {row.items?.map((item, index) => <View className="rider-sub" key={index}>{item.name} × {item.quantity}</View>)}
                         {row.buyerNote ? <View className="rider-sub">{t("备注")}：{row.buyerNote}</View> : null}
                     </View>
                     <View
@@ -92,6 +117,13 @@ export default function RiderHall() {
                     </View>
                 </View>
             ))}
+            {!loading && !error && total > size && (
+                <View className="rider-row grab-pages">
+                    <Text className="grab-link" onClick={() => page > 1 && !grabbing && void load(page - 1)}>{page > 1 ? t("上一页") : ""}</Text>
+                    <Text>{page} / {Math.ceil(total / size)}</Text>
+                    <Text className="grab-link" onClick={() => page * size < total && !grabbing && void load(page + 1)}>{page * size < total ? t("下一页") : ""}</Text>
+                </View>
+            )}
         </View>
     );
 }

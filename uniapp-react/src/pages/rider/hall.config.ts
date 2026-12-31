@@ -1,4 +1,4 @@
 export default definePageConfig({
-    navigationBarTitleText: "接单大厅",
+    navigationBarTitleText: "抢单大厅",
     enablePullDownRefresh: true
 });

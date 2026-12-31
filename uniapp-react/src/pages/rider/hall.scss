@@ -1,1 +1,9 @@
 @import "./common.scss";
+
+.rider-grab {
+    .grab-toolbar, .grab-pages { padding: 10rpx 6rpx 28rpx; }
+    .grab-link { color: #315ed4; font-size: 28rpx; padding: 10rpx; }
+    .rider-card { border-radius: 26rpx; box-shadow: 0 6rpx 22rpx rgba(34, 56, 95, .04); }
+    .rider-btn { border-radius: 16rpx; }
+    .rider-addr, .rider-sub { overflow-wrap: anywhere; }
+}
