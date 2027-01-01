@@ -1,3 +1,8 @@
+## 2027-01-01 补建 pay_outbox_event 表【我方新增】
+
+- 建表脚本 rust/deploy/pg/2026-12-10_pay_outbox_event.sql 未进编号迁移，shop 迁站漏执行，支付 outbox worker 每 5 秒报缺表走降级（支付不中断，但无重试/幂等保护）。
+- 修复：新增编号迁移 107_pay_outbox_event.sql 幂等补建（表+三索引，结构与原脚本一致），shop 执行登记、属主 nextrade。
+
 ## 2027-01-01 SKU 库存显示策略默认值修复【我方新增】
 
 - f490149b 新增 showSkuStock 默认 2（自动），但 get_int 对缺失配置回 Some(0)，unwrap_or(2) 永不触发，check-rust 一测红且未配置时实际下发 0（隐藏）。
