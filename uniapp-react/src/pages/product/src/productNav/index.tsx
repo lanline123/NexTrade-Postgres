@@ -272,7 +272,7 @@ export default function ProductNav({
                                 else onCollect?.();
                             }}
                         >
-                            {cards ? <Text className="pd-share-icon">↗</Text> : <Text className={`iconfont-h5 ${isCollect ? "icon-yishoucang1" : "icon-shoucang2"}`} />}
+                            {cards ? <View className="pd-share-icon" aria-label={t("分享")} /> : <Text className={`iconfont-h5 ${isCollect ? "icon-yishoucang1" : "icon-shoucang2"}`} />}
                         </View>
                         <View
                             className="nav-more"
@@ -281,7 +281,7 @@ export default function ProductNav({
                                 setShowQuickMenu((v) => !v);
                             }}
                         >
-                            {cards ? <Text className="pd-more-icon">•••</Text> : <Text className="iconfont-h5 icon-gengduo2" />}
+                            {cards ? <View className="pd-more-icon" aria-label={t("更多")} /> : <Text className="iconfont-h5 icon-gengduo2" />}
                             <View className={`more-menu-box ${showQuickMenu ? "showMenu" : ""}`}>
                                 <View className="more-menu">
                                     <View

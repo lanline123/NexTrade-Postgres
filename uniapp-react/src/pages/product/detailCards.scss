@@ -137,15 +137,39 @@
                 display: flex;
                 justify-content: center;
                 align-items: center;
-                width: 54rpx;
-                height: 54rpx;
-                border-radius: 18rpx;
+                position: relative;
+                width: 60rpx;
+                height: 60rpx;
+                border-radius: 17rpx;
+                // Fill the navbar height without overlapping adjacent controls.
+                &::before {
+                    content: "";
+                    position: absolute;
+                    top: -11rpx;
+                    bottom: -11rpx;
+                    left: -9rpx;
+                    right: -9rpx;
+                }
                 font-size: 33rpx;
                 color: #171717;
                 flex: none;
             }
             .pd-back-icon { font-size: 54rpx; line-height: 44rpx; margin-top: -6rpx; }
-            .pd-more-icon { font-size: 24rpx; letter-spacing: 2rpx; }
+            .pd-share-icon, .pd-more-icon {
+                flex: none;
+                width: 38rpx;
+                height: 38rpx;
+                pointer-events: none;
+                background-color: currentColor;
+                -webkit-mask: var(--pd-nav-icon) center / contain no-repeat;
+                mask: var(--pd-nav-icon) center / contain no-repeat;
+            }
+            .pd-share-icon {
+                --pd-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V3m-4.5 4.5L12 3l4.5 4.5M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8'/%3E%3C/svg%3E");
+            }
+            .pd-more-icon {
+                --pd-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='4' cy='12' r='2.3'/%3E%3Ccircle cx='12' cy='12' r='2.3'/%3E%3Ccircle cx='20' cy='12' r='2.3'/%3E%3C/svg%3E");
+            }
             .product-nav-middle.decorated {
                 min-width: 0;
                 .module-list {
@@ -161,7 +185,7 @@
         }
         &.pd-floating .product-nav-container.decorated {
             background: transparent;
-            .nav-left, .nav-collect, .nav-more { background: rgba(0, 0, 0, .24); color: white; }
+            .nav-left, .nav-collect, .nav-more { background: rgba(0, 0, 0, .38); color: white; }
             .module-list { visibility: hidden; }
             .more-menu { color: #171717; }
         }
