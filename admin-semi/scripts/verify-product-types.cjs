@@ -638,6 +638,19 @@ const root = path.resolve(__dirname, '..');
     await p.locator('.pwSupplyLink').waitFor();
     await p.waitForTimeout(700);
     await snap('edit');
+    const mainImage = p.locator('.pw-gallery .image-uploader-item.is-main');
+    await mainImage.locator('.image-main-badge').waitFor();
+    const mainFrame = () =>
+      mainImage.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.borderTopWidth, style.borderTopStyle, style.outlineStyle, style.boxShadow];
+      });
+    const singleBorder = ['2px', 'solid', 'none', 'none'];
+    assert.deepEqual(await mainFrame(), singleBorder);
+    await mainImage.hover();
+    assert.deepEqual(await mainFrame(), singleBorder);
+    await mainImage.locator('button').first().focus();
+    assert.deepEqual(await mainFrame(), singleBorder);
     await p.locator('.pw-kind').click();
     assert.equal(await p.locator('dialog[open] .pe-types button:disabled').count(), 8);
     await p.locator('dialog[open] header button').click();
