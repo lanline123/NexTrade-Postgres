@@ -1,5 +1,19 @@
 import type { Fields } from './productEditorModel';
 
+export function validPaidLink(url: string) {
+  try {
+    return /^https?:\/\/[^\s]+$/i.test(url) && !!new URL(url).hostname;
+  } catch {
+    return false;
+  }
+}
+
+export function attachmentParts(units: Fields[] = []): Fields[] {
+  return units.flatMap((u) =>
+    u.k === 2 ? [u] : (u.parts || []).filter((p: Fields) => p.kind === 'file'),
+  );
+}
+
 export function readPaid(raw: unknown) {
   const blocks: Fields[] = Array.isArray(raw)
     ? raw
@@ -41,7 +55,9 @@ export function paidPayload(v: Fields) {
   );
   const split = v.skuType === 2 && v.split !== false;
   return v.units.map((unit: Fields) => {
-    const { pendingFile, scope, ...fields } = unit;
+    const { pendingFile, fileId, scope, ...fields } = unit;
+    if (fields.parts)
+      fields.parts = fields.parts.map(({ pendingFile, fileId, ...part }: Fields) => part);
     const ids = scope == null ? null : scope.map((key: string) => keys.get(key)).filter(Boolean);
     return {
       ...fields,
@@ -76,10 +92,19 @@ export function paidIssue(v: Fields) {
     }
     const parts: Fields[] =
       u.parts ?? (u.k === 1 ? [{ pic: true, src: u.image }] : [{ text: u.body }]);
-    if (!parts.some((p) => (p.pic ? p.src : p.text?.trim())) || parts.some((p) => p.pic && !p.src))
+    if (parts.some((p) => p.kind === 'link' && !validPaidLink(p.url)))
+      return '请检查「' + u.title + '」中的链接地址';
+    if (parts.some((p) => p.kind === 'file' && (!p.file || !p.fileRef)))
+      return '请补全「' + u.title + '」中的附件';
+    if (
+      !parts.some(
+        (p) => p.kind === 'link' || p.kind === 'file' || (p.pic ? p.src : p.text?.trim()),
+      ) ||
+      parts.some((p) => p.pic && !p.src)
+    )
       return '请补全「' + u.title + '」的图文内容';
   }
   if (specs.some((s) => !v.units.some((u: Fields) => visible(u, s))))
     return '请为每个在售规格至少分配一项内容';
-  if (v.units.filter((u: Fields) => u.k === 2).length > 10) return '每件商品最多添加 10 个附件';
+  if (attachmentParts(v.units).length > 10) return '每件商品最多添加 10 个附件';
 }

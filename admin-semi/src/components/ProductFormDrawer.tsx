@@ -1,3 +1,4 @@
+import { attachmentParts } from './paidUnits';
 import { Paid, PaidBuyer } from './PaidWorkspace';
 import { Agenda, BookingBuyer } from './BookingWorkspace';
 import { useFulfillment } from './useFulfillment';
@@ -443,7 +444,7 @@ function ProductEditor({
       if (
         !saved.id &&
         !productId &&
-        (binds || v.scheduleChanged || v.units?.some((u: Fields) => u.pendingFile))
+        (binds || v.scheduleChanged || attachmentParts(v.units).some((u: Fields) => u.pendingFile))
       ) {
         Toast.warning(t('商品已保存，接口未返回商品 ID，请从列表编辑并完成后续设置。'));
       } else {

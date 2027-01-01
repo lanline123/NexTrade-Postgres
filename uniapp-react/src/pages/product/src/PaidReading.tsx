@@ -26,8 +26,8 @@ export function ownedContent(value: Props["paidContent"], skuId?: number) {
             item && (item.type !== "unit" || !skuId || item.ownedSkuIds?.includes(Number(skuId))),
     );
 }
-function Body({ item }: { item: any }) {
-    if (item.legacy) return <Body item={item.legacy} />;
+function Body({ item, files }: { item: any; files: DeliveryFileItem[] }) {
+    if (item.legacy) return <Body files={files} item={item.legacy} />;
     if (item.videoUrl) return <Video src={imageFormat(item.videoUrl)} controls />;
     if (item.pic) return <Image className="paid-photo" src={src(item.pic)} mode="widthFix" />;
     if (item.html)
@@ -44,7 +44,13 @@ function Body({ item }: { item: any }) {
                     { pic: !!item.image, src: item.image, text: item.body, caption: item.body },
                 ]
             ).map((part: any, index: number) =>
-                part.pic ? (
+                part.kind === "link" ? (
+                    <DeliveryLinks key={index} url={part.url} label={part.label} />
+                ) : part.kind === "file" ? (
+                    files.some(f=>f.fileId===part.fileId) ?
+                    <DeliveryFiles key={index} files={files.filter(f=>f.fileId===part.fileId)} /> :
+                    <View key={index}>{t("附件暂不可用")}</View>
+                ) : part.pic ? (
                     <View key={index}>
                         <Image className="paid-photo" mode="widthFix" src={src(part.src)} />
                         {part.caption && <View className="paid-caption">{part.caption}</View>}
@@ -69,7 +75,7 @@ export default function PaidReading({ isBuy, skuId, paidContent, deliveryFiles =
         );
     const assigned = new Set(
         ownedContent(paidContent)
-            .map((x) => x.fileId)
+            .flatMap((x) => [x.fileId, ...(x.parts || []).filter((p:any)=>p.kind==="file").map((p:any)=>p.fileId)])
             .filter(Boolean),
     );
     return (
@@ -97,13 +103,13 @@ export default function PaidReading({ isBuy, skuId, paidContent, deliveryFiles =
                                         t("附件暂不可用")
                                     )
                                 ) : (
-                                    <Body item={item} />
+                                    <Body files={deliveryFiles} item={item} />
                                 )}
                             </View>
                         )}
                     </View>
                 ) : (
-                    <Body key={i} item={item} />
+                    <Body key={i} files={deliveryFiles} item={item} />
                 ),
             )}
             <DeliveryFiles files={deliveryFiles.filter((f) => !assigned.has(f.fileId))} />

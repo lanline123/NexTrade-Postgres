@@ -1,9 +1,11 @@
+import { validPaidLink, attachmentParts } from './paidUnits';
 import { useState, useRef, useEffect } from 'react';
 import { Check, Smartphone, Search } from 'lucide-react';
 import { Modal } from '@douyinfe/semi-ui';
 import { ACCEPT_EXTS, formatFileSize } from './DeliveryFilesField';
 import RichTextEditor from './RichTextEditor';
 import {
+  Link2,
   LockKeyhole,
   GripVertical,
   Image as Pic,
@@ -39,8 +41,10 @@ const hasUnit = (u) =>
   u.title.trim() &&
   (u.k === 2
     ? u.file
-    : parts(u).some((x) => (x.pic ? x.src : x.text.trim())) &&
-      parts(u).every((x) => !x.pic || x.src));
+    : parts(u).some((x) => x.kind || (x.pic ? x.src : x.text.trim())) &&
+      parts(u).every((x) =>
+        x.kind === 'link' ? validPaidLink(x.url) : x.kind === 'file' ? x.file : !x.pic || x.src,
+      ));
 const kind = ['正文', '图片', '附件'],
   symbols = [Txt, Pic, Paperclip];
 function Badge({ u }) {
@@ -332,21 +336,8 @@ function InlineUnit({ u, index, total, update, finish, cancel, remove, move, nex
     return () => cancelAnimationFrame(frame);
   }, []);
   function load(f) {
-    if (!f) return;
-    if (!f.size || f.size > 200 * 1024 * 1024) return warn('请选择 200 MB 以内的非空附件');
-    if (!ACCEPT_EXTS.split(',').includes('.' + f.name.split('.').pop().toLowerCase()))
-      return warn('不支持该附件格式');
-    warn('');
-    const fileRef = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
-      b.toString(16).padStart(2, '0'),
-    ).join('');
-    update({
-      file: f.name,
-      size: formatFileSize(f.size),
-      fileRef,
-      pendingFile: f,
-      title: u.title || f.name.replace(/\.[^.]+$/, ''),
-    });
+    const data = fileData(f, warn);
+    if (data) update({ ...data, title: u.title || f.name.replace(/\.[^.]+$/, '') });
   }
   return (
     <div
@@ -422,6 +413,33 @@ function InlineUnit({ u, index, total, update, finish, cancel, remove, move, nex
             )}
           </div>
         )}
+        {u.k === 2 && u.file && (
+          <button
+            className="flowConvert"
+            onClick={() =>
+              update({
+                k: 0,
+                parts: [
+                  {
+                    kind: 'file',
+                    id: newPart(),
+                    file: u.file,
+                    size: u.size,
+                    fileRef: u.fileRef,
+                    pendingFile: u.pendingFile,
+                  },
+                  { id: newPart(), text: '' },
+                ],
+                file: undefined,
+                size: undefined,
+                fileRef: undefined,
+                pendingFile: undefined,
+              })
+            }
+          >
+            ＋ 继续添加正文、图片、链接或附件
+          </button>
+        )}
         {u.legacy ? (
           u.legacy.videoUrl ? (
             <video src={u.legacy.videoUrl} controls />
@@ -457,7 +475,7 @@ function InlineUnit({ u, index, total, update, finish, cancel, remove, move, nex
                 ? '请填写标题'
                 : u.k === 2
                   ? '请添加附件'
-                  : '请补全图文段落'
+                  : '请补全内容'
               : u.k !== 2
                 ? summary(u).replace('正文 · ', '')
                 : ''}
@@ -477,6 +495,22 @@ function InlineUnit({ u, index, total, update, finish, cancel, remove, move, nex
   );
 }
 
+function fileData(f, warn) {
+  if (!f) return;
+  if (!f.size || f.size > 200 * 1024 * 1024) return warn('请选择 200 MB 以内的非空附件');
+  if (!ACCEPT_EXTS.split(',').includes('.' + f.name.split('.').pop().toLowerCase()))
+    return warn('不支持该附件格式');
+  warn('');
+  const fileRef = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
+  return {
+    file: f.name,
+    size: formatFileSize(f.size),
+    fileRef,
+    pendingFile: f,
+  };
+}
 const parts = (u) =>
   u.parts ??
   (u.k === 1
@@ -488,11 +522,18 @@ const summary = (u) => {
   if (u.k === 2) return '附件 · ' + (u.size || '待上传');
   const a = parts(u),
     n = a.filter((x) => x.pic).length,
-    t = a.filter((x) => !x.pic && x.text.trim()).length;
+    t = a.filter((x) => x.text?.trim()).length;
   return (
-    (n && t ? '图文' : n ? '图片' : '正文') +
+    (n && t ? '图文' : n ? '图片' : t ? '正文' : '资料') +
     ' · ' +
-    [t && a.reduce((s, x) => s + (x.text || '').length, 0) + ' 字', n && n + ' 张图片']
+    [
+      t && a.reduce((s, x) => s + (x.text || '').length, 0) + ' 字',
+      n && n + ' 张图片',
+      ...['link', 'file'].map((k, i) => {
+        const count = a.filter((x) => x.kind === k).length;
+        return count && count + [' 个链接', ' 个附件'][i];
+      }),
+    ]
       .filter(Boolean)
       .join(' · ')
   );
@@ -501,6 +542,7 @@ const newPart = () => Date.now() + '-' + Math.random().toString(36).slice(2);
 function Mixed({ u, update, wait }) {
   const host = useRef(null),
     input = useRef(null),
+    attachments = useRef(null),
     caret = useRef(null),
     target = useRef(null),
     [error, warn] = useState(''),
@@ -542,6 +584,8 @@ function Mixed({ u, update, wait }) {
     e.stopPropagation();
     e.preventDefault();
     hover(false);
+    if (!id && Array.from(e.dataTransfer.files).every((f) => !f.type.startsWith('image/')))
+      return addFiles(e.dataTransfer.files);
     load(e.dataTransfer.files, id);
   }
   async function load(files, id = null) {
@@ -569,44 +613,68 @@ function Mixed({ u, update, wait }) {
         ),
       );
       if (!host.current) return;
-      const next = [...live.current],
-        placeholder = next.find((x) => x.pic && !x.src),
-        old = id || placeholder?.id;
-      let cursor;
-      if (old) {
-        const i = next.findIndex((x) => x.id === old);
-        if (i < 0) return;
-        next.splice(i, 1, { ...next[i], src: pics[0].src }, ...pics.slice(1));
-        if (!next[i + pics.length]) {
-          cursor = blank();
-          next.push(cursor);
-        }
-      } else {
-        const i = next.findIndex((x) => !x.pic && x.id === loc?.id);
-        cursor = blank();
-        if (i >= 0) {
-          const t = next[i],
-            n = Math.min(t.text.length, loc.offset);
-          cursor.text = t.text.slice(n);
-          next.splice(i, 1, ...(n ? [{ ...t, text: t.text.slice(0, n) }] : []), ...pics, cursor);
-        } else {
-          if (next.length && !next.at(-1).pic && !next.at(-1).text) next.pop();
-          next.push(...pics, cursor);
-        }
-      }
-      put(
-        next,
-        !host.current.closest('.iw').querySelector('.iwTitle').value
-          ? { title: xs[0].name.replace(/\.[^.]+$/, '') }
-          : {},
-      );
-      if (cursor) focus(cursor.id);
+      insert(pics, id, xs[0].name, loc);
     } catch {
       warn('读取图片失败，请重新选择');
     } finally {
       wait(false);
       setLoading(false);
     }
+  }
+  function insert(entries, id, name, loc = caret.current) {
+    warn('');
+    const next = [...live.current],
+      placeholder = entries[0].pic && next.find((x) => x.pic && !x.src),
+      old = id || placeholder?.id;
+    let cursor;
+    if (old) {
+      const i = next.findIndex((x) => x.id === old);
+      if (i < 0) return;
+      next.splice(i, 1, entries[0].pic ? { ...next[i], src: entries[0].src } : entries[0], ...entries.slice(1));
+      if (!next[i + entries.length]) {
+        cursor = blank();
+        next.push(cursor);
+      }
+    } else {
+      const i = next.findIndex((x) => typeof x.text === 'string' && x.id === loc?.id);
+      cursor = blank();
+      if (i >= 0) {
+        const t = next[i],
+          n = Math.min(t.text.length, loc.offset);
+        cursor.text = t.text.slice(n);
+        next.splice(i, 1, ...(n ? [{ ...t, text: t.text.slice(0, n) }] : []), ...entries, cursor);
+      } else {
+        if (next.length && next.at(-1).text === '') next.pop();
+        next.push(...entries, cursor);
+      }
+    }
+    put(
+      next,
+      name && !host.current.closest('.iw').querySelector('.iwTitle').value
+        ? { title: name.replace(/\.[^.]+$/, '') }
+        : {},
+    );
+    if (entries[0].kind === 'link') {
+      caret.current = { id: cursor.id, offset: 0 };
+      requestAnimationFrame(() =>
+        host.current?.querySelector('[data-url="' + entries[0].id + '"]')?.focus(),
+      );
+    } else if (cursor) focus(cursor.id);
+  }
+  function chooseFiles(id = null) {
+    target.current = id;
+    attachments.current.multiple = !id;
+    attachments.current.click();
+  }
+  function addFiles(files, id = null) {
+    if (!files.length || loading) return;
+    const entries = [];
+    for (const f of files) {
+      const data = fileData(f, warn);
+      if (!data) return;
+      entries.push({ ...data, id: newPart(), kind: 'file' });
+    }
+    insert(entries, id, files[0].name);
   }
   function remove(i) {
     const next = [...a];
@@ -617,13 +685,13 @@ function Mixed({ u, update, wait }) {
   function move(i, dir) {
     const next = [...a];
     let j = i + dir;
-    while (next[j] && !next[j].pic && !next[j].text) j += dir;
+    while (next[j] && next[j].text === '') j += dir;
     if (!next[j]) return;
     next.splice(j, 0, next.splice(i, 1)[0]);
     put(next);
   }
   function writeBelow(i) {
-    if (a[i + 1] && !a[i + 1].pic) return focus(a[i + 1].id);
+    if (a[i + 1] && typeof a[i + 1].text === 'string') return focus(a[i + 1].id);
     const next = [...a],
       t = blank();
     next.splice(i + 1, 0, t);
@@ -651,8 +719,83 @@ function Mixed({ u, update, wait }) {
           e.target.value = '';
         }}
       />
+      <input
+        hidden
+        ref={attachments}
+        type="file"
+        accept={ACCEPT_EXTS}
+        onChange={(e) => {
+          addFiles(e.target.files, target.current);
+          e.target.value = '';
+        }}
+      />
       {a.map((x, i) =>
-        x.pic ? (
+        x.kind ? (
+          <div className="flowResource" key={x.id}>
+            {x.kind === 'link' ? <Link2 size={18} /> : <Paperclip size={18} />}
+            <div className="flowFields">
+              {x.kind === 'link' ? (
+                <>
+                  <input
+                    aria-label="链接名称"
+                    placeholder="链接名称（选填）"
+                    value={x.label}
+                    onChange={(e) => change(x.id, { label: e.target.value })}
+                  />
+                  <input
+                    type="url"
+                    aria-label="链接地址"
+                    placeholder="https://…"
+                    data-url={x.id}
+                    value={x.url}
+                    onChange={(e) => change(x.id, { url: e.target.value.trim() })}
+                  />
+                  {x.url && !validPaidLink(x.url) && (
+                    <small role="alert">请输入以 http:// 或 https:// 开头的完整网址</small>
+                  )}
+                </>
+              ) : (
+                <>
+                  <strong>{x.file}</strong>
+                  <small>
+                    {x.size} · {x.pendingFile ? '保存时上传' : '已上传'}
+                  </small>
+                </>
+              )}
+            </div>
+            <div className="flowTools">
+              {x.kind === 'file' ? (
+                <button onClick={() => chooseFiles(x.id)}>替换</button>
+              ) : (
+                validPaidLink(x.url) && (
+                  <a href={x.url} target="_blank" rel="noopener noreferrer">
+                    打开
+                  </a>
+                )
+              )}
+              <button title="在下方写正文" onClick={() => writeBelow(i)}>
+                <Txt size={15} />
+              </button>
+              <button
+                title="上移此项"
+                disabled={!a.slice(0, i).some((b) => b.text !== '')}
+                onClick={() => move(i, -1)}
+              >
+                <ArrowUp size={15} />
+              </button>
+              <button
+                title="下移此项"
+                disabled={!a.slice(i + 1).some((b) => b.text !== '')}
+                onClick={() => move(i, 1)}
+              >
+                <ArrowDown size={15} />
+              </button>
+              <button title="移除此项" onClick={() => remove(i)}>
+                <Trash2 size={15} />
+              </button>
+            </div>
+          </div>
+        ) : x.pic ? (
           <div key={x.id} className="flowFigure" onDrop={(e) => drop(e, x.id)}>
             {x.src ? (
               <>
@@ -663,14 +806,14 @@ function Mixed({ u, update, wait }) {
                   </button>
                   <button
                     title="图片上移"
-                    disabled={!a.slice(0, i).some((b) => b.pic || b.text)}
+                    disabled={!a.slice(0, i).some((b) => b.kind || b.pic || b.text)}
                     onClick={() => move(i, -1)}
                   >
                     <ArrowUp size={15} />
                   </button>
                   <button
                     title="图片下移"
-                    disabled={!a.slice(i + 1).some((b) => b.pic || b.text)}
+                    disabled={!a.slice(i + 1).some((b) => b.kind || b.pic || b.text)}
                     onClick={() => move(i, 1)}
                   >
                     <ArrowDown size={15} />
@@ -736,7 +879,7 @@ function Mixed({ u, update, wait }) {
                 e.currentTarget.selectionStart === 0 &&
                 e.currentTarget.selectionEnd === 0 &&
                 i &&
-                !a[i - 1].pic
+                typeof a[i - 1].text === 'string'
               ) {
                 e.preventDefault();
                 const p = a[i - 1],
@@ -749,7 +892,7 @@ function Mixed({ u, update, wait }) {
           />
         ),
       )}
-      {a.at(-1)?.pic && (
+      {(a.at(-1)?.pic || a.at(-1)?.kind) && (
         <button className="flowContinue" onClick={() => writeBelow(a.length - 1)}>
           继续写正文…
         </button>
@@ -763,6 +906,17 @@ function Mixed({ u, update, wait }) {
         >
           <Pic size={15} />
           {loading ? '读取中…' : '插入图片'}
+        </button>
+        <button
+          disabled={loading}
+          onClick={() => insert([{ id: newPart(), kind: 'link', label: '', url: '' }])}
+        >
+          <Link2 size={15} />
+          插入链接
+        </button>
+        <button disabled={loading} onClick={() => chooseFiles()}>
+          <Paperclip size={15} />
+          添加附件
         </button>
         {undo && (
           <button
@@ -787,9 +941,27 @@ function MixedView({ u }) {
   return (
     <div className="mixView">
       {parts(u)
-        .filter((x) => x.pic || x.text)
+        .filter((x) => x.kind || x.pic || x.text)
         .map((x) =>
-          x.pic ? (
+          x.kind === 'link' ? (
+            validPaidLink(x.url) && (
+              <a
+                className="flowRead"
+                key={x.id}
+                target="_blank"
+                rel="noopener noreferrer"
+                href={x.url}
+              >
+                <Link2 size={16} />
+                {x.label?.trim() || x.url} ↗
+              </a>
+            )
+          ) : x.kind === 'file' ? (
+            <div className="flowRead" key={x.id}>
+              <Paperclip size={16} />
+              {x.file} · {x.size}
+            </div>
+          ) : x.pic ? (
             x.src && (
               <figure key={x.id}>
                 <img src={x.src} />
@@ -915,7 +1087,7 @@ export function PaidBuyer({
               <b>购买后解锁 {items.length} 项内容</b>
               <span>
                 {s?.skuValue} · {items.filter((u) => u.k !== 2).length} 篇图文，
-                {items.filter((u) => u.k === 2).length} 个附件
+                {attachmentParts(items).length} 个附件
               </span>
               <button disabled={!items.length} onClick={() => buy(true)}>
                 ¥{s?.skuPrice}　模拟购买

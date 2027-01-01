@@ -1988,11 +1988,21 @@ export default function ProductDetailClient({
   const permitted=paidBlocks.filter(b=>b.type!=='unit'||!paidSku||b.ownedSkuIds?.includes(paidSku));
   const showPaidContent =
     Number((item as any).productType) === 4 && Number((item as any).isBuy) === 1 && permitted.length > 0;
+  const allPaidFiles: Array<Record<string, any>> = Array.isArray((item as any).deliveryFiles)
+    ? (item as any).deliveryFiles : [];
+  const inlineIds = new Set(paidBlocks.flatMap(b => (b.parts || [])
+    .filter((p:any) => p.kind === 'file').map((p:any) => p.fileId)));
   const paidContentBlock = showPaidContent ? (
     <div className="paid-content">
       {permitted.map((unit, index) => {
         const block=unit.legacy||unit;
-        return block.type==='unit'? (block.k===2?null:<details key={unit.id||index} style={{padding:"16px 0",borderBottom:"1px solid #eee"}}><summary style={{cursor:"pointer",fontWeight:600}}>{unit.title}</summary>{(unit.parts||[]).map((part:any,i:number)=>part.pic?<figure key={i} style={{margin:"12px 0"}}><img src={part.src} alt={part.caption||""} style={{maxWidth:"100%"}}/><figcaption>{part.caption}</figcaption></figure>:<p key={i} style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{part.text}</p>)}</details>):block.videoUrl?<video key={index} controls src={block.videoUrl}/>:
+        return block.type==='unit'? (block.k===2?null:<details key={unit.id||index} style={{padding:"16px 0",borderBottom:"1px solid #eee"}}><summary style={{cursor:"pointer",fontWeight:600}}>{unit.title}</summary>{(unit.parts||[]).map((part:any,i:number)=>
+          part.kind === 'link' ? (/^https?:\/\/[^\s]+$/i.test(part.url) ?
+            <p key={i} style={{overflowWrap:'anywhere'}}><a href={part.url} target="_blank" rel="noopener noreferrer">{part.label?.trim() || part.url} ↗</a></p> : null) :
+          part.kind === 'file' ? (allPaidFiles.some(f=>f.fileId===part.fileId) ?
+            <DeliveryFileRows key={i} files={allPaidFiles.filter(f=>f.fileId===part.fileId) as any}/> :
+            <p key={i}>附件暂不可用</p>) :
+          part.pic?<figure key={i} style={{margin:"12px 0"}}><img src={part.src} alt={part.caption||""} style={{maxWidth:"100%"}}/><figcaption>{part.caption}</figcaption></figure>:<p key={i} style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{part.text}</p>)}</details>):block.videoUrl?<video key={index} controls src={block.videoUrl}/>:
         block.type === 'pic' || block.pic ? (
           <img className="el-img" key={index} src={String(block.pic || '')} alt={item.productName || ''} />
         ) : block.html ? (
@@ -2010,9 +2020,8 @@ export default function ProductDetailClient({
    * `item.deliveryFiles`（未购恒空、不下发文件名），已购时在付费
    * 内容下方呈现附件行，下载点击走令牌申领（接口层强校验）。
    */
-  const deliveryFiles = Array.isArray((item as any).deliveryFiles)
-    ? ((item as any).deliveryFiles as Array<Record<string, any>>).filter(file=>!paidBlocks.some(b=>b.fileId===file.fileId)||permitted.some(b=>b.fileId===file.fileId))
-    : [];
+  const deliveryFiles = allPaidFiles.filter(file => !inlineIds.has(file.fileId) &&
+    (!paidBlocks.some(b => b.fileId === file.fileId) || permitted.some(b => b.fileId === file.fileId)));
   const deliveryFilesBlock = deliveryFiles.length ? (
     <div className="delivery-files">
       <DeliveryFileRows files={deliveryFiles as any} />

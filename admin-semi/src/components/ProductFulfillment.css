@@ -1748,3 +1748,20 @@
     }
   }
 }
+
+@scope (.pw-screen) {
+.iwPaper .flowResource,.mixView .flowRead{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #e4e9ef;border-radius:12px;margin:10px 0;background:#f8fafc;color:#334155;overflow-wrap:anywhere;line-height:1.55;font-size:13px}
+.mixView a.flowRead,.flowResource>svg,.flowRead>svg,.flowTools a,.iwPaper .flowConvert{color:#2367c8;text-decoration:none}
+.flowRead svg,.flowResource svg{flex-shrink:0}
+.flowResource:focus-within{border-color:#82adf3;box-shadow:0 0 0 3px #3278eb10;background:white}
+.flowFields{flex:1;min-width:0}
+.iwPaper .flowFields input{display:block;width:100%;min-width:0;background:transparent;padding:3px 0;outline:none;border:none;color:#243452;font-size:14px;font-weight:600}
+.iwPaper .flowFields input[type=url],.flowFields small{display:block;color:#637289;font-size:12px;font-weight:400}
+.flowFields small[role=alert]{color:#be4536}
+.flowTools,.flowTools button,.iwPaper .flowConvert{display:flex;align-items:center;gap:4px}
+.flowTools button,.flowTools a,.iwPaper .flowConvert{font-size:12px;padding:6px;border-radius:6px}
+.flowTools button:hover,.flowTools a:hover,.iwPaper .flowConvert:hover,.mixView a.flowRead:hover{background:#e8effb;color:#205ec7}
+.flowTools button:disabled{opacity:.3}
+.pageFlow .flowBar{flex-wrap:wrap}
+@media(max-width:850px){.iwPaper .flowResource{flex-wrap:wrap;gap:6px}.flowTools{width:100%;justify-content:flex-end}}
+}

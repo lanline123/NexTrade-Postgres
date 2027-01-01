@@ -75,6 +75,13 @@ pub(crate) fn file_ref(key: &str) -> Option<&str> {
         .split('-')
         .next()
 }
+pub(crate) fn file_refs(unit: &Value) -> impl Iterator<Item = &str> {
+    std::iter::once(unit)
+        .filter(|u| u["k"] == 2)
+        .chain(unit["parts"].as_array().into_iter().flatten().filter(|p| p["kind"] == "file"))
+        .filter(|_| unit["type"] == "unit")
+        .filter_map(|p| p["fileRef"].as_str())
+}
 pub(crate) fn file_allowed(raw: Option<&str>, key: &str, sku: i32) -> bool {
     let Some(tag) = file_ref(key) else {
         return true;
@@ -84,7 +91,7 @@ pub(crate) fn file_allowed(raw: Option<&str>, key: &str, sku: i32) -> bool {
     };
     items
         .iter()
-        .any(|u| u["type"] == "unit" && u["k"] == 2 && u["fileRef"] == tag && permits(u, sku))
+        .any(|u| file_refs(u).any(|t| t == tag) && permits(u, sku))
 }
 pub(crate) fn bind_new(raw: &str, ids: &[i32]) -> Result<Option<String>> {
     if !raw.contains("pending:") {
@@ -123,6 +130,13 @@ pub(crate) fn bind_new(raw: &str, ids: &[i32]) -> Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn inline_attachments_follow_parent() {
+        let raw = json!([{"type":"unit","k":0,"scope":["sku-22"],"parts":[{"kind":"link","fileRef":"x"},{"kind":"file","fileRef":"a"},{"kind":"file","fileRef":"b"}]}]).to_string();
+        assert!(file_allowed(Some(&raw), "unit-b-file.zip", 22));
+        assert!(!file_allowed(Some(&raw), "unit-a-file.zip", 11));
+        assert!(!file_allowed(Some(&raw), "unit-x-file.zip", 22));
+    }
     #[test]
     fn sku_entitlements() {
         let data = json!([{"type":"unit","scope":null},{"type":"unit","scope":["pending:1"],"fileRef":"abc","k":2},{"type":"unit","scope":[]},{"type":"unit"}]);

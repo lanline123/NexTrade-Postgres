@@ -1,3 +1,4 @@
+import { attachmentParts } from './paidUnits';
 import { apiGet, apiPost, apiUpload } from '../api';
 import { bindingPayload, hasSupply, productPayload, type Fields, type UpstreamBindingRow } from './productEditorModel';
 
@@ -16,7 +17,7 @@ export interface SavedProduct {
 export async function saveProduct(v: Fields, productId?: number): Promise<SavedProduct> {
   const changes = hasSupply(v) ? (v.bindings as UpstreamBindingRow[]).filter(row => row.changed) : [];
   const payload = productPayload(v, productId);
-  const files:Fields[]=v.productType===4?(v.units||[]).filter((u:Fields)=>u.pendingFile):[];
+  const files:Fields[]=v.productType===4?attachmentParts(v.units).filter((u:Fields)=>u.pendingFile):[];
   const held = !!v.productStatus && (files.length>0 || changes.length > 0 || (!productId && v.scheduleChanged));
   if (held) payload.productStatus = 0;
   const needsId = files.length>0 || changes.length > 0 || !!v.scheduleChanged;

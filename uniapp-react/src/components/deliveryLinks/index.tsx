@@ -37,13 +37,13 @@ export function extractUrls(html?: string | null): string[] {
  * 非 H5 端（未来 weapp）「打开」降级为复制 + 提示到浏览器打开。
  * 无 URL 时不渲染。本组件不使用 rich-text，weapp 可直接复用。
  */
-export default function DeliveryLinks({ html }: { html?: string | null }) {
-    const urls = extractUrls(html);
+export default function DeliveryLinks({ html, url, label }: { html?: string | null; url?: string; label?: string }) {
+    const urls = url ? (/^https?:\/\/[^\s]+$/i.test(url) ? [url] : []) : extractUrls(html);
     if (!urls.length) return null;
 
     const openUrl = (url: string) => {
         if (process.env.TARO_ENV === "h5") {
-            window.open(url, "_blank");
+            window.open(url, "_blank", "noopener,noreferrer");
         } else {
             copy(url, () => {
                 Taro.showToast({ title: t("链接已复制，请在浏览器中打开"), icon: "none" });
@@ -55,7 +55,7 @@ export default function DeliveryLinks({ html }: { html?: string | null }) {
         <View className="delivery-links">
             {urls.map((url) => (
                 <View className="delivery-link-row" key={url}>
-                    <Text className="delivery-link-url">{url}</Text>
+                    <Text className="delivery-link-url">{label?.trim() || url}</Text>
                     <View className="delivery-link-btn" onClick={() => openUrl(url)}>
                         {t("打开")}
                     </View>

@@ -113,7 +113,7 @@ impl ProductDeliveryService {
         let ext = validate_delivery_file(file_name, bytes.len() as i64)?;
         if let Some(tag)=unit_ref {
             let exists=product.paid_content.as_deref().and_then(|s|serde_json::from_str::<serde_json::Value>(s).ok())
-                .is_some_and(|data|data.as_array().is_some_and(|rows|rows.iter().any(|u|u["type"]=="unit"&&u["k"]==2&&u["fileRef"]==tag)));
+                .is_some_and(|data|data.as_array().is_some_and(|rows|rows.iter().any(|u|super::paid_units::file_refs(u).any(|t| t == tag))));
             if !exists{return Err(Error::Validation("请先保存对应的付费内容".into()))}
             if let Some(file)=self.repo().list_by_product(product_id).await?.iter().find(|f|super::paid_units::file_ref(&f.4)==Some(tag)){
                 return Ok(row_to_vo(file));
@@ -166,7 +166,7 @@ impl ProductDeliveryService {
     pub(crate) async fn retire_removed(&self,id:i32,before:&str,after:&str)->Result<()> {
         let refs=|raw:&str|->std::collections::HashSet<String>{
             serde_json::from_str::<serde_json::Value>(raw).ok().and_then(|v|v.as_array().cloned())
-                .unwrap_or_default().into_iter().filter_map(|u|u["fileRef"].as_str().map(str::to_owned)).collect()
+                .unwrap_or_default().iter().flat_map(super::paid_units::file_refs).map(str::to_owned).collect()
         };
         let old=refs(before);
         let current=refs(after);

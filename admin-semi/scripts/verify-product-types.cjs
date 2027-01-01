@@ -375,6 +375,18 @@ const root = path.resolve(__dirname, '..');
         await p.locator('.flowFigure img').waitFor();
         await p.locator('.pageFlow textarea').last().fill('图片后继续写');
         await p.locator('.mixView').getByText('图片后继续写').waitFor();
+        await p.getByText('插入链接',{exact:true}).click();
+        await p.getByLabel('链接地址').fill('javascript:void(0)');
+        assert(await p.locator('.iwDone').isDisabled());
+        await p.getByLabel('链接地址').fill('https://example.org/doc');
+        await p.getByLabel('链接名称').fill('学习资料');
+        await p.locator('.mixView a[href="https://example.org/doc"]').waitFor();
+        const [attachment] = await Promise.all([
+          p.waitForEvent('filechooser'),
+          p.locator('.flowBar').getByText('添加附件').click(),
+        ]);
+        await attachment.setFiles({ name:'inline.pdf', mimeType:'application/pdf', buffer:Buffer.from('test') });
+        await p.locator('.mixView').getByText(/inline.pdf/).waitFor();
         await p.locator('.iwDone').click();
         await p.locator('.padd button').last().click();
         await p.locator('.iw input[type=file]').setInputFiles({
@@ -460,6 +472,11 @@ const root = path.resolve(__dirname, '..');
             scope: null,
             pendingFile: new File(['example'], 'demo.pdf'),
           },
+          { id: 2, k: 0, title: '课件', scope: null, parts: [
+            { text: '请下载' },
+            { kind: 'link', url: 'https://example.org' },
+            { kind: 'file', file: 'inline.pdf', fileRef: 'cd'.repeat(16), pendingFile: new File(['inline'], 'inline.pdf') },
+          ] },
         ],
       };
       const saved = await window.saveProduct(v, 42);
@@ -468,10 +485,12 @@ const root = path.resolve(__dirname, '..');
     const paidWrites = writes.slice(saveStart);
     assert.deepEqual(
       paidWrites.map((x) => x.u.split('/').pop()),
-      ['update', 'uploadDeliveryFile', 'batch'],
+      ['update', 'uploadDeliveryFile', 'uploadDeliveryFile', 'batch'],
     );
     assert.equal(paidWrites[0].body.productStatus, 0);
     assert.equal(paidWrites[0].body.paidContent[0].pendingFile, undefined);
+    assert.equal(paidWrites[0].body.paidContent[1].parts[2].pendingFile, undefined);
+    assert(paidWrites[2].body.includes('cd'.repeat(16)));
     assert(paidWrites[1].body.includes('ab'.repeat(16)));
     assert.deepEqual(errors, []);
     console.log('PASS');

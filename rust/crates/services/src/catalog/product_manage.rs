@@ -1360,9 +1360,18 @@ impl ProductManageService {
                 .filter(|f| purchased.iter().any(|o| super::paid_units::file_allowed(product.paid_content.as_deref(),&f.4,o.1)) || super::paid_units::file_ref(&f.4).is_none())
                 .collect();
             if let Some(units)=item.paid_content.as_mut().and_then(serde_json::Value::as_array_mut) {
-                for unit in units.iter_mut().filter(|u|u["type"]=="unit" && u["k"]==2) {
-                    let file=unit["fileRef"].as_str().and_then(|tag|allowed_files.iter().find(|f|super::paid_units::file_ref(&f.4)==Some(tag)));
-                    unit["fileId"]=serde_json::json!(file.map(|f|f.0));
+                for unit in units.iter_mut().filter(|u|u["type"]=="unit") {
+                    let attach = |unit: &mut serde_json::Value| {
+                        let file = unit["fileRef"].as_str().and_then(|tag| {
+                            allowed_files.iter().find(|f| super::paid_units::file_ref(&f.4) == Some(tag))
+                        });
+                        unit["fileId"] = serde_json::json!(file.map(|f| f.0));
+                    };
+                    if unit["k"] == 2 { attach(unit) }
+                    for part in unit.get_mut("parts").and_then(serde_json::Value::as_array_mut)
+                        .into_iter().flatten().filter(|p| p["kind"] == "file") {
+                        attach(part)
+                    }
                 }
             }
             item.delivery_files = allowed_files.into_iter()

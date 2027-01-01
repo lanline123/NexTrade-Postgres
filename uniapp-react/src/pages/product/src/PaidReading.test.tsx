@@ -10,7 +10,7 @@ vi.mock("@tarojs/components", () => ({
 vi.mock("@/components/deliveryFiles", () => ({
     default: ({ files }: any) => files.map((f: any) => f.fileName).join(","),
 }));
-vi.mock("@/components/deliveryLinks", () => ({ default: () => null }));
+vi.mock("@/components/deliveryLinks", () => ({ default: ({ label }: any) => label || null }));
 vi.mock("@/utils/i18n", () => ({ t: String }));
 vi.mock("@/utils/format", () => ({ imageFormat: String }));
 vi.mock("@/utils", () => ({ formatRichText: String }));
@@ -41,6 +41,20 @@ describe("paid units", () => {
         expect(container.querySelector("img")).toBeTruthy();
         expect(container.textContent).not.toContain("练习.zip");
         expect(container.textContent).not.toContain("附件");
+    });
+    it("keeps inline resources ordered and private to their parent SKU", () => {
+        const data = [props.paidContent[0], {...props.paidContent[1], k: 0, fileId: undefined, parts:[
+            {text:"前文"}, {kind:"link",label:"参考网站",url:"https://example.org"},
+            {kind:"file",fileId:12}, {text:"后文"}
+        ]}];
+        const page = (skuId:number) => <PaidReading {...props} paidContent={data} skuId={skuId} isBuy={1} />;
+        const {container,rerender}=render(page(1));
+        expect(container.textContent).not.toContain("练习.zip");
+        rerender(page(2));
+        expect(container.textContent).not.toContain("练习.zip");
+        fireEvent.click(screen.getByText("附件"));
+        expect(container.textContent).toContain("前文参考网站练习.zip后文");
+        expect(container.textContent?.split("练习.zip")).toHaveLength(2);
     });
     it("opens a file only for a matching SKU", () => {
         render(<PaidReading {...props} isBuy={1} skuId={2} />);
