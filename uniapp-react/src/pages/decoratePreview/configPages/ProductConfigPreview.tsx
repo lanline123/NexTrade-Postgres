@@ -268,7 +268,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
             priceBanners={showBanner || isPresale ? config.priceBanners : undefined}
             isPresale={isPresale ? 1 : 0}
             presaleInfo={productPresale}
-            presaleDeliveryTimeText={productPresale && Number(productPresale.deliveryType) === 1
+            presaleDeliveryTimeText={Number(productPresale?.deliveryType) === 3 ? (Number(productPresale?.restockMode) === 2 ? "到货时间待定，补货后由商家确认发卡" : "到货即发，补货时间待定，按付清顺序发卡") : productPresale && Number(productPresale.deliveryType) === 1
                 ? (Number(productPresale.saleMode) === 1 ? "付全款" : "付尾款") +
                     (productPresale.deliveryRelativeDays ? productPresale.deliveryRelativeDays + "天" : "") +
                     (productPresale.deliveryRelativeHours ? productPresale.deliveryRelativeHours + "小时" : "") + "后发货"

@@ -497,8 +497,102 @@ impl UpstreamSourceRepository {
     }
 
     // 本地卡券和履约完成必须一起提交。整行库存不足时完全不取卡，允许改走下一来源。
+
+    /// A slot is reserved at checkout (including unpaid orders) until cancellation or fulfillment.
+    pub async fn restock_available(&self, pid: i32) -> Result<Option<i32>> {
+        sqlx::query_scalar(r#"SELECT GREATEST(0, ps.restock_limit - COALESCE((
+            SELECT SUM(l.quantity) FROM upstream_order_log l JOIN "order" o ON o.order_id=l.local_order_id
+            WHERE l.presale_product_id=p.product_id AND l.release_policy IN ('wait_stock','wait_admin')
+            AND l.status <> 'completed' AND o.order_status<>3 AND o.pay_status<>3),0))::int
+            FROM product p JOIN product_presale ps ON ps.product_id=p.product_id
+            WHERE p.product_id=$1 AND p.product_type=3 AND p.sale_mode IN (1,2)
+            AND ps.sale_mode=p.sale_mode AND ps.delivery_type=3 AND ps.status=1"#)
+            .bind(pid).fetch_optional(&self.pool).await.map_err(map_err)
+    }
+
+    pub async fn reserve_card_in_tx(&self, tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+        pid: i32, mode: i32, restock: bool, log: i32) -> Result<()> {
+        // Serialize quota checks. A second statement sees reservations committed while waiting.
+        let limit: Option<i32> = sqlx::query_scalar("SELECT ps.restock_limit FROM product_presale ps
+            JOIN product p ON p.product_id=ps.product_id WHERE ps.product_id=$1 AND ps.status=1
+            AND ps.sale_mode=$2 AND p.sale_mode=$2 AND p.product_type=3 AND (ps.delivery_type=3)=$3
+            FOR UPDATE OF ps").bind(pid).bind(mode).bind(restock)
+            .fetch_optional(&mut **tx).await.map_err(map_err)?;
+        let limit = limit.ok_or_else(|| Error::biz(409,"预售规则已变化，请重新下单"))?;
+        let n = sqlx::query("UPDATE upstream_order_log l SET presale_product_id=$1,
+            release_policy=CASE WHEN ps.delivery_type<>3 THEN 'wait_date'
+                WHEN ps.restock_mode=2 THEN 'wait_admin' ELSE 'wait_stock' END,
+            release_at=CASE WHEN ps.delivery_type=2 THEN ps.delivery_date ELSE 0 END,
+            release_after=CASE WHEN ps.delivery_type=1 THEN ps.delivery_relative_days::bigint*86400
+                + ps.delivery_relative_hours::bigint*3600 ELSE 0 END
+            FROM product_presale ps WHERE ps.product_id=$1 AND l.id=$2 AND l.fulfillment_type='stock'")
+            .bind(pid).bind(log).execute(&mut **tx).await.map_err(map_err)?;
+        if n.rows_affected()!=1 {return Err(Error::biz(409,"卡密预售需要库存型货源"));}
+        if restock {
+            let used: i64 = sqlx::query_scalar(r#"SELECT COALESCE(SUM(l.quantity),0)::bigint FROM upstream_order_log l
+                JOIN "order" o ON o.order_id=l.local_order_id WHERE l.presale_product_id=$1
+                AND l.release_policy IN ('wait_stock','wait_admin') AND l.status<>'completed' AND o.order_status<>3 AND o.pay_status<>3"#)
+                .bind(pid).fetch_one(&mut **tx).await.map_err(map_err)?;
+            if used>i64::from(limit) { return Err(Error::biz(409,"剩余预售名额不足，请调整数量")); }
+        }
+        Ok(())
+    }
+
+    pub async fn activate_presales(&self, order: Option<i32>) -> Result<()> {
+        sqlx::query(r#"UPDATE upstream_order_log l SET status=l.release_policy
+            FROM "order" o WHERE o.order_id=l.local_order_id AND o.pay_status=2 AND o.order_status=1
+            AND o.is_del=0 AND o.unpaid_amount=0 AND l.status='awaiting_payment'
+            AND l.release_policy IS NOT NULL AND ($1::int IS NULL OR o.order_id=$1)"#)
+            .bind(order).execute(&self.pool).await.map_err(map_err)?;
+        Ok(())
+    }
+
+    pub async fn next_presales(&self, now: i64) -> Result<Vec<i32>> {
+        sqlx::query_scalar(r#"SELECT id FROM (
+            SELECT l.id,l.status,o.pay_time,ROW_NUMBER() OVER (PARTITION BY l.presale_product_id, i.sku_id, l.release_policy
+                ORDER BY o.pay_time,l.id) AS seq
+            FROM upstream_order_log l JOIN "order" o ON o.order_id=l.local_order_id
+            JOIN order_item i ON i.item_id=l.order_item_id
+            WHERE l.presale_product_id IS NOT NULL AND o.pay_status=2 AND o.order_status=1 AND o.is_del=0
+            AND o.unpaid_amount=0 AND l.status IN ('wait_date','wait_stock','purchasing')
+            AND l.release_at<=$1 AND o.pay_time::bigint+l.release_after<=$1
+        ) q WHERE seq=1 AND status IN ('wait_date','wait_stock') ORDER BY pay_time,id"#)
+            .bind(now).fetch_all(&self.pool).await.map_err(map_err)
+    }
+
+    /// The paid/active check and the exclusive claim are one database operation.
+    pub async fn claim_card(&self, id: i32, expected: &str, now: i64) -> Result<bool> {
+        let n = sqlx::query(r#"UPDATE upstream_order_log l SET status='purchasing',update_time=$3
+            FROM "order" o WHERE o.order_id=l.local_order_id AND l.id=$1 AND l.status=$2
+            AND (l.release_policy IS NULL OR (o.pay_status=2 AND o.order_status=1 AND o.is_del=0
+              AND o.unpaid_amount=0 AND l.status<>'awaiting_payment' AND l.release_at<=$3
+              AND o.pay_time::bigint+l.release_after<=$3))"#)
+            .bind(id).bind(expected).bind(now).execute(&self.pool).await.map_err(map_err)?;
+        Ok(n.rows_affected()==1)
+    }
+
+    pub async fn unclaim_presale(&self, id:i32) -> Result<()> {
+        sqlx::query("UPDATE upstream_order_log SET status=release_policy WHERE id=$1
+            AND status='purchasing' AND release_policy IS NOT NULL")
+            .bind(id).execute(&self.pool).await.map_err(map_err)?;
+        Ok(())
+    }
+
+    pub async fn reserved_items(&self, order:i32) -> Result<Vec<i32>> {
+        sqlx::query_scalar("SELECT order_item_id FROM upstream_order_log WHERE local_order_id=$1
+            AND release_policy IN ('wait_stock','wait_admin')").bind(order)
+            .fetch_all(&self.pool).await.map_err(map_err)
+    }
+
     pub async fn deliver_local(&self, log: &UpstreamOrderLog, group_id: i32, now: i64) -> Result<bool> {
         let mut tx = self.pool.begin().await.map_err(map_err)?;
+        // Local allocation and cancellation serialize on the same order row.
+        if matches!(log.status.as_str(),"wait_stock"|"wait_admin"|"wait_date") {
+            let paid: Option<i32> = sqlx::query_scalar(r#"SELECT order_id FROM "order"
+                WHERE order_id=$1 AND pay_status=2 AND order_status=1 AND unpaid_amount=0 AND is_del=0 FOR UPDATE"#)
+                .bind(log.local_order_id).fetch_optional(&mut *tx).await.map_err(map_err)?;
+            if paid.is_none() {return Ok(false);}
+        }
         if super::e_card::ECardRepository::allocate_in_tx(
             &mut tx, group_id, log.local_order_id, log.order_item_id, log.quantity,
         ).await?.is_none() {

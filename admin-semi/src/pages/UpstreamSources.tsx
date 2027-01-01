@@ -104,6 +104,9 @@ const EMPTY_SOURCE_FORM: SourceForm = {
 /** 采购日志状态中文映射（契约枚举）。 */
 const ORDER_STATUS_LABEL: Record<string, string> = {
   awaiting_payment: '待付款',
+  wait_admin: '等待确认发卡',
+  wait_stock: '等待补货',
+  wait_date: '待定时发卡',
   pending_purchase: '待采购',
   purchasing: '采购中',
   processing: '服务处理中',
@@ -428,7 +431,7 @@ export default function UpstreamSources() {
     setRetryingId(record.id);
     try {
       await apiPost('/product/upstream/order/retry', { id: record.id });
-      Toast.success(t('已重新发起采购'));
+      Toast.success(t(record.status==='wait_admin'?'已提交发卡，请核对交付结果':'已重新发起采购'));
       refresh();
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('重试失败') });
@@ -781,7 +784,7 @@ export default function UpstreamSources() {
               </div>
             ))}
           </div>
-          {order && ['pending_purchase', 'failed', 'processing'].includes(order.status || '') && (
+          {order && ['wait_admin', 'pending_purchase', 'failed', 'processing'].includes(order.status || '') && (
             <Button
               theme="solid"
               loading={retryingId === order.id}
@@ -790,7 +793,7 @@ export default function UpstreamSources() {
                 setDetail(null);
               }}
             >
-              {order.status === 'processing' ? '查询处理结果' : '重试采购'}
+              {order.status === 'wait_admin' ? '确认发卡' : order.status === 'processing' ? '查询处理结果' : '重试采购'}
             </Button>
           )}
           {source && (

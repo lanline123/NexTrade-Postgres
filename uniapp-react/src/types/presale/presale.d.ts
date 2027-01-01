@@ -13,6 +13,8 @@ export interface PresaleInfo {
     finalPaymentDurationDays?: number;
     finalPaymentDurationHours?: number;
     deliveryType: number;
+    restockMode?: number;
+    restockLimit?: number;
     deliveryDays?: number;
     deliveryRelativeDays?: number;
     deliveryRelativeHours?: number;

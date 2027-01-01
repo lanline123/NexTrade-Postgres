@@ -784,6 +784,8 @@ pub struct ReservationSlot {
 pub struct PresaleSettings {
     pub deposit_start_time: Option<i64>,
     pub deposit_end_time: Option<i64>,
+    pub restock_limit: Option<i32>,
+    pub restock_mode: Option<i32>,
     pub deposit_type: Option<i32>,
     pub deposit_ratio: Option<i32>,
     pub deposit_fixed_amount: Option<Decimal>,

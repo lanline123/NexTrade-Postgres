@@ -742,6 +742,7 @@ function ProductEditor({
             giftCardGroupsId: undefined,
             cardGroupId: 0,
             saleMode: 0,
+            presaleConfig: undefined,
             reservationTplId: undefined,
             reservationTimes: [],
             skuType: skuRows.length ? v.skuType : 1,
@@ -1168,21 +1169,28 @@ function ProductEditor({
         />,
         3,
       )}
-      {type === 1 &&
+      {[1, 3].includes(type) &&
         field(
           'saleMode',
           '销售模式',
           <Choices
             choices={saleModes}
             value={v.saleMode ? 1 : 0}
-            change={(n) => set('saleMode', n)}
+            change={(n) =>
+              patch({
+                saleMode: n,
+                ...(n && type === 3 && !v.presaleConfig
+                  ? { presaleConfig: { deliveryType: 3 } }
+                  : {}),
+              })
+            }
           />,
           3,
         )}
     </>,
   );
 
-  if (type === 1 && v.saleMode)
+  if ([1, 3].includes(type) && v.saleMode)
     section(
       'presale',
       '预售方式',

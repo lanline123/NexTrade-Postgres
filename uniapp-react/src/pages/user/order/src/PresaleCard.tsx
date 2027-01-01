@@ -80,6 +80,7 @@ export default function PresaleCard({ presaleInfo, total }: Props) {
         const productPresale = info.productPresale || {};
         if (productPresale.deliveryTimeText) return productPresale.deliveryTimeText;
 
+        if (Number(productPresale.deliveryType) === 3) return t(Number(productPresale.restockMode) === 2 ? '到货时间待定，补货后由商家确认发卡' : '到货即发，补货时间待定，按付清顺序发卡');
         if (Number(productPresale.deliveryType) === 1) {
             const days = productPresale.deliveryRelativeDays ? `${productPresale.deliveryRelativeDays}${t("天")}` : "";
             const hours = productPresale.deliveryRelativeHours ? `${productPresale.deliveryRelativeHours}${t("小时")}` : "";

@@ -1116,6 +1116,14 @@
       "fixup": 0,
       "skipped": 0,
       "appendix": 0
+    },
+    {
+      "file": "rust/migrations/106_card_presale.sql",
+      "structure": 7,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
     }
   ],
   "excluded": [
@@ -1471,7 +1479,7 @@
     "unsigned_dropped": 57,
     "on_update_dropped": 12,
     "index_prefix_dropped": 1,
-    "baseline_statements": 5958
+    "baseline_statements": 5965
   },
   "duplicate_table_definitions": {
     "shop_member": [

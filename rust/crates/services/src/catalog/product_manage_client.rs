@@ -495,6 +495,12 @@ impl ProductManageClientService {
             "data": data_items,
             "sku": sku_json,
         });
+        if product.product_type == Some(3) && product.sale_mode != 0 {
+            if let Some(available) = self.repos.catalog.upstream_source.restock_available(id).await? {
+                resp["stock"] = serde_json::json!(available);
+                if resp["sku"].is_object() {resp["sku"]["skuStock"] = serde_json::json!(available);}
+            }
+        }
         // 定金预售（Java saleMode == 2 且有预售行才设置两字段）
         if product.sale_mode == 2 {
             if let Some(rule) = self.repo().find_presale(id).await?

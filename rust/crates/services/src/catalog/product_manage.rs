@@ -1308,7 +1308,7 @@ impl ProductManageService {
             .find_services_by_ids(&service_ids)
             .await?;
 
-        let sku_list: Vec<ProductSkuVO> = skus.iter().map(to_sku_vo).collect();
+        let mut sku_list: Vec<ProductSkuVO> = skus.iter().map(to_sku_vo).collect();
         // 默认规格预选（v5.8.63）：启用 SKU 中 is_default = 1 者（至多一个，
         // 保存时已互斥）；checked_value 按其 sku_data 展开 `name:value`，
         // 前端据此预选后价格 / 库存 / 规格图走既有选择联动。
@@ -1342,6 +1342,11 @@ impl ProductManageService {
         if matches!(product.sale_mode, 1 | 2) {
             if let Some(rule) = self.repos.catalog.product_manage.find_presale(product_id).await? {
                 item.presale_info = client_presale_info(&rule, product.sale_mode, product.product_price);
+                if product.product_type == Some(3) && rule.delivery_type == 3 && item.presale_info.is_some() {
+                    let available = self.repos.catalog.upstream_source.restock_available(product_id).await?.unwrap_or(0);
+                    item.product_stock = available;
+                    for sku in &mut sku_list { sku.sku_stock = available; }
+                }
             }
         }
         item.is_buy = is_buy;
@@ -2293,10 +2298,11 @@ fn presale_settings<'a>(p: &Product, dto: &'a ProductSaveDTO, create: bool)
         return Ok(None);
     };
     let valid = |v: Option<i32>| matches!(v, Some(0..=32767));
-    if p.product_type != Some(1) || !matches!(p.sale_mode, 1 | 2) ||
+    if !matches!(p.product_type, Some(1 | 3)) || !matches!(p.sale_mode, 1 | 2) ||
         !match r.delivery_type {
             1 => valid(r.delivery_relative_days) && valid(r.delivery_relative_hours),
             2 => r.delivery_date.unwrap_or(0) > 0,
+            3 => p.product_type == Some(3) && matches!(r.restock_mode, Some(1 | 2)) && matches!(r.restock_limit, Some(1..=999999)),
             _ => false,
         } { return Err(Error::biz(400, "请检查预售类型及发货时间")); }
     if p.sale_mode == 2 {
@@ -3221,6 +3227,8 @@ fn client_presale_info(
         "finalPaymentStartTime": date(rule.final_payment_start_time, "%Y-%m-%d %H:%M"),
         "finalPaymentEndTime": date(rule.final_payment_end_time, "%Y-%m-%d %H:%M"),
         "deliveryType": rule.delivery_type,
+        "restockMode": rule.restock_mode,
+        "restockLimit": rule.restock_limit,
         "deliveryRelativeDays": rule.delivery_relative_days,
         "deliveryRelativeHours": rule.delivery_relative_hours,
         "deliveryDate": date(rule.delivery_date, "%Y-%m-%d"),
@@ -3497,6 +3505,22 @@ mod tests {
         }];
         let err = enabled_sku_summary(&list).unwrap_err();
         assert!(matches!(err, Error::Biz { msg, .. } if msg == ERR_PRICE_EMPTY));
+    }
+
+    #[test]
+    fn card_restock_requires_bounded_capacity_and_explicit_release() {
+        let mut p = Product { product_type: Some(3), sale_mode: 1, product_price: Decimal::from(100), ..Default::default() };
+        let mut dto: ProductSaveDTO = serde_json::from_value(serde_json::json!({"saleMode":1,"presaleConfig":{
+            "deliveryType":3,"restockMode":1,"restockLimit":30
+        }})).unwrap();
+        assert!(presale_settings(&p,&dto,true).is_ok());
+        dto.presale_config.as_mut().unwrap().restock_mode=Some(2);
+        assert!(presale_settings(&p,&dto,false).is_ok());
+        dto.presale_config.as_mut().unwrap().restock_limit=Some(0);
+        assert!(presale_settings(&p,&dto,false).is_err());
+        dto.presale_config.as_mut().unwrap().restock_limit=Some(30);
+        p.product_type=Some(1);
+        assert!(presale_settings(&p,&dto,true).is_err());
     }
 
     #[test]

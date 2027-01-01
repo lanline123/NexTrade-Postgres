@@ -880,6 +880,8 @@ impl ProductPackage {
 pub struct ProductPresale {
     pub deposit_start_time: Option<i64>,
     pub deposit_end_time: Option<i64>,
+    pub restock_limit: Option<i32>,
+    pub restock_mode: Option<i32>,
     /// 预售ID [NOT NULL]
     pub presale_id: i32,
     /// 商品ID [NOT NULL]

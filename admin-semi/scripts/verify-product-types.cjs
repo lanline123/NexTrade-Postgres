@@ -76,7 +76,7 @@ const root = path.resolve(__dirname, '..');
         url = new URL(req.url()),
         u = url.pathname;
       if (process.env.TEST_H5 && u.startsWith('/mobile/')) {
-        const dir = path.resolve(root, '../uniapp-react/dist'),
+        const dir = path.resolve(root, process.env.TEST_H5_DIR || '../uniapp-react/dist'),
           file = path.resolve(dir, req.isNavigationRequest() ? 'index.html' : u.slice(8));
         if (file.startsWith(dir + path.sep) && require('node:fs').existsSync(file))
           return r.fulfill({ path: file });
@@ -179,13 +179,25 @@ const root = path.resolve(__dirname, '..');
       for (const sheet of document.styleSheets) {
         if (sheet.href) continue;
         for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
-          if (sheet.cssRules[i].cssText.startsWith('@scope') &&
-              sheet.cssRules[i].cssText.includes('.idGroup')) sheet.deleteRule(i);
+          if (
+            sheet.cssRules[i].cssText.startsWith('@scope') &&
+            sheet.cssRules[i].cssText.includes('.idGroup')
+          )
+            sheet.deleteRule(i);
         }
       }
     });
-    assert.equal(await p.locator('.idGroup').evaluate(el => getComputedStyle(el).display), 'grid');
-    assert.equal(await p.locator('.idCard').first().evaluate(el => getComputedStyle(el).borderRadius), '16px');
+    assert.equal(
+      await p.locator('.idGroup').evaluate((el) => getComputedStyle(el).display),
+      'grid',
+    );
+    assert.equal(
+      await p
+        .locator('.idCard')
+        .first()
+        .evaluate((el) => getComputedStyle(el).borderRadius),
+      '16px',
+    );
     const results = await p.evaluate(() => {
       const { emptyValues, validateProduct, productPayload, fromDetail, bindingFromApi } =
         window.model;
@@ -240,8 +252,13 @@ const root = path.resolve(__dirname, '..');
         throw Error('SKU round trip');
       const pictured = fromDetail({
         ...restrictedData,
-        productList: [{ ...restrictedData.productList[0], skuValue: '月卡',
-          skuData: [{ name: '时长', value: '月卡' }] }],
+        productList: [
+          {
+            ...restrictedData.productList[0],
+            skuValue: '月卡',
+            skuData: [{ name: '时长', value: '月卡' }],
+          },
+        ],
       });
       pictured.matrix[0].choices[0].meta = { attrPic: 'large.png', attrPicThumb: 'small.png' };
       const savedPicture = fromDetail(productPayload(pictured)).matrix[0].choices[0].meta;
@@ -409,7 +426,7 @@ const root = path.resolve(__dirname, '..');
     await p.locator('.pw-assets .pw-asset-grid button').last().click();
     await p.locator('.pw-paper article > img[src="a.png"]').waitFor();
     await p.locator('.pw-undo').click();
-    await p.locator('.pw-paper article > img').waitFor({state:'detached'});
+    await p.locator('.pw-paper article > img').waitFor({ state: 'detached' });
     await p.locator('.pw-story-mode').getByText('富文本').click();
     await p.locator('.pw-story .rich-editor').getByText('素材中心').click();
     await p.locator('.gp-item').first().dblclick();
@@ -428,6 +445,24 @@ const root = path.resolve(__dirname, '..');
     assert.equal(await p.locator('.pw-writing').count(), 2);
     await p.locator('.pw-undo').click();
     assert.equal(await p.locator('.pw-writing').count(), 1);
+    await p.locator('.pw-assets .pw-asset-grid button').last().click();
+    await p.locator('.pw-shelf-tabs').getByText('顺序').click();
+    const shelf = p.locator('.pw-order-row');
+    const before = await shelf.first().boundingBox(),
+      after = await shelf.last().boundingBox();
+    await p.mouse.move(before.x + 16, before.y + 20);
+    await p.mouse.down();
+    await p.mouse.move(after.x + 16, after.y + 45, { steps: 10 });
+    await p.locator('.pw-order-row[data-placeholder=true]').waitFor();
+    await p.waitForTimeout(300);
+    assert.ok((await shelf.last().boundingBox()).y < after.y - 20);
+    await p.mouse.up();
+    await p.waitForTimeout(300);
+    await shelf.first().locator('img').waitFor();
+    await p.locator('.pw-paper article').first().locator('img').waitFor();
+    await p.locator('.pw-undo').click();
+    await shelf.first().locator('img').waitFor({ state: 'detached' });
+
     for (const [i, name] of [
       [1, '销售设置'],
       [2, '货源与交付'],
@@ -457,6 +492,19 @@ const root = path.resolve(__dirname, '..');
       }
       if (i === 3) {
         await p.getByText('会员本地月卡', { exact: true }).first().waitFor();
+        await tab('销售设置');
+        await p.locator('[data-field=saleMode] button').nth(1).click();
+        await p.locator('.pw-restock').waitFor();
+        await p.getByLabel('预售上限').fill('32');
+        await p.getByText('手动发卡', { exact: true }).click();
+        assert.equal(
+          await p.getByText('手动发卡', { exact: true }).getAttribute('aria-pressed'),
+          'true',
+        );
+        await p.getByText('定金预售', { exact: true }).click();
+        await p.locator('.pw-pre-stages button').last().click();
+        assert.equal(await p.getByLabel('预售上限').inputValue(), '32');
+        await p.locator('[data-field=saleMode] button').first().click();
         await tab('价格与库存');
         await p.locator('.pe-spec-mode').getByText('多规格', { exact: true }).click();
         const tile = p.locator('.pe-choice .pe-spec-photo').first();
@@ -556,6 +604,7 @@ const root = path.resolve(__dirname, '..');
         await p.mouse.move(to.x + 8, to.y + 24, { steps: 8 });
         await p.locator('.sortingModules .movingModule').waitFor();
         await p.mouse.up();
+        await p.waitForTimeout(300);
         await p.locator('.sortingModules').waitFor({ state: 'detached' });
         assert.equal(await names.first().innerText(), '插入的模块');
         await addModule.click();
@@ -627,6 +676,7 @@ const root = path.resolve(__dirname, '..');
     await p.mouse.move(b.x + 6, b.y + 6, { steps: 14 });
     await p.locator('.scLifted').waitFor();
     await p.mouse.up();
+    await p.waitForTimeout(300);
     await p.locator('.scChain .pe-route').first().getByText('会员本地月卡').waitFor();
     assert.equal(await p.locator('.scRow').getByText('已添加', { exact: true }).count(), 2);
     if (process.env.TEST_H5) {

@@ -1,3 +1,20 @@
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  useSensors,
+  useSensor,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  useSortable,
+  sortableKeyboardCoordinates,
+  rectSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { useRef, useState, useMemo, useEffect } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
@@ -292,30 +309,9 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
                 {t('顺序')}
               </button>
             </div>
-            {!assets &&
-              blocks.map((b, i) => (
-                <button
-                  key={b.id}
-                  draggable
-                  onDragStart={() => (drag.current = i)}
-                  onDragEnd={() => (drag.current = -1)}
-                  onDrop={(e) => {
-                    if (drag.current >= 0) {
-                      e.stopPropagation();
-                      move(drag.current, i);
-                    }
-                  }}
-                  aria-pressed={i === selected}
-                  onClick={() => focus(i)}
-                >
-                  <GripVertical size={13} />
-                  {b.src ? <img src={b.src} alt="" /> : <Type size={18} />}
-                  <span>
-                    {String(i + 1).padStart(2, '0')}
-                    <small>{b.src ? t('详情图片') : t('文字')}</small>
-                  </span>
-                </button>
-              ))}
+            {!assets && (
+              <StoryOrder blocks={blocks} selected={selected} focus={focus} move={move} />
+            )}
             {assets && (
               <StoryAssets
                 gallery={gallery}
@@ -573,5 +569,98 @@ function StoryAssets({
         {t('选择更多素材')}
       </button>
     </div>
+  );
+}
+
+function StoryOrder({
+  blocks,
+  selected,
+  focus,
+  move,
+}: {
+  blocks: Block[];
+  selected: number;
+  focus: (i: number) => void;
+  move: (from: number, to: number) => void;
+}) {
+  const [active, setActive] = useState<number>();
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const index = blocks.findIndex((b) => b.id === active);
+  const { t } = useI18n();
+  const content = (b: Block, i: number) => (
+    <>
+      <GripVertical size={13} />
+      {b.src ? <img draggable={false} src={b.src} alt="" /> : <Type size={18} />}
+      <span>
+        {String(i + 1).padStart(2, '0')}
+        <small>{b.src ? t('详情图片') : t('文字')}</small>
+      </span>
+    </>
+  );
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={({ active }) => setActive(Number(active.id))}
+      onDragCancel={() => setActive(undefined)}
+      onDragEnd={({ active, over }) => {
+        setActive(undefined);
+        if (over)
+          move(
+            blocks.findIndex((b) => b.id === active.id),
+            blocks.findIndex((b) => b.id === over.id),
+          );
+      }}
+    >
+      <SortableContext items={blocks.map((b) => b.id)} strategy={rectSortingStrategy}>
+        {blocks.map((b, i) => (
+          <StoryRow key={b.id} id={b.id} selected={i === selected} focus={() => focus(i)}>
+            {content(b, i)}
+          </StoryRow>
+        ))}
+      </SortableContext>
+      <DragOverlay dropAnimation={{ duration: 190, easing: 'cubic-bezier(.2,.8,.2,1)' }}>
+        {index >= 0 ? (
+          <button type="button" className="pw-order-lift">
+            {content(blocks[index], index)}
+          </button>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
+  );
+}
+function StoryRow({
+  id,
+  selected,
+  focus,
+  children,
+}: {
+  id: number;
+  selected: boolean;
+  focus: () => void;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
+    id,
+    transition: { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' },
+  });
+  return (
+    <button
+      type="button"
+      ref={setNodeRef}
+      className="pw-order-row"
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      {...attributes}
+      {...listeners}
+      aria-pressed={selected}
+      data-placeholder={isDragging}
+      onClick={focus}
+    >
+      {children}
+    </button>
   );
 }

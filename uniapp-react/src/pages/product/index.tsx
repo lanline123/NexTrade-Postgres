@@ -657,6 +657,7 @@ export default function ProductIndex() {
         const info = productPresale;
         if (!info) return "";
 
+        if (Number(info.deliveryType) === 3) return t(Number(info.restockMode) === 2 ? '到货时间待定，补货后由商家确认发卡' : '到货即发，补货时间待定，按付清顺序发卡');
         if (Number(info.deliveryType) === 1) {
             const days = info.deliveryRelativeDays ? `${info.deliveryRelativeDays}${t("天")}` : "";
             const hours = info.deliveryRelativeHours ? `${info.deliveryRelativeHours}${t("小时")}` : "";

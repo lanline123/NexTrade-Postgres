@@ -54,7 +54,7 @@ export default function ProductPublishing({
         ? v.saleReason || '当前商品受到其他销售限制'
         : !enabled
           ? '商品保持上架，暂停接受新订单'
-          : channel + (v.productType === 1 && v.saleMode === 1 ? '接受预订' : '接受下单');
+          : channel + ([1,3].includes(v.productType) && !!v.saleMode ? '接受预订' : '接受下单');
   const presets = [
     ['今天 18:00', future(0, 18)],
     ['明天 09:00', future(1, 9)],

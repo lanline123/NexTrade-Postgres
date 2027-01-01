@@ -299,8 +299,12 @@ export function validateProduct(v: Fields) {
       if (row.skuKey && !target) errors.bindings = '请先停用已删除规格的货源';
       if (v.productType === 3 && (v.cardGroupId || (target ? target.cardGroupId : rows.some(r => r.cardGroupId))))
         errors.bindings = '卡券分组和上游货源不能同时发货，请检查商品及规格的分组';
+      if (v.productType === 3 && v.saleMode && row.fulfillmentType !== 'stock')
+        errors.bindings = '预售发卡仅支持库存型货源，请调整货源或切回现货';
       active.add(key);
     }
+    if (v.productType === 3 && v.saleMode && (v.cardGroupId || rows.some(r => r.cardGroupId)))
+      errors.bindings = '请在货源与交付中重新绑定旧卡券组后再开启预售';
     if (v.productType === 3 && v.productStatus && v.cardGroupId === 0 && !active.has('product') &&
         (!rows.length || rows.some(r => !r.cardGroupId && !active.has(r.key))))
       errors.bindings = '上架前请为商品或每个启用规格配置发卡来源，也可先下架保存';
@@ -343,7 +347,7 @@ export function productPayload(v: Fields, productId?: number) {
     'virtualSample', 'paidContent', 'giftCardGroupsId', 'reservationTplId', 'reservationTimes', 'skuType']) data[key] = v[key];
   data.supplierIds = v.supplierIds;
   data.suppliersId = v.supplierIds[0] || 0;
-  if(v.productType===1&&v.saleMode)data.presaleConfig=ruleOf(v);
+  if([1,3].includes(v.productType)&&v.saleMode)data.presaleConfig=ruleOf(v);
   data.productName = v.productName.trim();
   data.weighUnitGrams = Number(v.weighUnitGrams) || 500;
   data.productDesc = editorHtmlToDescHtml(v.productDesc);

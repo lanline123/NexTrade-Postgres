@@ -938,12 +938,19 @@ impl UpstreamSourceService {
         Ok(map)
     }
 
+    async fn checkout_capacity(&self, b: &ProductSourceBinding, live: bool) -> Result<i32> {
+        if b.fulfillment_type == FULFILL_STOCK {
+            if let Some(qty) = self.repo().restock_available(b.product_id).await? {return Ok(qty);}
+        }
+        self.capacity(b,live).await
+    }
+
     pub async fn list_specs(&self, product_id: i32) -> Result<Vec<SpecVO>> {
         let mut out = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for b in self.repo().list_bindings_by_product(product_id).await? {
             if b.enabled != 1 || !seen.insert(b.sku_id) { continue; }
-            let stock = self.capacity(&b, false).await?;
+            let stock = self.checkout_capacity(&b, false).await?;
             let sku = if b.sku_id > 0 {
                 let Some(row) = self.repos.catalog.product_manage.find_sku(b.sku_id).await? else {continue};
                 if row.is_enabled == 0 {continue;}
@@ -1015,7 +1022,7 @@ impl UpstreamSourceService {
             let Some(b) = self.repo().list_bindings_by_sku(*sku_id).await? else {
                 continue;
             };
-            let stock = self.capacity(&b, true).await?;
+            let stock = self.checkout_capacity(&b, true).await?;
             out.push(StockCheckVO { sku_id: b.sku_id, binding_id: b.id, stock, status: stock_status(stock) });
         }
         Ok(out)
@@ -1034,7 +1041,7 @@ impl UpstreamSourceService {
             if b.enabled != 1 {
                 continue;
             }
-            let stock = self.capacity(&b, true).await?;
+            let stock = self.checkout_capacity(&b, true).await?;
             out.push(StockCheckVO { sku_id: b.sku_id, binding_id: b.id, stock, status: stock_status(stock) });
         }
         Ok(out)
@@ -1063,20 +1070,25 @@ impl UpstreamSourceService {
     pub async fn validate_order_items(
         &self,
         items: &[(i32, i32, i32)],
+        card_presale: Option<(i32,bool)>,
         gift: bool,
         forms: &[UpstreamFormInput],
     ) -> Result<()> {
         for (product_id, sku_id, qty) in items {
             let Some(b) = self.resolve_binding(*product_id, *sku_id).await? else {
+                if card_presale.is_some() {return Err(Error::biz(400,"请先绑定预售卡密货源"));}
                 continue;
             };
+            if card_presale.is_some() && (b.enabled!=1 || b.fulfillment_type!=FULFILL_STOCK) {
+                return Err(Error::biz(400,"卡密预售只支持已启用的库存型货源"));
+            }
             if b.enabled != 1 {
                 return Err(Error::biz(400, MSG_SPEC_DISABLED));
             }
             if *sku_id>0 && self.repos.catalog.product_manage.find_sku(*sku_id).await?.is_none_or(|s|s.product_id!=*product_id || s.is_enabled==0) {
                 return Err(Error::biz(400,MSG_SPEC_DISABLED));
             }
-            let stock = self.capacity(&b, true).await?;
+            let stock = self.checkout_capacity(&b, true).await?;
             if stock < *qty { return Err(Error::biz(400, MSG_STOCK_NOT_ENOUGH)); }
             if b.fulfillment_type == FULFILL_BUFF {
                 let schema_json: Value =
@@ -1117,13 +1129,18 @@ impl UpstreamSourceService {
         order_sn: &str,
         user_id: i32,
         items: &[(i32, i32, i32, i32)],
+        card_presale: Option<(i32,bool)>,
         gift: bool,
         forms: &[UpstreamFormInput],
     ) -> Result<()> {
         for (item_id, product_id, sku_id, qty) in items {
             let Some(b) = self.resolve_binding(*product_id, *sku_id).await? else {
+                if card_presale.is_some() {return Err(Error::biz(400,"请先绑定预售卡密货源"));}
                 continue;
             };
+            if card_presale.is_some() && (b.enabled!=1 || b.fulfillment_type!=FULFILL_STOCK) {
+                return Err(Error::biz(400,"卡密预售只支持已启用的库存型货源"));
+            }
             let schema:Value=serde_json::from_str(&b.form_schema).unwrap_or_default();
             let mut form_values = if gift || b.fulfillment_mode == MODE_LINK && !uses_mode(&schema,"before") { Value::Null }
                 else { Self::form_for(forms, &b).cloned().unwrap_or(Value::Null) };
@@ -1136,7 +1153,7 @@ impl UpstreamSourceService {
             let mut selected = None;
             for candidate in self.chain(*product_id, *sku_id).await? {
                 if let Some(p) = self.supply(&candidate).await? {
-                    if p.enabled == 1 && p.status != UP_INVALID && p.stock >= *qty {
+                    if p.enabled == 1 && p.status != UP_INVALID && (p.stock >= *qty || matches!(card_presale,Some((_,true)))) {
                         selected = Some((candidate, p));
                         break;
                     }
@@ -1151,7 +1168,7 @@ impl UpstreamSourceService {
             } else {
                 Decimal::ZERO
             };
-            self.repo()
+            let log_id = self.repo()
                 .insert_log_in_tx(
                     tx,
                     order_id,
@@ -1170,6 +1187,9 @@ impl UpstreamSourceService {
                     self.now(),
                 )
                 .await?;
+            if let Some((sale,restock))=card_presale {
+                self.repo().reserve_card_in_tx(tx,*product_id,sale,restock,log_id).await?;
+            }
         }
         Ok(())
     }
@@ -1184,6 +1204,9 @@ impl UpstreamSourceService {
             }
         }
         for oid in targets {
+            if let Err(e) = self.repo().activate_presales(Some(oid)).await {
+                tracing::warn!("卡密预售待调度 order={oid}: {e}");
+            }
             let logs = match self.repo().list_logs_by_order(oid).await {
                 Ok(v) => v,
                 Err(e) => {
@@ -1225,19 +1248,18 @@ impl UpstreamSourceService {
 
     async fn buy_stock_log(&self, log: &UpstreamOrderLog, binding: &ProductSourceBinding) -> Result<()> {
         let repo = self.repo();
-        // 幂等抢占：仅 awaiting_payment/pending_purchase 可进入采购中。
-        let claimed = repo
-            .claim_log_status(
-                log.id,
-                &[LOG_AWAITING_PAYMENT, LOG_PENDING_PURCHASE, LOG_FAILED],
-                LOG_PURCHASING,
-                self.now(),
-            )
-            .await?;
-        if !claimed {
+        let waiting = matches!(log.status.as_str(), "wait_stock"|"wait_admin"|"wait_date");
+        if !waiting && !matches!(log.status.as_str(),LOG_AWAITING_PAYMENT|LOG_PENDING_PURCHASE|LOG_FAILED) {
             return Ok(());
         }
         let mut chain = self.chain(binding.product_id, binding.sku_id).await?;
+        if waiting && !chain.iter().any(|b| b.id==binding.id) {return Err(Error::biz(409,"预售货源已变更，请核对绑定"));}
+        if waiting && self.capacity(binding,true).await? < log.quantity {
+            return Err(Error::biz(409,"库存不足，仍在等待补货"));
+        }
+        if !repo.claim_card(log.id,&log.status,self.now()).await? {
+            return if waiting {Err(Error::biz(409,"订单已处理或当前不可发卡"))} else {Ok(())};
+        }
         // 优先尝试下单时已选的来源。只在整行明确未发货时继续，超时/结果未知绝不换源。
         chain.sort_by_key(|b| b.id != binding.id);
         for b in chain {
@@ -1264,6 +1286,10 @@ impl UpstreamSourceService {
                 }
                 return Ok(());
             }
+        }
+        if waiting {
+            repo.unclaim_presale(log.id).await?;
+            return Err(Error::biz(409,"库存不足，仍在等待补货"));
         }
         self.fail_log(log.id, LOG_FAILED, MSG_STOCK_NOT_ENOUGH, false).await;
         let _ = self.refresh_chain(binding.product_id, binding.sku_id).await;
@@ -2035,7 +2061,16 @@ impl UpstreamSourceService {
     }
 
     /// 轮询入口（调度器调用）：immediate buff 日志 + 链接提交 + 链接日志收尾。
+    async fn poll_presales(&self) -> Result<()> {
+        self.repo().activate_presales(None).await?;
+        for id in self.repo().next_presales(self.now()).await? {
+            if let Err(e) = self.process_log(id).await { tracing::debug!("等待预售发卡 log={id}: {e}"); }
+        }
+        Ok(())
+    }
+
     pub async fn poll_pending(&self) {
+        if let Err(e) = self.poll_presales().await { tracing::warn!("预售发卡调度异常: {e}"); }
         let repo = self.repo();
         if let Ok(logs) = repo.list_logs_by_statuses(&[LOG_PROCESSING], 100).await {
             for log in logs {
@@ -2255,7 +2290,7 @@ impl UpstreamSourceService {
             .await?
             .ok_or_else(|| Error::biz(404, MSG_LOG_NOT_FOUND))?;
         match log.status.as_str() {
-            LOG_PENDING_PURCHASE | LOG_FAILED => self.process_log(id).await,
+            "wait_admin" | LOG_PENDING_PURCHASE | LOG_FAILED => self.process_log(id).await,
             LOG_PROCESSING => {
                 if let Some(binding) = self.repo().order_binding(&log).await? {
                     if log.fulfillment_mode == MODE_LINK {

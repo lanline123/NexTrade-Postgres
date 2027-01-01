@@ -11,6 +11,8 @@ const defaults = {
   finalPaymentDurationDays: 3,
   finalPaymentDurationHours: 0,
   deliveryType: 1,
+  restockLimit: 100,
+  restockMode: 1,
   deliveryRelativeDays: 2,
   deliveryRelativeHours: 0,
 };
@@ -40,9 +42,18 @@ export function amountOf(r: Fields, price: number) {
   return cents / 100;
 }
 export function presaleIssue(v: Fields) {
-  if (v.productType !== 1 || !v.saleMode) return '';
+  if (!v.saleMode) return '';
   const r = ruleOf(v),
     valid = (n: number) => Number.isInteger(n) && n >= 0 && n <= 32767;
+  if (
+    r.deliveryType === 3 &&
+    (v.productType !== 3 ||
+      ![1, 2].includes(r.restockMode) ||
+      !Number.isInteger(r.restockLimit) ||
+      r.restockLimit < 1 ||
+      r.restockLimit > 999999)
+  )
+    return '请设置 1 至 999999 件的预售上限和发卡方式';
   if (v.saleMode === 2) {
     if (v.presaleConfig?.limited || r.depositStartTime || r.depositEndTime) {
       if (!r.depositStartTime || !r.depositEndTime || r.depositEndTime <= r.depositStartTime)
@@ -56,9 +67,15 @@ export function presaleIssue(v: Fields) {
       v.skuType === 2
         ? v.skuRows.filter((s: Fields) => s.isEnabled).map((s: Fields) => Number(s.skuPrice))
         : [Number(v.productPrice)];
-    if (v.isInquiry || (v.skuType === 2 && v.skuRows.some((s: Fields) => s.isEnabled && s.isInquiry)))
+    if (
+      v.isInquiry ||
+      (v.skuType === 2 && v.skuRows.some((s: Fields) => s.isEnabled && s.isInquiry))
+    )
       return '定金预售需要明确的规格售价';
-    if (r.depositType === 1 && (!valid(r.depositRatio) || r.depositRatio < 1 || r.depositRatio > 99))
+    if (
+      r.depositType === 1 &&
+      (!valid(r.depositRatio) || r.depositRatio < 1 || r.depositRatio > 99)
+    )
       return '请输入 1 至 99 的整数比例';
     if (
       r.depositType === 2 &&
@@ -69,16 +86,24 @@ export function presaleIssue(v: Fields) {
       return '定金须大于零且低于每个启用规格的售价';
     if (
       r.finalPaymentType === 1 &&
-      (![r.finalPaymentRelativeDays, r.finalPaymentDurationDays, r.finalPaymentDurationHours].every(valid) ||
+      (![r.finalPaymentRelativeDays, r.finalPaymentDurationDays, r.finalPaymentDurationHours].every(
+        valid,
+      ) ||
         !(r.finalPaymentDurationDays || r.finalPaymentDurationHours))
     )
       return '请填写尾款开始时间和付款期限';
     if (
       r.finalPaymentType === 2 &&
-      (!r.finalPaymentStartTime || r.finalPaymentEndTime <= r.finalPaymentStartTime || !r.finalPaymentEndTime)
+      (!r.finalPaymentStartTime ||
+        r.finalPaymentEndTime <= r.finalPaymentStartTime ||
+        !r.finalPaymentEndTime)
     )
       return '尾款结束时间须晚于开始时间';
-    if (r.finalPaymentType === 2 && r.deliveryType === 2 && r.deliveryDate + 86399 < r.finalPaymentStartTime)
+    if (
+      r.finalPaymentType === 2 &&
+      r.deliveryType === 2 &&
+      r.deliveryDate + 86399 < r.finalPaymentStartTime
+    )
       return '发货日期不能早于尾款开始日期';
   }
   if (
@@ -91,7 +116,9 @@ export function presaleIssue(v: Fields) {
 export function timeText(s: number, date = false) {
   if (!s) return '';
   const d = new Date(s * 1000);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, date ? 10 : 16);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, date ? 10 : 16);
 }
 export default function PresaleEditor({
   v,
@@ -114,10 +141,15 @@ export default function PresaleEditor({
     paid = deposit ? amountOf(r, price) : price;
   const limited = v.presaleConfig?.limited ?? !!r.depositStartTime;
   const update = (k: string, n: unknown) => patch({ presaleConfig: { ...r, limited, [k]: n } });
-  const modes = (k: string, a: string, b: string) => (
+  const modes = (k: string, ...choices: string[]) => (
     <div className="pw-seg">
-      {[a, b].map((n, i) => (
-        <button type="button" key={n} aria-pressed={r[k] === i + 1} onClick={() => update(k, i + 1)}>
+      {choices.map((n, i) => (
+        <button
+          type="button"
+          key={n}
+          aria-pressed={r[k] === i + 1}
+          onClick={() => update(k, i + 1)}
+        >
           {t(n)}
         </button>
       ))}
@@ -144,7 +176,12 @@ export default function PresaleEditor({
         type={day ? 'date' : 'datetime-local'}
         value={timeText(r[k], day)}
         onChange={(e) =>
-          update(k, e.target.value ? new Date(e.target.value + (day ? 'T00:00' : '')).getTime() / 1000 : null)
+          update(
+            k,
+            e.target.value
+              ? new Date(e.target.value + (day ? 'T00:00' : '')).getTime() / 1000
+              : null,
+          )
         }
       />
     </label>
@@ -166,7 +203,11 @@ export default function PresaleEditor({
           </button>
         </div>
         {!!rows.length && (
-          <select aria-label={t('试算规格')} value={row.key} onChange={(e) => focus(e.target.value)}>
+          <select
+            aria-label={t('试算规格')}
+            value={row.key}
+            onChange={(e) => focus(e.target.value)}
+          >
             {rows.map((s) => (
               <option key={s.key} value={s.key}>
                 {s.skuValue} ¥{s.skuPrice}
@@ -176,21 +217,32 @@ export default function PresaleEditor({
         )}
       </div>
       <div className="pw-pre-stages">
-        {[deposit ? '下单付定金' : '下单付全款', '支付尾款', '开始发货'].map((n, i) =>
+        {[
+          deposit ? '下单付定金' : '下单付全款',
+          '支付尾款',
+          v.productType === 3 ? '发卡方式' : '开始发货',
+        ].map((n, i) =>
           i === 1 && !deposit ? null : (
-            <button key={i} disabled={!deposit && !i} aria-pressed={current === i} onClick={() => select(i)}>
+            <button
+              key={i}
+              disabled={!deposit && !i}
+              aria-pressed={current === i}
+              onClick={() => select(i)}
+            >
               {t(n)}
               <b>
                 {i === 2
-                  ? r.deliveryType === 2
-                    ? timeText(r.deliveryDate, true) || t('待选择')
-                    : t('付清后') +
-                      ' ' +
-                      r.deliveryRelativeDays +
-                      t('天') +
-                      ' ' +
-                      r.deliveryRelativeHours +
-                      t('小时')
+                  ? r.deliveryType === 3
+                    ? t(r.restockMode === 2 ? '到货确认发卡' : '到货即发')
+                    : r.deliveryType === 2
+                      ? timeText(r.deliveryDate, true) || t('待选择')
+                      : t('付清后') +
+                        ' ' +
+                        r.deliveryRelativeDays +
+                        t('天') +
+                        ' ' +
+                        r.deliveryRelativeHours +
+                        t('小时')
                   : '¥' + Math.max(0, i === 0 ? paid : price - paid).toFixed(2)}
               </b>
             </button>
@@ -255,9 +307,24 @@ export default function PresaleEditor({
         </>
       ) : (
         <div className="pw-pre-row">
-          {modes('deliveryType', '付清后发货', '指定日期')}
-          {r.deliveryType === 2 ? (
-            date('deliveryDate', '开始发货', true)
+          {v.productType === 3
+            ? modes('deliveryType', '付清后发卡', '指定日期', '到货即发')
+            : modes('deliveryType', '付清后发货', '指定日期')}
+          {r.deliveryType === 3 ? (
+            <div className="pw-restock">
+              {modes('restockMode', '自动发卡', '手动发卡')}
+              {number('restockLimit', '预售上限', '件')}
+              <small>
+                {t(
+                  r.restockMode === 2
+                    ? '补货时间待定。付清后等待管理员在采购记录中确认发卡。'
+                    : '补货时间待定。按同一规格付清时间排队，库存满足整单后自动发卡。',
+                )}
+              </small>
+              <small>{t('全部规格共用名额，下单占用，取消或发卡后释放。')}</small>
+            </div>
+          ) : r.deliveryType === 2 ? (
+            date('deliveryDate', v.productType === 3 ? '开始发卡' : '开始发货', true)
           ) : (
             <>
               {number('deliveryRelativeDays', '付清后', '天')}
@@ -274,7 +341,12 @@ export default function PresaleEditor({
               aria-pressed={!limited}
               onClick={() =>
                 patch({
-                  presaleConfig: { ...r, depositStartTime: null, depositEndTime: null, limited: false },
+                  presaleConfig: {
+                    ...r,
+                    depositStartTime: null,
+                    depositEndTime: null,
+                    limited: false,
+                  },
                 })
               }
             >

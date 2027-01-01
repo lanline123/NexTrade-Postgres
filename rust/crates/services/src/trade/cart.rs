@@ -631,7 +631,10 @@ impl CartService {
                     .get(&cart.cart_id)
                     .copied()
                     .unwrap_or(base_price);
-                let stock = cart_line_stock(product, sku, &cart);
+                let slots = if product.is_some_and(|p|p.product_type==Some(3) && p.sale_mode!=0) {
+                    self.repos.catalog.upstream_source.restock_available(cart.product_id).await?
+                } else {None};
+                let stock = slots.unwrap_or_else(||cart_line_stock(product, sku, &cart));
                 let (extra_sku_data, service_fee) = cart_extra_prices(&cart);
                 let market_price = sku
                     .and_then(|s| s.market_price)
@@ -699,7 +702,7 @@ impl CartService {
                     product_type: product
                         .and_then(|p| p.product_type)
                         .or(Some(cart.product_type)),
-                    product_stock: product.map_or(0, |p| p.product_stock),
+                    product_stock: slots.unwrap_or_else(||product.map_or(0, |p| p.product_stock)),
                     limit_number: product.map_or(0, |p| p.limit_number),
                     min_buy_count: product.map_or(0, |p| p.min_buy_count),
                     product_status: i32::from(product.is_some_and(Product::is_on_sale)),

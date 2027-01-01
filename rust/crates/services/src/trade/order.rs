@@ -1119,7 +1119,8 @@ impl OrderService {
         }
 
         // 自购与下单送礼使用相同的转赠资格，避免绕过活动限制。
-        let digital_eligible = digital && (gift_mode || dto.upstream_forms.is_empty()) && !pos_mode && gift_exchange_card_id.is_none()
+        let digital_eligible = digital && !products.values().any(|p| p.product_type==Some(3) && p.sale_mode!=0)
+            && (gift_mode || dto.upstream_forms.is_empty()) && !pos_mode && gift_exchange_card_id.is_none()
             && groupon_lines.is_empty() && seckill_lines.is_empty() && presale_row.is_none()
             && !items.iter().any(|it| it.is_gift == 1) && effective_shipping_method == 1;
         let gift_message: String = dto
@@ -1335,6 +1336,17 @@ impl OrderService {
             ..Default::default()
         };
 
+        // 卡密预售只允许独立购买，避免混合拆单或赠品绕过交付队列。
+        let mut card_presale = None;
+        for product in products.values().filter(|p| p.product_type == Some(3) && p.sale_mode != 0) {
+            if items.len()!=1 || gift_mode || pos_mode || !groupon_lines.is_empty() || !seckill_lines.is_empty() {
+                return Err(Error::biz(400,"卡密预售请单独下单，不支持送礼或活动合购"));
+            }
+            let rule = self.repos.catalog.product_manage.find_presale(product.product_id).await?
+                .filter(|r| r.status == 1 && r.sale_mode == product.sale_mode)
+                .ok_or_else(|| Error::biz(400,"卡密预售规则不可用"))?;
+            card_presale = Some((product.sale_mode, rule.delivery_type == 3));
+        }
         // 上游货源规格校验（Shop Bot 货源对接，我方新增）：命中绑定的
         // 订单行做填单表单合法性 + stock 型实时库存（付款前实时查的上游
         // 口径在结算提交时执行）；绑定经统一解析（SKU 级优先、商品级
@@ -1346,7 +1358,7 @@ impl OrderService {
                 .iter()
                 .map(|i| (i.product_id, i.sku_id, i.quantity))
                 .collect();
-            upstream_svc.validate_order_items(&pairs, digital && gift_mode, &dto.upstream_forms).await?;
+            upstream_svc.validate_order_items(&pairs, card_presale, digital && gift_mode, &dto.upstream_forms).await?;
         }
 
         // 「扣库存 + 写订单」同一事务：任一行库存不足或订单写入失败，
@@ -1437,6 +1449,7 @@ impl OrderService {
                 if reservation_plan.as_ref().is_some_and(|p| p.matches(item)) {
                     continue;
                 }
+                if matches!(card_presale, Some((_, true))) { continue; }
                 // 无 SKU 商品（sku_id 缺省）必须按 product_stock 扣减：
                 // 传 Some(0) 会 UPDATE product_sku WHERE sku_id=0 → 0 行 → 误报库存不足。
                 let sku = lines.get(idx).and_then(|l| l.sku_id);
@@ -1583,6 +1596,7 @@ impl OrderService {
                                 &order_sn,
                                 user_id,
                                 &rows,
+                                card_presale,
                                 digital && gift_mode,
                                 &dto.upstream_forms,
                             )
@@ -2985,8 +2999,9 @@ child.order_id,
         // PR #8 INV-1：无 SKU 行 sku_id=0 必须传 None 走商品级库存，
         // 无条件 Some(0) 会更新 product_sku.sku_id=0（0 行、库存永不恢复）。
         // 与拍卖违约回滚/退款关单的既有正确口径一致。
+        let reserved = self.repos.catalog.upstream_source.reserved_items(order_id).await?;
         let restore_list: Vec<(i32, i32, Option<i32>, i32)> = items
-            .iter()
+            .iter().filter(|it| !reserved.contains(&it.item_id))
             .filter(|item| {
                 !(has_reservation
                     && nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(

@@ -2143,7 +2143,7 @@ impl ProductManageRepository {
                 is_round_down::int, deposit_fixed_amount, final_payment_type::int,
                 final_payment_relative_days::int, final_payment_duration_days::int, final_payment_duration_hours::int,
                 final_payment_start_time, final_payment_end_time, delivery_type::int, delivery_relative_days::int,
-                delivery_relative_hours::int, delivery_date, deposit_start_time, deposit_end_time, status::int, create_time, update_time
+                delivery_relative_hours::int, delivery_date, deposit_start_time, deposit_end_time, restock_limit, restock_mode, status::int, create_time, update_time
              FROM product_presale WHERE product_id = $1 LIMIT 1",
         )
         .bind(product_id)
@@ -2515,8 +2515,8 @@ async fn sync_presale(conn: &mut sqlx::PgConnection, id: i32, mode: i32, r: &Pre
         deposit_fixed_amount, is_round_down, final_payment_type, final_payment_relative_days,
         final_payment_duration_days, final_payment_duration_hours, final_payment_start_time,
         final_payment_end_time, delivery_type, delivery_relative_days, delivery_relative_hours,
-        delivery_date, status, create_time, update_time, deposit_start_time, deposit_end_time)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,1,$17,$17,$18,$19)
+        delivery_date, status, create_time, update_time, deposit_start_time, deposit_end_time, restock_limit, restock_mode)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,1,$17,$17,$18,$19,$20,$21)
         ON CONFLICT (product_id) DO UPDATE SET sale_mode=excluded.sale_mode, deposit_type=excluded.deposit_type,
         deposit_ratio=excluded.deposit_ratio, deposit_fixed_amount=excluded.deposit_fixed_amount,
         is_round_down=excluded.is_round_down, final_payment_type=excluded.final_payment_type,
@@ -2527,12 +2527,14 @@ async fn sync_presale(conn: &mut sqlx::PgConnection, id: i32, mode: i32, r: &Pre
         delivery_type=excluded.delivery_type, delivery_relative_days=excluded.delivery_relative_days,
         delivery_relative_hours=excluded.delivery_relative_hours, delivery_date=excluded.delivery_date,
         deposit_start_time=excluded.deposit_start_time, deposit_end_time=excluded.deposit_end_time,
+        restock_limit=excluded.restock_limit, restock_mode=excluded.restock_mode,
         status=1, update_time=excluded.update_time")
         .bind(id).bind(mode).bind(r.deposit_type).bind(r.deposit_ratio).bind(r.deposit_fixed_amount)
         .bind(r.is_round_down).bind(r.final_payment_type).bind(r.final_payment_relative_days)
         .bind(r.final_payment_duration_days).bind(r.final_payment_duration_hours)
         .bind(r.final_payment_start_time).bind(r.final_payment_end_time).bind(r.delivery_type)
         .bind(r.delivery_relative_days).bind(r.delivery_relative_hours).bind(r.delivery_date)
-        .bind(now).bind(r.deposit_start_time).bind(r.deposit_end_time).execute(conn).await.map_err(map_err)?;
+        .bind(now).bind(r.deposit_start_time).bind(r.deposit_end_time)
+        .bind(r.restock_limit.unwrap_or(0)).bind(r.restock_mode.unwrap_or(1)).execute(conn).await.map_err(map_err)?;
     Ok(())
 }

@@ -220,7 +220,9 @@ impl OrderAdminService {
                 .ok()
                 .flatten()
                 .is_some();
+            let reserved = self.repos.catalog.upstream_source.reserved_items(order_id).await?;
             for it in &items {
+                if reserved.contains(&it.item_id) {continue;}
                 if has_reservation
                     && nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(
                         Some(it.product_type),
@@ -625,7 +627,9 @@ impl OrderAdminService {
         if !claimed {
             return Err(Error::biz_msg("订单状态已变更，请刷新后重试"));
         }
+        let reserved = self.repos.catalog.upstream_source.reserved_items(id).await?;
         for it in &items {
+            if reserved.contains(&it.item_id) {continue;}
             let is_reservation_line = has_reservation
                 && nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(
                     Some(it.product_type),
@@ -1106,7 +1110,9 @@ impl OrderAdminService {
                 .ok()
                 .flatten()
                 .is_some();
+            let reserved = self.repos.catalog.upstream_source.reserved_items(id).await?;
             for it in &items {
+                if reserved.contains(&it.item_id) {continue;}
                 if has_reservation
                     && nextrade_core::models::marketing::groupon_promotion_item::is_reservation_product(
                         Some(it.product_type),

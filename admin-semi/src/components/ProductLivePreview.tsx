@@ -36,7 +36,7 @@ export function buyerDraft(
   const productPrice = String(trial?.skuPrice ?? (price || 0));
   const rule = ruleOf(v);
   const presaleInfo =
-    v.productType === 1 && v.saleMode
+    [1,3].includes(v.productType) && v.saleMode
       ? {
           ...rule,
           saleMode: v.saleMode,
@@ -54,7 +54,7 @@ export function buyerDraft(
     productType: v.productType,
     productStatus: v.productStatus,
     productPrice,
-    productStock: trial?.skuStock ?? (stock || 0),
+    productStock: presaleInfo && rule.deliveryType === 3 ? rule.restockLimit : trial?.skuStock ?? (stock || 0),
     marketPrice: String(selected?.marketPrice || v.marketPrice || 0),
     isInquiry: Number(!!(trial?.isInquiry ?? v.isInquiry)),
     virtualSales: Number(v.virtualSales) || 0,

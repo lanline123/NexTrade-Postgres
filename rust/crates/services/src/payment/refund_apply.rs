@@ -1374,8 +1374,10 @@ impl RefundApplyService {
         .execute(&self.repos.pool)
         .await;
         // 回补库存（订单从未发货，库存与下单扣减对冲）
-        if let Ok(items) = self.repos.trade.order.find_items(order_id).await {
+        if let (Ok(items), Ok(reserved)) = (self.repos.trade.order.find_items(order_id).await,
+            self.repos.catalog.upstream_source.reserved_items(order_id).await) {
             for item in items {
+                if reserved.contains(&item.item_id) {continue;}
                 let sku = if item.sku_id > 0 {
                     Some(item.sku_id)
                 } else {

@@ -707,6 +707,9 @@ impl CheckService {
             for cart in lines {
                 let product = products.get(&cart.product_id);
                 let sku = super::cart::cart_line_sku(&skus, cart);
+                let slots = if product.is_some_and(|p|p.product_type==Some(3) && p.sale_mode!=0) {
+                    self.repos.catalog.upstream_source.restock_available(cart.product_id).await?
+                } else {None};
                 let base_price = super::cart::cart_base_price(product, sku, cart);
                 let price = pricing.prices[&cart.cart_id] + super::cart::cart_extra_price(cart);
                 let qty = cart.quantity.max(1);
@@ -736,9 +739,9 @@ impl CheckService {
                     product_price: base_price,
                     category_id: product.map(|p| p.category_id).unwrap_or(0),
                     brand_id: product.map(|p| p.brand_id).unwrap_or(0),
-                    product_stock: product.map(|p| p.product_stock).unwrap_or(0),
+                    product_stock: slots.unwrap_or_else(|| product.map(|p| p.product_stock).unwrap_or(0)),
                     price,
-                    stock: super::cart::cart_line_stock(product, sku, cart),
+                    stock: slots.unwrap_or_else(|| super::cart::cart_line_stock(product, sku, cart)),
                     has_sku: cart.sku_id.unwrap_or(0) > 0,
                     subtotal: price * Decimal::from(qty),
                     origin_price: base_price,
@@ -1584,6 +1587,7 @@ impl CheckService {
                     "depositFixedAmount": presale.deposit_fixed_amount.map(|v| v.to_string()),
                     "isRoundDown": presale.is_round_down,
                     "deliveryType": presale.delivery_type,
+                    "restockMode": presale.restock_mode,
                     "depositAmount": deposit.to_string(),
                     "finalPaymentAmount": final_payment.to_string(),
                     "productAmount": line_amount.to_string(),

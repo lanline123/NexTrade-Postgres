@@ -53,7 +53,7 @@ export default function UpstreamDelivery({ orderId }: { orderId: number }) {
             <View className="upstream-delivery__title">{t("上游货源交付")}</View>
             {rows.map((row, index) => {
                 const kind = upstreamStatusKind(row.status, row);
-                const statusText = kind === "done" ? t("已完成") : kind === "failed" ? t("采购失败") : t("服务处理中");
+                const statusText = row.status === "wait_stock" ? t("等待补货") : row.status === "wait_admin" ? t("等待商家确认发卡") : row.status === "wait_date" ? t("等待定时发卡") : kind === "done" ? t("已完成") : kind === "failed" ? t("采购失败") : t("服务处理中");
                 return (
                     <View className="upstream-delivery__row" key={row.orderItemId || index}>
                         <View className="upstream-delivery__head">

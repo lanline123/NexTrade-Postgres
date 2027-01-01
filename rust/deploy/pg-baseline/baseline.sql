@@ -21005,3 +21005,13 @@ ALTER TABLE product ADD COLUMN IF NOT EXISTS transparent_pic_url text;
 -- 定金支付时段仅限制新订单，不改变已付定金订单的尾款时间。
 ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS deposit_start_time bigint;
 ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS deposit_end_time bigint;
+
+-- 来源：rust/migrations/106_card_presale.sql
+-- 卡密预售：预售名额与实体卡库存分开。订单行保留下单时的交付约定。
+ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS restock_limit integer NOT NULL DEFAULT 0;
+ALTER TABLE product_presale ADD COLUMN IF NOT EXISTS restock_mode integer NOT NULL DEFAULT 1;
+ALTER TABLE upstream_order_log ADD COLUMN IF NOT EXISTS presale_product_id integer;
+ALTER TABLE upstream_order_log ADD COLUMN IF NOT EXISTS release_policy varchar(24);
+ALTER TABLE upstream_order_log ADD COLUMN IF NOT EXISTS release_after bigint NOT NULL DEFAULT 0;
+ALTER TABLE upstream_order_log ADD COLUMN IF NOT EXISTS release_at bigint NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_card_presale_wait ON upstream_order_log(presale_product_id,status,local_order_id) WHERE presale_product_id IS NOT NULL;
