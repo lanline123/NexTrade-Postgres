@@ -172,6 +172,18 @@ const root = path.resolve(__dirname, '..');
       else if (f.path.endsWith('.js')) await p.addScriptTag({ content: f.text });
     const tab = (n) => p.locator('.pw-bar nav').getByText(n, { exact: true }).click();
     await p.waitForSelector('.pw-screen');
+    // Simulate engines that discard unsupported @scope blocks.
+    await p.evaluate(() => {
+      for (const sheet of document.styleSheets) {
+        if (sheet.href) continue;
+        for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
+          if (sheet.cssRules[i].cssText.startsWith('@scope') &&
+              sheet.cssRules[i].cssText.includes('.idGroup')) sheet.deleteRule(i);
+        }
+      }
+    });
+    assert.equal(await p.locator('.idGroup').evaluate(el => getComputedStyle(el).display), 'grid');
+    assert.equal(await p.locator('.idCard').first().evaluate(el => getComputedStyle(el).borderRadius), '16px');
     const results = await p.evaluate(() => {
       const { emptyValues, validateProduct, productPayload, fromDetail, bindingFromApi } =
         window.model;
