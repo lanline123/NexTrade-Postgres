@@ -20,13 +20,30 @@ export async function saveProduct(v: Fields, productId?: number): Promise<SavedP
   const files:Fields[]=v.productType===4?attachmentParts(v.units).filter((u:Fields)=>u.pendingFile):[];
   const held = !!v.productStatus && (files.length>0 || changes.length > 0 || (!productId && v.scheduleChanged));
   if (held) payload.productStatus = 0;
-  const needsId = files.length>0 || changes.length > 0 || !!v.scheduleChanged;
+  const recipeRows = v.skuType === 2 ? (v.skuRows as Fields[]).filter(row => row.recipeChanged || row.kitchenGrams) : [];
+  const saveRecipes = !v.kitchenUnavailable && (v.recipesChanged || recipeRows.length > 0);
+  const needsId = saveRecipes || files.length>0 || changes.length > 0 || !!v.scheduleChanged;
   const url = productId ? '/product/product/update' : '/product/product/create' + (needsId ? '?returnProductId=true' : '');
   const response = await apiPost<string>(url, payload);
   const id = productId || Number(response) || 0;
   const steps: SaveStep[] = [];
   if (!id && needsId) return { id: 0, steps, held };
 
+  if (saveRecipes) steps.push({
+    label: '菜品净重',
+    run: async () => {
+      const rows = [{ skuId: 0, grams: Number(v.kitchenGrams) || null, station: v.kitchenStation || '' }];
+      if (recipeRows.length) {
+        const detail = await apiGet<Fields>('/product/product/detail', { id });
+        for (const row of recipeRows) {
+          const sku = detail.productList.find((item: Fields) => item.skuValue === row.skuValue.trim());
+          if (!sku?.skuId) throw new Error('请核对菜品规格');
+          rows.push({ skuId: sku.skuId, grams: Number(row.kitchenGrams) || null, station: '' });
+        }
+      }
+      return apiPost('/order/kitchen/saveRecipes', { productId:id, rows });
+    },
+  });
   for(const unit of files) steps.push({label:unit.file,run:()=>apiUpload('/product/product/uploadDeliveryFile',unit.pendingFile,{productId:String(id),unitRef:unit.fileRef})});
   // 用户尚未保存的规格没有 skuId。按唯一规格值核对回读数据，不依赖返回顺序。
   const skuIds = new Map<string, number>();

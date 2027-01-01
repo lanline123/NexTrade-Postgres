@@ -21,15 +21,18 @@
 
 use std::sync::Arc;
 
-use sqlx::Row;
+pub mod production;
+
 use nextrade_common::utils;
 use nextrade_core::models::trade::kitchen::{
     kitchen_status, kitchen_status_name, transition_allowed, urge_decision, KitchenBoardQuery,
-    KitchenBoardVO, KitchenInfoVO, KitchenItemVO, KitchenOrderVO, KitchenUrgeResultVO,
-    UrgeDecision, MSG_TYPE_URGE, URGE_COOLDOWN_SECONDS, URGE_DAILY_LIMIT,
+    KitchenBoardVO, KitchenInfoVO, KitchenItemAction, KitchenItemDTO, KitchenItemVO,
+    KitchenOrderVO, KitchenUrgeResultVO, UrgeDecision, MSG_TYPE_URGE, URGE_COOLDOWN_SECONDS,
+    URGE_DAILY_LIMIT,
 };
 use nextrade_core::{Error, Result};
 use nextrade_infrastructure::db::Repositories;
+use sqlx::Row;
 
 /// 订单行最小投影（后厨校验用）。
 struct OrderHead {
@@ -38,6 +41,17 @@ struct OrderHead {
     shop_id: i32,
     order_status: i32,
     is_valid: i32,
+}
+
+fn conflict() -> Error {
+    Error::Biz {
+        code: 1001,
+        msg: "菜品进度已变化，请核对后重试".into(),
+    }
+}
+
+fn db_error(e: sqlx::Error) -> Error {
+    Error::from_db_error(&e)
 }
 
 pub struct KitchenService {
@@ -53,7 +67,7 @@ impl KitchenService {
 
     async fn load_order_head(&self, order_id: i32) -> Result<Option<OrderHead>> {
         let row = sqlx::query(
-            "SELECT order_sn, user_id, shop_id, order_status, is_valid FROM \"order\" \
+            "SELECT order_sn, user_id, shop_id, order_status::int, is_valid::int FROM \"order\" \
              WHERE order_id = $1 AND is_del = 0",
         )
         .bind(order_id)
@@ -71,19 +85,18 @@ impl KitchenService {
 
     /// 当前后厨状态（无行 = 待制作）。
     async fn current_status(&self, order_id: i32) -> Result<i32> {
-        let v: Option<i32> = sqlx::query_scalar(
-            "SELECT kitchen_status::int FROM order_kitchen WHERE order_id = $1",
-        )
-        .bind(order_id)
-        .fetch_optional(&self.repos.pool)
-        .await
-        .map_err(|e| Error::Database(e.to_string()))?;
+        let v: Option<i32> =
+            sqlx::query_scalar("SELECT kitchen_status::int FROM order_kitchen WHERE order_id = $1")
+                .bind(order_id)
+                .fetch_optional(&self.repos.pool)
+                .await
+                .map_err(|e| Error::Database(e.to_string()))?;
         Ok(v.unwrap_or(kitchen_status::PENDING))
     }
 
     fn ensure_shop_scope(scope: Option<i32>, order_shop_id: i32) -> Result<()> {
         if let Some(s) = scope {
-            if s > 0 && s != order_shop_id {
+            if s != order_shop_id {
                 return Err(Error::Forbidden("无权操作其它店铺的订单".into()));
             }
         }
@@ -109,8 +122,8 @@ impl KitchenService {
             .map(|s| format!("%{s}%"));
         // 店铺视角以登录态范围为准，平台视角可按 shop_id 过滤
         let shop_filter: Option<i32> = match scope_shop_id {
-            Some(s) if s > 0 => Some(s),
-            _ => q.shop_id.filter(|s| *s > 0),
+            Some(s) => Some(s),
+            _ => q.shop_id.filter(|s| *s >= 0),
         };
         let status_filter: Option<i32> = q.status.filter(|s| *s >= 0);
 
@@ -119,8 +132,8 @@ impl KitchenService {
             "SELECT COALESCE(k.kitchen_status, 0)::int AS ks, COUNT(*)::bigint AS c, \
                     COALESCE(SUM(COALESCE(k.urge_unread, 0)) , 0)::bigint AS unread_orders \
              FROM \"order\" o LEFT JOIN order_kitchen k ON k.order_id = o.order_id \
-             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 \
-               AND (o.parent_order_id IS NOT NULL OR COALESCE(o.is_store_splited, 0) = 0) \
+             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
+               AND (coalesce(o.parent_order_id,0)>0 OR COALESCE(o.is_store_splited, 0) = 0) \
                AND ($1::int IS NULL OR o.shop_id = $1) \
              GROUP BY COALESCE(k.kitchen_status, 0)",
         )
@@ -145,8 +158,8 @@ impl KitchenService {
         let total: i64 = sqlx::query_scalar(
             "SELECT COUNT(*)::bigint FROM \"order\" o \
              LEFT JOIN order_kitchen k ON k.order_id = o.order_id \
-             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 \
-               AND (o.parent_order_id IS NOT NULL OR COALESCE(o.is_store_splited, 0) = 0) \
+             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
+               AND (coalesce(o.parent_order_id,0)>0 OR COALESCE(o.is_store_splited, 0) = 0) \
                AND ($1::int IS NULL OR o.shop_id = $1) \
                AND ($2::int IS NULL OR COALESCE(k.kitchen_status, 0) = $2) \
                AND ($3::text IS NULL OR o.order_sn ILIKE $3)",
@@ -166,8 +179,8 @@ impl KitchenService {
                     COALESCE(k.last_urge_time, 0) AS last_urge_time, \
                     COALESCE(k.urge_unread, 0)::int AS urge_unread \
              FROM \"order\" o LEFT JOIN order_kitchen k ON k.order_id = o.order_id \
-             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 \
-               AND (o.parent_order_id IS NOT NULL OR COALESCE(o.is_store_splited, 0) = 0) \
+             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
+               AND (coalesce(o.parent_order_id,0)>0 OR COALESCE(o.is_store_splited, 0) = 0) \
                AND ($1::int IS NULL OR o.shop_id = $1) \
                AND ($2::int IS NULL OR COALESCE(k.kitchen_status, 0) = $2) \
                AND ($3::text IS NULL OR o.order_sn ILIKE $3) \
@@ -189,8 +202,14 @@ impl KitchenService {
             std::collections::HashMap::new();
         if !order_ids.is_empty() {
             let item_rows = sqlx::query(
-                "SELECT item_id, order_id, product_name, pic_thumb, sku_data, quantity \
-                 FROM order_item WHERE order_id = ANY($1) ORDER BY item_id ASC",
+                "SELECT i.item_id, i.order_id, i.product_name, i.pic_thumb, i.sku_data, i.quantity::int, i.product_id, i.sku_id,
+                 COALESCE(s.grams,p.grams,0) AS grams,
+                 COALESCE(k.worker_name,'') AS worker_name, COALESCE(k.completed,0) AS completed,
+                 COALESCE(k.revision,0) AS revision
+                 FROM order_item i LEFT JOIN order_kitchen_item k USING (order_id,item_id)
+                 LEFT JOIN kitchen_recipe s ON s.product_id=i.product_id AND s.sku_id=i.sku_id
+                 LEFT JOIN kitchen_recipe p ON p.product_id=i.product_id AND p.sku_id=0
+                 WHERE i.order_id = ANY($1) ORDER BY i.item_id ASC",
             )
             .bind(&order_ids)
             .fetch_all(&self.repos.pool)
@@ -205,7 +224,11 @@ impl KitchenService {
                         product_name: r.get::<String, _>("product_name"),
                         pic_thumb: r.get::<String, _>("pic_thumb"),
                         sku_data: r.get::<String, _>("sku_data"),
-                        quantity: r.get::<i32, _>("quantity"),
+                        quantity: r.get("quantity"),
+                        grams: r.get("grams"),
+                        worker_name: r.get("worker_name"),
+                        completed: r.get("completed"),
+                        revision: r.get("revision"),
                     });
             }
         }
@@ -252,6 +275,101 @@ impl KitchenService {
         })
     }
 
+    // Serialize item updates and whole-order transitions, including first use before a kitchen row exists.
+    async fn lock_order(
+        &self,
+        scope: Option<i32>,
+        id: i32,
+    ) -> Result<(sqlx::Transaction<'_, sqlx::Postgres>, i32, i32)> {
+        let shop_id = self
+            .load_order_head(id)
+            .await?
+            .ok_or_else(conflict)?
+            .shop_id;
+        Self::ensure_shop_scope(scope, shop_id)?;
+        let mut tx = self.repos.pool.begin().await.map_err(db_error)?;
+        production::lock_shop(&mut tx, shop_id).await?;
+        sqlx::query("UPDATE kitchen_workspace SET revision=revision+1 WHERE shop_id=$1")
+            .bind(shop_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(db_error)?;
+        let shop: i32 = sqlx::query_scalar(
+            r#"SELECT shop_id FROM "order" WHERE order_id = $1 AND is_del = 0 AND is_valid = 1
+               AND order_status = 1 AND shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending WHERE order_id=$1) AND (coalesce(parent_order_id,0)>0 OR COALESCE(is_store_splited,0) = 0)
+               FOR UPDATE"#)
+            .bind(id).fetch_optional(&mut *tx).await.map_err(db_error)?
+            .ok_or_else(|| Error::NotFound("订单不在后厨队列".into()))?;
+        if shop != shop_id {
+            return Err(conflict());
+        }
+        let current = sqlx::query_scalar::<_, i32>(
+            "SELECT kitchen_status::int FROM order_kitchen WHERE order_id=$1",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db_error)?
+        .unwrap_or(0);
+        Ok((tx, shop, current))
+    }
+
+    pub async fn update_item(
+        &self,
+        scope: Option<i32>,
+        worker: i32,
+        name: &str,
+        dto: KitchenItemDTO,
+    ) -> Result<bool> {
+        let (mut tx, shop, current) = self.lock_order(scope, dto.order_id).await?;
+        if current == kitchen_status::DONE {
+            return Err(conflict());
+        }
+        let quantity: i32 = sqlx::query_scalar(
+            "SELECT quantity::int FROM order_item WHERE order_id=$1 AND item_id=$2 FOR UPDATE",
+        )
+        .bind(dto.order_id)
+        .bind(dto.item_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db_error)?
+        .ok_or_else(conflict)?;
+        let result = match dto.action {
+            KitchenItemAction::Claim if dto.revision == 0 => {
+                sqlx::query("INSERT INTO order_kitchen_item (order_id,item_id,worker_id,worker_name)
+                    VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING")
+                    .bind(dto.order_id).bind(dto.item_id).bind(worker).bind(name)
+                    .execute(&mut *tx).await
+            }
+            KitchenItemAction::Complete if dto.amount > 0 && dto.amount <= quantity => {
+                sqlx::query("UPDATE order_kitchen_item SET previous_completed=completed,
+                    completed=completed+$4, revision=revision+1
+                    WHERE order_id=$1 AND item_id=$2 AND revision=$3 AND completed <= $5")
+                    .bind(dto.order_id).bind(dto.item_id).bind(dto.revision).bind(dto.amount).bind(quantity-dto.amount)
+                    .execute(&mut *tx).await
+            }
+            KitchenItemAction::Undo => {
+                sqlx::query("UPDATE order_kitchen_item SET completed=previous_completed, revision=revision+1
+                    WHERE order_id=$1 AND item_id=$2 AND revision=$3 AND completed>previous_completed")
+                    .bind(dto.order_id).bind(dto.item_id).bind(dto.revision)
+                    .execute(&mut *tx).await
+            }
+            _ => return Err(conflict()),
+        }.map_err(db_error)?;
+        if result.rows_affected() != 1 {
+            return Err(conflict());
+        }
+        if current == kitchen_status::PENDING {
+            sqlx::query("INSERT INTO order_kitchen (order_id,shop_id,kitchen_status,start_time,add_time,update_time)
+                VALUES ($1,$2,1,$3,$3,$3) ON CONFLICT (order_id) DO UPDATE SET
+                kitchen_status=1,start_time=$3,update_time=$3")
+                .bind(dto.order_id).bind(shop).bind(utils::now_seconds() as i32)
+                .execute(&mut *tx).await.map_err(db_error)?;
+        }
+        tx.commit().await.map_err(db_error)?;
+        Ok(true)
+    }
+
     /// 后厨状态流转（只进不退；订单须仍为已付款待发货）。
     pub async fn transition(
         &self,
@@ -259,18 +377,25 @@ impl KitchenService {
         order_id: i32,
         target_status: i32,
     ) -> Result<KitchenInfoVO> {
-        let head = self
-            .load_order_head(order_id)
-            .await?
-            .ok_or_else(|| Error::NotFound("订单不存在".into()))?;
-        Self::ensure_shop_scope(scope_shop_id, head.shop_id)?;
-        if head.order_status != 1 || head.is_valid != 1 {
-            return Err(Error::Biz {
-                code: 1001,
-                msg: "订单已不在待发货状态，后厨状态不可再流转".into(),
-            });
+        let (mut tx, shop, current) = self.lock_order(scope_shop_id, order_id).await?;
+        if target_status == kitchen_status::DONE {
+            let partial: bool = sqlx::query_scalar(
+                "SELECT COUNT(k.item_id)>0 AND
+                COALESCE(bool_or(COALESCE(k.completed,0)<i.quantity),false)
+                FROM order_item i LEFT JOIN order_kitchen_item k USING(order_id,item_id)
+                WHERE i.order_id=$1",
+            )
+            .bind(order_id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db_error)?;
+            if partial {
+                return Err(Error::Biz {
+                    code: 1001,
+                    msg: "仍有菜品未完成，请先核对制作进度".into(),
+                });
+            }
         }
-        let current = self.current_status(order_id).await?;
         if !transition_allowed(current, target_status) {
             return Err(Error::Biz {
                 code: 1001,
@@ -306,14 +431,15 @@ impl KitchenService {
                update_time = EXCLUDED.update_time",
         )
         .bind(order_id)
-        .bind(head.shop_id)
+        .bind(shop)
         .bind(target_status)
         .bind(start_time)
         .bind(done_time)
         .bind(now)
-        .execute(&self.repos.pool)
+        .execute(&mut *tx)
         .await
-        .map_err(|e| Error::Database(e.to_string()))?;
+        .map_err(db_error)?;
+        tx.commit().await.map_err(db_error)?;
         Ok(KitchenInfoVO {
             order_id,
             in_kitchen: true,
@@ -324,11 +450,7 @@ impl KitchenService {
     }
 
     /// 后厨确认已知晓催菜（清除未读标记，计数保留）。
-    pub async fn ack_urge(
-        &self,
-        scope_shop_id: Option<i32>,
-        order_id: i32,
-    ) -> Result<bool> {
+    pub async fn ack_urge(&self, scope_shop_id: Option<i32>, order_id: i32) -> Result<bool> {
         let head = self
             .load_order_head(order_id)
             .await?
@@ -526,7 +648,10 @@ fn fmt_time(secs: i32) -> String {
 /// 本地时区今日零点（秒级时间戳），催菜日限窗口用。
 fn today_start(now: i32) -> i32 {
     use chrono::TimeZone;
-    let Some(dt) = nextrade_core::time::platform_offset().timestamp_opt(i64::from(now), 0).single() else {
+    let Some(dt) = nextrade_core::time::platform_offset()
+        .timestamp_opt(i64::from(now), 0)
+        .single()
+    else {
         return 0;
     };
     let Some(naive) = dt.date_naive().and_hms_opt(0, 0, 0) else {

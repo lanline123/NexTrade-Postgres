@@ -279,10 +279,17 @@ function ProductEditor({
       const detail = await apiGet<Fields>('/product/product/detail', { id: productId });
       if (Number(detail?.productId) !== productId) throw new Error(t('商品不存在或无权访问'));
       const values = fromDetail(detail);
-      const [sale, bindings] = await Promise.all([
+      const [sale, bindings, recipes] = await Promise.all([
         apiGet<Fields>('/product/product/saleStatus', { productId }).catch(() => null),
         hasSupply(values) ? apiGet<Fields[]>('/product/upstream/bindings', { productId }) : [],
+        apiGet<Fields[]>('/order/kitchen/recipes', { productId }).catch(() => null),
       ]);
+      if (recipes) {
+        const base = recipes.find(r => !r.skuId);
+        values.kitchenGrams = base?.grams;
+        values.kitchenStation = base?.station;
+        for (const row of values.skuRows) row.kitchenGrams = recipes.find(r => r.skuId === row.skuId)?.grams;
+      } else values.kitchenUnavailable = true;
       if (sale) {
         values.manualSaleStatus = Number(sale.manualSaleStatus ?? 1);
         values.effectiveSaleStatus = Number(sale.saleStatus ?? values.manualSaleStatus);
@@ -444,7 +451,7 @@ function ProductEditor({
       if (
         !saved.id &&
         !productId &&
-        (binds || v.scheduleChanged || attachmentParts(v.units).some((u: Fields) => u.pendingFile))
+        (binds || v.recipesChanged || v.skuRows?.some((row: Fields) => row.recipeChanged) || v.scheduleChanged || attachmentParts(v.units).some((u: Fields) => u.pendingFile))
       ) {
         Toast.warning(t('商品已保存，接口未返回商品 ID，请从列表编辑并完成后续设置。'));
       } else {
@@ -1235,6 +1242,12 @@ function ProductEditor({
           3,
         )}
         {number('productWeight', '商品重量 (kg)', 3)}
+        {v.productType === 1 && !v.kitchenUnavailable && <>
+          {field('kitchenGrams', '菜品净重（克/份）', <InputNumber min={1} max={99999} precision={0} value={v.kitchenGrams ?? ''}
+            onChange={n => setValues(prev => ({ ...prev, kitchenGrams:n, recipesChanged:true }))} />, 1, false, '不含包装，规格净重优先。')}
+          {field('kitchenStation', '后厨档口', <Input value={v.kitchenStation || ''} maxLength={64}
+            onChange={n => setValues(prev => ({ ...prev, kitchenStation:n, recipesChanged:true }))} />)}
+        </>}
         {number('productVolume', '商品体积 (m³)', 5)}
         {field(
           'service',

@@ -1054,6 +1054,14 @@
       "appendix": 0
     },
     {
+      "file": "rust/migrations/105_kitchen_item.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
+    },
+    {
       "file": "rust/migrations/2026-11-18_cross_border_us_ca_region.sql",
       "structure": 0,
       "seed": 4,
@@ -1458,12 +1466,12 @@
   ],
   "counts": {
     "layer1_tables": 322,
-    "known_tables_total": 485,
+    "known_tables_total": 491,
     "duplicate_definitions": 15,
     "unsigned_dropped": 57,
     "on_update_dropped": 12,
     "index_prefix_dropped": 1,
-    "baseline_statements": 5952
+    "baseline_statements": 5958
   },
   "duplicate_table_definitions": {
     "shop_member": [

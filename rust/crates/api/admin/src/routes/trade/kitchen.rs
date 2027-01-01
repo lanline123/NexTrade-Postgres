@@ -16,29 +16,64 @@ use axum::{
     Extension, Json, Router,
 };
 use nextrade_core::models::trade::kitchen::{
-    KitchenAckUrgeDTO, KitchenBoardQuery, KitchenBoardVO, KitchenInfoVO, KitchenTransitionDTO,
+    KitchenAckUrgeDTO, KitchenBoardQuery, KitchenBoardVO, KitchenInfoVO, KitchenItemDTO,
+    KitchenTransitionDTO,
 };
 use nextrade_openapi::RouteDoc;
 use nextrade_security::web::{ok, ApiResult, AuthUser};
 
 use crate::AdminState;
+use nextrade_services::trade::kitchen::production::{Command, Query as KitchenQuery, RecipeEdit};
+use serde_json::Value;
+fn scope(auth: &AuthUser) -> nextrade_core::Result<Option<i32>> {
+    if auth.is_vendor() || auth.scoped_shop_id().is_some_and(|s| s < 0) {
+        return Err(nextrade_core::Error::Forbidden("无权操作后厨".into()));
+    }
+    Ok(auth.scoped_shop_id())
+}
 
-/// 本域 3 条路由（`/adminapi` 前缀之后 + 处理器名）。
-const ROUTE_TABLE: [(&str, &str, &str); 3] = [
+/// 本域 8 条路由（`/adminapi` 前缀之后 + 处理器名）。
+const ROUTE_TABLE: [(&str, &str, &str); 8] = [
+    (
+        "GET",
+        "/order/kitchen/workspace",
+        "KitchenController.workspace",
+    ),
+    (
+        "POST",
+        "/order/kitchen/operate",
+        "KitchenController.operate",
+    ),
+    ("GET", "/order/kitchen/recipes", "KitchenController.recipes"),
+    (
+        "POST",
+        "/order/kitchen/saveRecipes",
+        "KitchenController.saveRecipes",
+    ),
     ("GET", "/order/kitchen/board", "KitchenController.board"),
     (
         "POST",
         "/order/kitchen/transition",
         "KitchenController.transition",
     ),
-    ("POST", "/order/kitchen/ackUrge", "KitchenController.ackUrge"),
+    ("POST", "/order/kitchen/item", "KitchenController.item"),
+    (
+        "POST",
+        "/order/kitchen/ackUrge",
+        "KitchenController.ackUrge",
+    ),
 ];
 
 pub fn routes(state: &AdminState) -> Router<AdminState> {
     let _ = state;
     Router::new()
+        .route("/order/kitchen/workspace", get(workspace))
+        .route("/order/kitchen/operate", post(operate))
+        .route("/order/kitchen/recipes", get(recipes))
+        .route("/order/kitchen/saveRecipes", post(save_recipes))
         .route("/order/kitchen/board", get(board))
         .route("/order/kitchen/transition", post(transition))
+        .route("/order/kitchen/item", post(item))
         .route("/order/kitchen/ackUrge", post(ack_urge))
 }
 
@@ -57,11 +92,7 @@ async fn board(
     Extension(auth): Extension<AuthUser>,
     Query(q): Query<KitchenBoardQuery>,
 ) -> ApiResult<KitchenBoardVO> {
-    ok(state
-        .trade
-        .kitchen
-        .board(auth.scoped_shop_id(), &q)
-        .await?)
+    ok(state.trade.kitchen.board(scope(&auth)?, &q).await?)
 }
 
 /// `POST /adminapi/order/kitchen/transition`：后厨状态流转。
@@ -73,7 +104,19 @@ async fn transition(
     ok(state
         .trade
         .kitchen
-        .transition(auth.scoped_shop_id(), dto.order_id, dto.target_status)
+        .transition(scope(&auth)?, dto.order_id, dto.target_status)
+        .await?)
+}
+
+async fn item(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(dto): Json<KitchenItemDTO>,
+) -> ApiResult<bool> {
+    ok(state
+        .trade
+        .kitchen
+        .update_item(scope(&auth)?, auth.id, &auth.username, dto)
         .await?)
 }
 
@@ -86,7 +129,52 @@ async fn ack_urge(
     ok(state
         .trade
         .kitchen
-        .ack_urge(auth.scoped_shop_id(), dto.order_id)
+        .ack_urge(scope(&auth)?, dto.order_id)
+        .await?)
+}
+
+async fn workspace(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<KitchenQuery>,
+) -> ApiResult<Value> {
+    ok(state
+        .trade
+        .kitchen
+        .workspace(scope(&auth)?, q.shop_id)
+        .await?)
+}
+async fn recipes(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Query(q): Query<KitchenQuery>,
+) -> ApiResult<Vec<Value>> {
+    ok(state
+        .trade
+        .kitchen
+        .recipes(scope(&auth)?, q.product_id.unwrap_or(0))
+        .await?)
+}
+async fn save_recipes(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(edit): Json<RecipeEdit>,
+) -> ApiResult<bool> {
+    ok(state
+        .trade
+        .kitchen
+        .save_recipes(scope(&auth)?, edit)
+        .await?)
+}
+async fn operate(
+    State(state): State<AdminState>,
+    Extension(auth): Extension<AuthUser>,
+    Json(c): Json<Command>,
+) -> ApiResult<bool> {
+    ok(state
+        .trade
+        .kitchen
+        .operate(scope(&auth)?, auth.id, &auth.username, c)
         .await?)
 }
 
@@ -97,12 +185,17 @@ mod tests {
     #[test]
     fn implemented_routes_match_contract_exactly() {
         let expected = [
+            ("GET", "/adminapi/order/kitchen/workspace"),
+            ("POST", "/adminapi/order/kitchen/operate"),
+            ("GET", "/adminapi/order/kitchen/recipes"),
+            ("POST", "/adminapi/order/kitchen/saveRecipes"),
             ("GET", "/adminapi/order/kitchen/board"),
             ("POST", "/adminapi/order/kitchen/transition"),
+            ("POST", "/adminapi/order/kitchen/item"),
             ("POST", "/adminapi/order/kitchen/ackUrge"),
         ];
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 3);
+        assert_eq!(docs.len(), 8);
         for (doc, (method, path)) in docs.iter().zip(expected.iter()) {
             assert_eq!(doc.method, *method);
             assert_eq!(doc.path, *path);

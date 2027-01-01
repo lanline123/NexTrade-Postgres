@@ -102,6 +102,29 @@ pub struct KitchenItemVO {
     /// 规格原文（`order_item.sku_data`）
     pub sku_data: String,
     pub quantity: i32,
+    pub grams: i32,
+    pub worker_name: String,
+    pub completed: i32,
+    pub revision: i32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KitchenItemDTO {
+    pub order_id: i32,
+    pub item_id: i32,
+    pub revision: i32,
+    pub action: KitchenItemAction,
+    #[serde(default)]
+    pub amount: i32,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum KitchenItemAction {
+    Claim,
+    Complete,
+    Undo,
 }
 
 /// 后厨看板订单卡。

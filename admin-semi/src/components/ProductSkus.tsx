@@ -316,6 +316,7 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply, 
               <label>{t('规格条码')}<Input value={row.skuTsn || ''} onChange={skuTsn => update(row, { skuTsn })} /></label>
               <label>{t('询价')}<Switch checked={!!row.isInquiry} onChange={v => update(row, { isInquiry: +v })} /></label>
               {values.productType === 1 && <>
+                {!values.kitchenUnavailable && <label>{t('菜品净重（克/份）')}<InputNumber value={row.kitchenGrams ?? ''} min={1} max={99999} precision={0} onChange={kitchenGrams => update(row, { kitchenGrams, recipeChanged:true })} /></label>}
                 <label>{t('重量 (kg)')}<InputNumber value={row.skuWeight ?? ''} min={0} precision={3} onChange={skuWeight => update(row, { skuWeight })} /></label>
                 <label>{t('体积 (m³)')}<InputNumber value={row.skuVolume ?? ''} min={0} precision={5} onChange={skuVolume => update(row, { skuVolume })} /></label>
               </>}

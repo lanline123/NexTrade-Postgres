@@ -70,6 +70,7 @@ pub fn parse_positive_days(raw: Option<&str>) -> Option<i64> {
 /// 启动全部定时任务，返回 JoinHandle（由进程生命周期管理）。
 pub fn spawn_all(repos: Arc<Repositories>, order: OrderService) -> Vec<JoinHandle<()>> {
     vec![
+        tokio::spawn(kitchen_stock_loop(repos.clone())),
         tokio::spawn(guest_expiry_loop(repos.clone())),
         tokio::spawn(order_auto_cancel_loop(repos.clone(), order.clone())),
         tokio::spawn(order_auto_receive_loop(repos.clone())),
@@ -1148,5 +1149,17 @@ mod tests {
     #[test]
     fn env_secs_falls_back() {
         assert_eq!(env_secs("NEXTTRADE_SCHEDULER__NOT_EXISTS", 42), 42);
+    }
+}
+
+async fn kitchen_stock_loop(repos: Arc<Repositories>) {
+    let kitchen = crate::trade::kitchen::KitchenService::new(repos);
+    let mut timer = tokio::time::interval(Duration::from_secs(30));
+    timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        timer.tick().await;
+        if let Err(err) = kitchen.match_stock().await {
+            tracing::warn!("后厨暂存自动分配失败: {err}");
+        }
     }
 }
