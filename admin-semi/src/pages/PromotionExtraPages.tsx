@@ -4,26 +4,22 @@ import {
   Input,
   Select,
   Tag,
-  Typography,
   Modal,
   Popconfirm,
   Spin,
-  Space,
-  SideSheet,
-  Switch,
-  TextArea,
   Toast,
 } from '@douyinfe/semi-ui';
-import { apiGet, apiPost, apiUpload } from '../api';
+import { apiGet, apiPost } from '../api';
 import { getCachedPlatformMode } from '../platformMode';
 import { useI18n } from '../i18n';
-import { Plus } from 'lucide-react';
+import { ArrowDownWideNarrow, CircleAlert, FileText, KeyRound, LayoutGrid, List, Pencil, Plus, RefreshCw, Search, Tickets, Trash2, X } from 'lucide-react';
+import { ListPager } from '../framework/ListControls';
+import { ECardInventory, ECardSwitch } from './ECardInventory';
+import './ecard-manager.css';
 import ECardGroupDrawer from './ECardGroupDrawer';
 import ListPage from '../framework/ListPage';
 import ImageUploader from '../components/ImageUploader';
 import type { ColumnConfig } from '../framework/types';
-
-const { Text } = Typography;
 
 export { PromotionOverview } from './PromotionOverview';
 
@@ -399,353 +395,184 @@ export function SignInSetting() {
  * labels: 分组ID, 分组名称, 是否使用, 备注, 创建时间, 修改时间, 操作
  * props: groupId, groupName, isUse, remark, addTime, upTime
  * ========================================================================= */
-type CardGroupRow = { groupId: number; groupName: string; deliveryType: 'code' | 'link' };
-
-function CardPassword({ value }: { value: string }) {
-  const { t } = useI18n();
-  const [shown, setShown] = useState(false);
-  return <Space>
-    <span style={{ overflowWrap: 'anywhere' }}>{shown ? value : '••••••'}</span>
-    <Button size="small" theme="borderless" onClick={() => setShown(!shown)}>
-      {shown ? t('隐藏') : t('查看')}
-    </Button>
-  </Space>;
-}
-
-function ECardSwitch({ id, value, group = false, disabled, onSaved }: {
-  id: number; value: number; group?: boolean; disabled: boolean; onSaved: () => void;
-}) {
-  const { t } = useI18n();
-  const [saving, setSaving] = useState(false);
-  const label = group ? t('启用分组') : t('是否使用');
-  const change = async (checked: boolean) => {
-    if (saving || disabled) return;
-    setSaving(true);
-    try {
-      const ok = await apiPost<boolean | null>(group ? '/product/eCardGroup/updateField' : '/product/eCard/updateField',
-        { id, field: 'isUse', val: checked ? 1 : 0 });
-      if (ok === false) throw new Error(t('状态更新失败'));
-      onSaved();
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('状态更新失败') });
-    } finally {
-      setSaving(false);
-    }
-  };
-  return <Switch aria-label={label} checked={Number(value) === 1} disabled={disabled || saving}
-    loading={saving} onChange={change} />;
-}
-
-/* 多行粘贴导入（我方新增）：一行一条，行内分隔符拆「卡券名称/卡券密码」，
- * 只有一段时该段同时作名称与密码（自动补齐）；空行跳过；
- * 分隔符一侧为空、或与本次粘贴重复的行标为有误，导入时留在编辑框里。 */
-type PasteRow = {
-  lineNo: number; raw: string; name: string; pwd: string; auto: boolean; error: string;
+type CardGroupRow = {
+  groupId: number;
+  groupName: string;
+  deliveryType: 'code' | 'link';
+  isUse: number;
+  remark?: string;
+  addTime: string;
+  upTime: string;
 };
 
-function splitPasteLine(raw: string): string[] {
-  const line = raw.trim();
-  const dash = line.match(/^(.*?)\s*-{2,}\s*(.*)$/);
-  if (dash) return [dash[1].trim(), dash[2].trim()];
-  for (const sep of ['\t', '|', ';', ',', '，', '；']) {
-    const idx = line.indexOf(sep);
-    if (idx >= 0) return [line.slice(0, idx).trim(), line.slice(idx + 1).trim()];
-  }
-  const space = line.match(/^(\S+)\s+(.+)$/);
-  if (space) return [space[1], space[2].trim()];
-  return [line];
-}
-
-function parsePasteText(text: string): { rows: PasteRow[]; emptyCount: number } {
-  const rows: PasteRow[] = [];
-  let emptyCount = 0;
-  const seen = new Map<string, number>();
-  text.split(/\r\n|\r|\n/).forEach((raw, i) => {
-    if (!raw.trim()) { emptyCount += 1; return; }
-    const parts = splitPasteLine(raw);
-    const row: PasteRow = { lineNo: i + 1, raw, name: '', pwd: '', auto: false, error: '' };
-    if (parts.length === 1) {
-      row.name = row.pwd = parts[0];
-      row.auto = true;
-    } else {
-      [row.name, row.pwd] = parts;
-      if (!row.name) row.error = '名称为空';
-      else if (!row.pwd) row.error = '密码为空';
-    }
-    if (!row.error) {
-      const key = `${row.name}\u0000${row.pwd}`;
-      const first = seen.get(key);
-      if (first !== undefined) row.error = `与第 ${first} 行重复`;
-      else seen.set(key, row.lineNo);
-    }
-    rows.push(row);
-  });
-  return { rows, emptyCount };
-}
-
-function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }) {
-  const { t } = useI18n();
-  const query = React.useMemo(() => ({ groupId }), [groupId]);
-  const fileInput = React.useRef<HTMLInputElement>(null);
-  const [revision, setRevision] = useState(0);
-  const [uploading, setUploading] = useState(false);
-  const [pasteMode, setPasteMode] = useState(false);
-  const [pasteText, setPasteText] = useState('');
-  const [showPastePwd, setShowPastePwd] = useState(false);
-  const [pasteImporting, setPasteImporting] = useState(false);
-  const [pasteResult, setPasteResult] = useState('');
-  const pasteParsed = React.useMemo(() => parsePasteText(pasteText), [pasteText]);
-  const pasteValid = pasteParsed.rows.filter(r => !r.error);
-  const pasteAuto = pasteValid.filter(r => r.auto).length;
-  const pasteErrs = pasteParsed.rows.filter(r => r.error);
-  const maskPastePwd = (p: string) => showPastePwd || p.length <= 2
-    ? (showPastePwd ? p : `${p.charAt(0)}••`)
-    : `${p.slice(0, 1)}•••${p.slice(-1)}`;
-  const importPaste = async () => {
-    if (pasteImporting || pasteValid.length === 0) return;
-    setPasteImporting(true);
-    setPasteResult('');
-    const failed: PasteRow[] = [...pasteErrs];
-    let success = 0;
-    // 复用现有单条创建接口逐条导入，失败行留在编辑框里改好可再导入
-    for (const row of pasteValid) {
-      try {
-        await apiPost('/product/eCard/create',
-          { groupId, cardNumber: row.name, cardPwd: row.pwd, isUse: 0 });
-        success += 1;
-      } catch {
-        failed.push(row);
-      }
-    }
-    failed.sort((a, b) => a.lineNo - b.lineNo);
-    setPasteText(failed.map(r => r.raw).join('\n'));
-    setPasteImporting(false);
-    if (success > 0) setRevision(n => n + 1);
-    setPasteResult(failed.length
-      ? t('导入完成：成功 {success} 条，失败 {failed} 行留在编辑框里，改好后可再点导入。',
-        { success, failed: failed.length })
-      : t('导入完成：成功 {success} 条，失败 0 行。', { success }));
-    if (success > 0) Toast.success({ content: t('导入成功') });
-    else Toast.error({ content: t('导入失败') });
-  };
-  const copyCard = async (row: Record<string, any>) => {
-    try {
-      await navigator.clipboard.writeText([row.cardNumber, row.cardPwd].join('\n'));
-      Toast.success({ content: t('已复制卡券名称和密码') });
-    } catch {
-      Toast.error({ content: t('复制失败，请允许浏览器访问剪贴板') });
-    }
-  };
-  const upload = async (file: File) => {
-    if (uploading) return;
-    setUploading(true);
-    try {
-      await apiUpload('/product/eCardGroup/import', file, { groupId: String(groupId) });
-      Toast.success({ content: t('导入成功') });
-      setRevision(n => n + 1);
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('导入失败') });
-    } finally {
-      setUploading(false);
-    }
-  };
-  return <>
-    {!readOnly && <div style={{ marginBottom: 12 }}>
-      <Text type="tertiary">{t('导入 .xlsx 文件时，首行为表头，第一列为卡券名称，第二列为卡券密码。')}</Text>
-      <input ref={fileInput} type="file" hidden accept=".xlsx" onChange={event => {
-        const file = event.target.files?.[0];
-        event.target.value = '';
-        if (file) void upload(file);
-      }} />
-    </div>}
-    {!readOnly && pasteMode && <div style={{
-      marginBottom: 16, border: '1.5px dashed #e8730c', borderRadius: 12,
-      background: '#fffdf9', padding: 18,
-    }}>
-      <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>
-        {t('多行粘贴导入')}
-        <Tag color="orange" style={{ marginLeft: 8 }}>{t('新增模式')}</Tag>
-      </div>
-      <ul style={{ margin: '0 0 14px', paddingLeft: 20, color: '#4a4f5e', fontSize: 14 }}>
-        <li>{t('一行一条：直接把多行内容粘贴进来，自动按行拆分。')}</li>
-        <li>{t('行内用 Tab、逗号、分号、竖线、---- 或空格分隔「卡券名称」与「卡券密码」。')}</li>
-        <li>{t('一行只有一段时，该段同时作名称与密码（预览里标「自动补齐」）。')}</li>
-        <li>{t('空行自动跳过；分隔符一侧为空、或与本次粘贴重复的行标为有误，导入时留在框里。')}</li>
-      </ul>
-      <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('粘贴区（一行一条）')}</div>
-      <TextArea value={pasteText} autosize={{ minRows: 7, maxRows: 16 }}
-        placeholder={t('在这里粘贴，一行一条，例如：\n账号1----密码1\n账号2,密码2')}
-        onChange={v => { setPasteText(v); setPasteResult(''); }} />
-      <Space wrap style={{ marginTop: 14 }}>
-        <Tag color="green">{t('可导入')} {pasteValid.length} {t('条')}</Tag>
-        <Tag color="orange">{t('自动补齐')} {pasteAuto} {t('条')}</Tag>
-        <Tag color="red">{t('有误')} {pasteErrs.length} {t('行')}</Tag>
-        <Tag color="grey">{t('空行跳过')} {pasteParsed.emptyCount} {t('行')}</Tag>
-      </Space>
-      {pasteErrs.length > 0 && <div style={{
-        marginTop: 12, background: '#fdecea', border: '1px solid #f3c2bb', color: '#8c2b20',
-        borderRadius: 8, padding: '10px 14px', fontSize: 14,
-      }}>
-        {t('有 {count} 行有误（第 {lines} 行），导入时这些行会留在编辑框里，其余正常导入。',
-          { count: pasteErrs.length, lines: pasteErrs.map(r => r.lineNo).join('、') })}
-      </div>}
-      <div style={{ display: 'flex', alignItems: 'center', marginTop: 18 }}>
-        <div style={{ flex: 1, fontWeight: 600 }}>{t('拆分预览')}</div>
-        <Button theme="borderless" size="small" onClick={() => setShowPastePwd(!showPastePwd)}>
-          {showPastePwd ? t('隐藏密码') : t('显示密码')}
-        </Button>
-        <Button theme="borderless" size="small"
-          onClick={() => { setPasteText(''); setPasteResult(''); }}>{t('清空')}</Button>
-      </div>
-      <div style={{ border: '1px solid #e5e8f0', borderRadius: 10, overflow: 'hidden', marginTop: 8 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-          <thead><tr style={{ background: '#f5f6fa', textAlign: 'left' }}>
-            <th style={{ padding: '11px 14px', width: 56 }}>{t('行号')}</th>
-            <th style={{ padding: '11px 14px' }}>{t('卡券名称')}</th>
-            <th style={{ padding: '11px 14px' }}>{t('卡券密码')}</th>
-            <th style={{ padding: '11px 14px', width: 150 }}>{t('状态')}</th>
-          </tr></thead>
-          <tbody>
-            {pasteParsed.rows.map(row => <tr key={row.lineNo}
-              style={row.error ? { background: '#fff8f7' } : undefined}>
-              <td style={{ padding: '11px 14px', borderTop: '1px solid #e5e8f0' }}>{row.lineNo}</td>
-              <td style={{ padding: '11px 14px', borderTop: '1px solid #e5e8f0', wordBreak: 'break-all' }}>
-                {row.name || t('（空）')}</td>
-              <td style={{ padding: '11px 14px', borderTop: '1px solid #e5e8f0', wordBreak: 'break-all' }}>
-                {row.pwd ? maskPastePwd(row.pwd) : t('（空）')}</td>
-              <td style={{ padding: '11px 14px', borderTop: '1px solid #e5e8f0' }}>
-                {row.error
-                  ? <Tag color="red">{t('有误')}：{t(row.error)}</Tag>
-                  : row.auto
-                    ? <Tag color="orange">{t('自动补齐')}</Tag>
-                    : <Tag color="green">{t('正常')}</Tag>}
-              </td>
-            </tr>)}
-          </tbody>
-        </table>
-        {pasteParsed.rows.length === 0 && <div style={{
-          padding: '34px 16px', textAlign: 'center', color: '#6b7280',
-        }}>{t('编辑框是空的，粘贴内容后这里实时显示拆分结果。')}</div>}
-      </div>
-      <Space wrap style={{ marginTop: 16 }}>
-        <Button theme="solid" type="warning" loading={pasteImporting}
-          disabled={pasteValid.length === 0} onClick={() => void importPaste()}>
-          {t('导入这 {count} 条', { count: pasteValid.length })}
-        </Button>
-        <Text type="tertiary">{t('成功的进下方卡列表，有误行留在编辑框里改。')}</Text>
-      </Space>
-      {pasteResult && <div style={{
-        marginTop: 14, borderRadius: 8, padding: '12px 14px', fontSize: 14,
-        background: '#e8f6f0', border: '1px solid #b5dfcb', color: '#0d5c40',
-      }}>{pasteResult}</div>}
-    </div>}
-    <ListPage reloadVersion={revision} api="/product/eCard/list" query={query} rowKey="cardId"
-      actionWidth={readOnly ? 80 : 190} rowActionsPosition="before"
-      rowActions={row => <Button theme="borderless" size="small" title={t('复制卡券名称和密码')}
-        onClick={() => copyCard(row)}>{t('复制')}</Button>}
-      filters={[{ field: 'keyword', label: '卡券名称', type: 'input' }]}
-      columns={[
-        { title: '卡券ID', dataIndex: 'cardId', width: 86 },
-        { title: '卡券名称', dataIndex: 'cardNumber', width: 200 },
-        { title: '卡券密码', dataIndex: 'cardPwd', width: 180,
-          render: (value, row) => <CardPassword key={row.cardId} value={value} /> },
-        { title: '是否使用', dataIndex: 'isUse', width: 100,
-          render: (value, row) => <ECardSwitch id={row.cardId} value={value}
-            disabled={readOnly || Number(row.orderId) > 0} onSaved={() => setRevision(n => n + 1)} /> },
-        { title: '创建时间', dataIndex: 'addTime', width: 168 },
-      ]}
-      toolbarExtra={!readOnly && <Space wrap>
-        <Button loading={uploading} onClick={() => fileInput.current?.click()}>
-          {t('批量导入电子卡券')}
-        </Button>
-        <Button type="warning" theme={pasteMode ? 'solid' : 'light'}
-          style={{ border: '1.5px dashed #e8730c' }}
-          onClick={() => setPasteMode(!pasteMode)}>
-          {pasteMode ? t('切回文件/单条导入') : t('多行粘贴导入')}
-        </Button>
-        <Text type="tertiary">
-          {t('当前模式')}：{pasteMode ? t('多行粘贴导入') : t('文件 / 单条导入')}
-        </Text>
-      </Space>}
-      drawer={readOnly ? undefined : {
-        title: '电子卡券', addText: '添加电子卡券', width: 520, idField: 'cardId',
-        createApi: '/product/eCard/create', updateApi: '/product/eCard/update', deleteApi: '/product/eCard/del',
-        toPayload: values => ({ groupId, cardNumber: values.cardNumber, cardPwd: values.cardPwd, isUse: Number(values.isUse ?? 0) }),
-        sections: [{ key: 'card', title: '卡券信息', fields: [
-          { field: 'cardNumber', label: t('卡券名称'), type: 'input', required: true },
-          { field: 'cardPwd', label: t('卡券密码'), type: 'input', required: true },
-          { field: 'isUse', label: t('是否使用'), type: 'radio', initValue: 0,
-            options: [{ label: t('未使用'), value: 0 }, { label: t('已使用'), value: 1 }] },
-        ] }],
-      }}
-    />
-  </>;
-}
-
 export function ECard() {
+  const { t } = useI18n();
+  const readOnly = (localStorage.getItem('adminType') || 'admin') === 'admin' && getCachedPlatformMode().mode === 'govern';
   const [editor, setEditor] = useState<number | 'new' | null>(null);
+  const [activeGroup, setActiveGroup] = useState<CardGroupRow | null>(null);
+  const [rows, setRows] = useState<CardGroupRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [search, setSearch] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [page, setPage] = useState(1);
+  const [sort, setSort] = useState('groupId');
+  const [list, setList] = useState(() => localStorage.getItem('admin.ecard.view') === 'list');
+  const returnTo = React.useRef<{ top: number; id: number } | null>(null);
+  const container = React.useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    const scroller = container.current?.closest('.page-content');
+    if (!scroller) return;
+    if (activeGroup) scroller.scrollTop = 0;
+    else if (returnTo.current) {
+      scroller.scrollTop = returnTo.current.top;
+      container.current?.querySelector<HTMLButtonElement>('[data-open-group="' + returnTo.current.id + '"]')?.focus({ preventScroll: true });
+      returnTo.current = null;
+    }
+  }, [activeGroup]);
+  const pageSize = 12;
+  const refresh = () => setRevision(n => n + 1);
+  const changeView = (value: boolean) => {
+    setList(value);
+    try { localStorage.setItem('admin.ecard.view', value ? 'list' : 'cards'); } catch { /* 本次会话仍可切换 */ }
+  };
+
+  useEffect(() => {
+    let current = true;
+    setLoading(true);
+    setFailed(false);
+    apiGet<{ records: CardGroupRow[]; total: number }>('/product/eCardGroup/list', {
+      page, size: pageSize, keyword, sortField: sort, sortOrder: sort === 'groupName' ? 'asc' : 'desc',
+    }).then(result => {
+      if (!current) return;
+      const last = Math.max(1, Math.ceil(result.total / pageSize));
+      if (page > last) { setPage(last); return; }
+      setRows(result.records ?? []);
+      setTotal(result.total);
+    }).catch(() => { if (current) setFailed(true); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [keyword, sort, page, revision]);
+
+  const find = (value: string) => {
+    setSearch(value);
+    setKeyword(value.trim());
+    setPage(1);
+    refresh();
+  };
   const removeGroup = async (id: number) => {
     try {
-      await apiPost('/product/eCardGroup/del', { id });
+      const ok = await apiPost('/product/eCardGroup/del', { id });
+      if (ok === false) throw new Error(t('删除失败'));
       Toast.success(t('删除成功'));
-      setRevision(n => n + 1);
+      refresh();
     } catch (error) {
       Toast.error(error instanceof Error ? error.message : t('删除失败'));
     }
   };
-  const [activeGroup, setActiveGroup] = useState<CardGroupRow | null>(null);
-  const [revision, setRevision] = useState(0);
-  const readOnly = (localStorage.getItem('adminType') || 'admin') === 'admin' && getCachedPlatformMode().mode === 'govern';
-  const { t } = useI18n();
-  const columns: ColumnConfig<any>[] = [
-    { title: '分组ID', dataIndex: 'groupId', width: 90 },
-    { title: '分组名称', dataIndex: 'groupName', width: 180 },
-    { title: t('发放方式'), dataIndex: 'deliveryType', width: 110,
-      render: type => type === 'link' ? <Tag color="blue">{t('固定内容')}</Tag> : t('独立卡密') },
-    {
-      title: '启用分组',
-      dataIndex: 'isUse',
-      width: 110,
-      render: (value, row) => <ECardSwitch group id={row.groupId} value={value}
-        disabled={readOnly} onSaved={() => setRevision(n => n + 1)} />,
-    },
-    { title: '备注', dataIndex: 'remark', width: 200, render: (v: any) => v || '--' },
-    { title: '创建时间', dataIndex: 'addTime', width: 170 },
-    { title: '修改时间', dataIndex: 'upTime', width: 170 },
-  ];
 
-  return (
-    <div>
-      <ListPage
-        api="/product/eCardGroup/list" reloadVersion={revision}
-        actionWidth={readOnly ? 120 : 230}
-        toolbarExtra={!readOnly && <Button theme="solid" icon={<Plus size={16} />}
-          onClick={() => setEditor('new')}>{t('添加卡券分组')}</Button>}
-        rowActions={(row: CardGroupRow) => <>
-          {!readOnly && <>
-            <Button size="small" theme="borderless" onClick={() => setEditor(row.groupId)}>{t('编辑')}</Button>
-            <Popconfirm title={t('确定删除？')} okType="danger" onConfirm={() => removeGroup(row.groupId)}>
-              <Button size="small" theme="borderless" type="danger">{t('删除')}</Button>
-            </Popconfirm>
-          </>}
-          {row.deliveryType !== 'link' &&
-            <Button size="small" theme="borderless" onClick={() => setActiveGroup(row)}>{t('查看卡列表')}</Button>}
+  const renderGroup = (row: CardGroupRow) => {
+    const shared = row.deliveryType === 'link';
+    const Icon = shared ? FileText : KeyRound;
+    const enabled = Number(row.isUse) === 1;
+    return <article className="ec-ticket" key={row.groupId} data-kind={shared ? 'link' : 'code'}>
+      <div className="ec-name">
+        <span className="ec-symbol"><Icon size={20} /></span>
+        <div><h3 title={row.groupName}>{row.groupName}</h3><small>ID {row.groupId}</small></div>
+      </div>
+      <span className="ec-kind">{shared ? t('固定内容') : t('独立卡密')}</span>
+      <div className="ec-toggle">
+        <span>{enabled ? t('已启用') : t('已停用')}</span>
+        <ECardSwitch group id={row.groupId} value={row.isUse} disabled={readOnly || loading} onSaved={refresh} />
+      </div>
+      <div className="ec-note" title={row.remark || ''}>{row.remark || t('暂无备注')}</div>
+      <div className="ec-dates">
+        <span title={row.addTime}><span>{t('创建时间')}</span>{row.addTime || '—'}</span>
+        <span title={row.upTime}><span>{t('修改时间')}</span>{row.upTime || '—'}</span>
+      </div>
+      <div className="ec-actions">
+        {!shared && <Button theme="light" size="small" icon={<Tickets size={15} />}
+          data-open-group={row.groupId} onClick={() => {
+            returnTo.current = { top: container.current?.closest('.page-content')?.scrollTop ?? 0, id: row.groupId };
+            setActiveGroup(row);
+          }}>{t('查看卡列表')}</Button>}
+        {!readOnly && <>
+          <Button size="small" theme={shared ? 'light' : 'borderless'} type={shared ? 'primary' : 'tertiary'}
+            icon={<Pencil size={14} />} onClick={() => setEditor(row.groupId)}>{shared ? t('编辑内容') : t('编辑')}</Button>
+          <Popconfirm title={t('确定删除分组「{name}」？', { name: row.groupName })} okType="danger"
+            okText={t('删除')} cancelText={t('取消')} onConfirm={() => removeGroup(row.groupId)}>
+            <Button className="ec-delete" theme="borderless" type="tertiary" size="small"
+              icon={<Trash2 size={15} />} aria-label={t('删除') + ' ' + row.groupName} title={t('删除')} />
+          </Popconfirm>
         </>}
-        rowKey="groupId"
-        columns={columns}
-        filters={[{ field: 'keyword', label: '分组名称', type: 'input' }]}
-      />
-      {!readOnly && <ECardGroupDrawer groupId={editor} onClose={() => setEditor(null)}
-        onSaved={() => { setEditor(null); setRevision(n => n + 1); }} />}
-      <SideSheet visible={!!activeGroup} width="min(1080px, 96vw)"
-        title={t('查看卡列表') + (activeGroup ? ' · ' + activeGroup.groupName : '')}
-        onCancel={() => setActiveGroup(null)}>
-        {activeGroup && <ECardList key={activeGroup.groupId} groupId={activeGroup.groupId} readOnly={readOnly} />}
-      </SideSheet>
-    </div>
-  );
-}
+        {readOnly && shared && <span>{t('只读')}</span>}
+      </div>
+    </article>;
+  };
 
+  if (activeGroup) return <section className="ec-manager" ref={container}>
+    <ECardInventory group={activeGroup} readOnly={readOnly} onBack={() => setActiveGroup(null)} />
+  </section>;
+
+  return <section className="ec-manager" ref={container}>
+    <div className="ec-toolbar">
+      <div className="ec-controls">
+        <Input prefix={<Search size={16} />} placeholder={t('搜索分组名称')} aria-label={t('分组名称')}
+          value={search} showClear onChange={v => { setSearch(v); if (!v && keyword) find(''); }}
+          onEnterPress={() => find(search)} />
+        <Button onClick={() => find(search)}>{t('搜索')}</Button>
+        <Select aria-label={t('排序方式')} value={sort} prefix={<ArrowDownWideNarrow size={16} />}
+          onChange={v => { setSort(String(v)); setPage(1); }}
+          optionList={[
+            { value: 'groupId', label: t('最新创建') },
+            { value: 'upTime', label: t('最近修改') },
+            { value: 'groupName', label: t('名称升序') },
+          ]} />
+      </div>
+      <div className="ec-commands">
+        <Button theme="borderless" type="tertiary" aria-label={t('刷新')} title={t('刷新')} disabled={loading}
+          icon={<RefreshCw size={16} />} onClick={refresh} />
+        <div className="ec-views" role="group" aria-label={t('展示方式')}>
+          <button type="button" aria-pressed={!list} aria-label={t('卡片视图')} title={t('卡片视图')}
+            onClick={() => changeView(false)}><LayoutGrid size={16} /></button>
+          <button type="button" aria-pressed={list} aria-label={t('列表视图')} title={t('列表视图')}
+            onClick={() => changeView(true)}><List size={17} /></button>
+        </div>
+        {!readOnly && <Button theme="solid" icon={<Plus size={16} />} onClick={() => setEditor('new')}>{t('添加卡券分组')}</Button>}
+      </div>
+    </div>
+    <div className="ec-meta">
+      <span aria-live="polite">{failed ? t('加载失败') : loading ? t('加载中') : t('共 {total} 个分组', { total })}</span>
+      {keyword && <button type="button" onClick={() => find('')}>{t('清空筛选')} <X size={13} /></button>}
+      {readOnly && <Tag>{t('只读')}</Tag>}
+    </div>
+    <Spin spinning={loading}>
+      {failed || !rows.length ? <div className="ec-empty">
+        {!loading && <>
+          {failed ? <CircleAlert size={36} /> : <Tickets size={40} />}
+          <strong>{failed ? t('卡券分组加载失败') : keyword ? t('没有匹配的分组') : t('暂无卡券分组')}</strong>
+          {failed ? <Button onClick={refresh}>{t('重新加载')}</Button> : keyword ?
+            <Button onClick={() => find('')}>{t('清空筛选')}</Button> : !readOnly &&
+            <Button theme="solid" icon={<Plus size={16} />} onClick={() => setEditor('new')}>{t('添加卡券分组')}</Button>}
+        </>}
+      </div> : <div className={list ? 'ec-groups ec-list' : 'ec-groups ec-grid'}>
+        {list && <div className="ec-labels">
+          <span>{t('分组名称')}</span><span>{t('发放方式')}</span><span>{t('启用分组')}</span>
+          <span>{t('备注')}</span><span>{t('创建时间')} / {t('修改时间')}</span><span>{t('操作')}</span>
+        </div>}
+        {rows.map(renderGroup)}
+      </div>}
+    </Spin>
+    {!failed && total > pageSize && <ListPager page={page} total={total} pageSize={pageSize} onChange={setPage} />}
+    {!readOnly && <ECardGroupDrawer groupId={editor} onClose={() => setEditor(null)}
+      onSaved={() => {
+        if (editor === 'new') { setSearch(''); setKeyword(''); setSort('groupId'); setPage(1); }
+        setEditor(null); refresh();
+      }} />}
+  </section>;
+}
 /* GiftCard 已迁移至独立页面 pages/GiftCards.tsx（储值卡/兑换卡分流 + 卡列表 +
  * 绑定商品，对齐旧版 promotion/giftCard 的 List/Info），此处不再保留简化版。 */
 
