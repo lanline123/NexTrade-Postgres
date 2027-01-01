@@ -63,6 +63,7 @@ export interface ConfigState {
     dollarSign: string;
     dollarSignCn: string;
     isOpenMobileAreaCode: number;
+    showSkuStock: number;
     showMarketprice: number;
     showSelledCount: number;
     shopRegClosed: number;
@@ -211,6 +212,7 @@ export const useConfigStore = create<ConfigState>((set, get) => ({
     dollarSign: "￥",
     dollarSignCn: "元",
     isOpenMobileAreaCode: 0,
+    showSkuStock: 0,
     showMarketprice: 1,
     showSelledCount: 1,
     shopRegClosed: 0,
@@ -485,6 +487,7 @@ function loadBaseConfigData(set: (partial: Partial<ConfigState>) => void, get: (
                 dollarSign: res.dollarSign,
                 dollarSignCn: res.dollarSignCn,
                 isOpenMobileAreaCode: res.isOpenMobileAreaCode,
+                showSkuStock: Number(res.showSkuStock ?? 2),
                 showMarketprice: res.showMarketprice,
                 showSelledCount: res.showSelledCount,
                 isIdentity: Number(res.isIdentity ?? gate?.isIdentity ?? 0),

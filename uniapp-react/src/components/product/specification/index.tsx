@@ -158,6 +158,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
     const [, rerender] = useReducer((c: number) => c + 1, 0);
     const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const bulkPurchase = useConfigStore((st) => st.bulkPurchase);
+    const stockPolicy = useConfigStore((st) => st.showSkuStock);
     const showMarketprice = useConfigStore((st) => st.showMarketprice);
     // 旧 watch（非 immediate）不在首次挂载时触发，这里跳过 effect 的首次执行
     const skipGrouponEnableWatchRef = useRef(false);
@@ -171,6 +172,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         delivery: 0,
         deliveryOptions: [] as number[],
         pricing: false,
+        stockKnown: false,
         specificationList: [] as any[],
         skuList: [] as SkuList[],
         b2bSkuList: [] as SkuList[],
@@ -1058,6 +1060,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         }
 
         const request = ++priceRequest.current;
+        s.current.stockKnown = false;
         s.current.pricing = true;
         rerender();
         try {
@@ -1071,6 +1074,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 s.current.productOriginPrice = String(result.originPrice);
             }
             const apiStock = Number(result.stock);
+            s.current.stockKnown = result.stock != null && String(result.stock).trim() !== "" && Number.isFinite(apiStock) && apiStock >= 0;
             const selectedSkuStock = Number(s.current.currentSku?.skuStock);
             // 可售库存以可用性接口的 stock 为准；预约商品使用规格库存
             if (s.current.productType === 5 || s.current.productType === 6) {
@@ -1474,6 +1478,13 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
         ?? upstreamSpecs.find(spec => Number(spec.skuId) === 0);
     const binding = sheet ? bindingFor(currentSku.skuId) : undefined;
     const productStock = binding ? (binding.status === 1 ? Math.min(apiStock, Number(binding.stock)) : 0) : apiStock;
+    // 实物加购也遵循同一阈值，不能用仅在立即购买时为真的 physical 判断。
+    const showStockFor = (stock: unknown) => {
+        if (stock == null || String(stock).trim() === "" || !Number.isFinite(Number(stock)) || Number(stock) < 0) return false;
+        return stockPolicy === 1 || (stockPolicy === 2 && (Number(productType) !== 1 || upstreamSpecs.length > 0 || Number(stock) < 10));
+    };
+    const displayStock = showStockFor(productStock) && !s.current.pricing &&
+        (!sheet || s.current.stockKnown) && (!binding || binding.stock != null);
     const minimum = Math.max(1, s.current.minBuyCount);
     const maximum = Math.min(productStock, s.current.limitNumber || Infinity, isSeckill && maxProductNumber > 0 ? maxProductNumber : Infinity);
     const productNumber = sheet ? Math.max(minimum, Math.min(requestedNumber, maximum)) : requestedNumber;
@@ -1706,7 +1717,8 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                 zIndex={9999}
                 closeable={false}
                 overlayStyle={sheet ? { backgroundColor: "rgba(0, 0, 0, 0.5)" } : undefined}
-                style={{ borderRadius: convertInlineRpx(sheet ? "24rpx 24rpx 0 0" : "10rpx 10rpx 0 0") }}
+                className={sheet ? "sku-purchase-popup" : undefined}
+                style={sheet ? undefined : { borderRadius: convertInlineRpx("10rpx 10rpx 0 0") }}
                 onClose={handlePopupClose}
             >
                 <ScrollView
@@ -1777,7 +1789,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                     </View>
                                 ) : null}
                                 <View className="product-specification-name line2">{productName}{sheet && s.current.skuStr ? " " + s.current.skuStr : ""}</View>
-                                {sheet && (!physical || productStock < 10) && <View className="purchase-stock">{t("库存")} {productStock} {t("件")}</View>}
+                                {sheet && displayStock && <View className="purchase-stock">{t("库存")} {productStock} {t("件")}</View>}
                                 {!sheet && isDecoratedHeaderStyle && showQuantitySelector && (
                                     <View className="sku-num flex align-center">
                                         {isSeckill && maxProductNumber > 0 ? (
@@ -1833,7 +1845,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                                         rerender();
                                                     }}
                                                 />
-                                                <View className="stock">
+                                                {displayStock && <View className="stock">
                                                     {t("库存")}：
                                                     {productStock > 50 ? (
                                                         <Text style={{ color: "var(--general)" }}>{t("充足")}</Text>
@@ -1846,7 +1858,7 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                                             {t("件")}
                                                         </Text>
                                                     )}
-                                                </View>
+                                                </View>}
                                             </>
                                         )}
                                     </View>
@@ -1953,11 +1965,10 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                                                     <View className="price">
                                                         <FormatPrice displayPrice priceData={item.price} />
                                                     </View>
-                                                    <View className="product-specification-line" />
-                                                    <View className="stock">
-                                                        {t("库存：")}
-                                                        {item.stock}
-                                                    </View>
+                                                    {showStockFor(item.stock) && <>
+                                                        <View className="product-specification-line" />
+                                                        <View className="stock">{t("库存：")}{item.stock}</View>
+                                                    </>}
                                                 </View>
                                             </View>
                                             <View className="right">

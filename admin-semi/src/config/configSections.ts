@@ -66,6 +66,7 @@ export const configSections: Record<string, Array<{ title: string; fields: strin
       "fields": [
         "showSelledCount",
         "showMarketprice",
+        "showSkuStock",
         "isEnquiry",
         "bulkPurchase",
         "enableAttributeFilter"

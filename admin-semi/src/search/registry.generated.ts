@@ -142,6 +142,7 @@ export const GENERATED_SETTING_ENTRIES: SearchSettingEntry[] = [
   {"kind":"setting","id":"setting:baseProductManage:enableAttributeFilter","page":"baseProductManage","title":"显示筛选信息","anchor":"config:enableAttributeFilter","keywords":["enableAttributeFilter"],"section":"商品信息显示设置"},
   {"kind":"setting","id":"setting:baseProductManage:isEnquiry","page":"baseProductManage","title":"是否开启询价功能","anchor":"config:isEnquiry","keywords":["isEnquiry"],"section":"商品信息显示设置"},
   {"kind":"setting","id":"setting:baseProductManage:showMarketprice","page":"baseProductManage","title":"显示市场价","anchor":"config:showMarketprice","keywords":["showMarketprice"],"section":"商品信息显示设置"},
+  {"kind":"setting","id":"setting:baseProductManage:showSkuStock","page":"baseProductManage","title":"显示规格库存","anchor":"config:showSkuStock","keywords":["showSkuStock"],"section":"商品信息显示设置"},
   {"kind":"setting","id":"setting:baseProductManage:showSelledCount","page":"baseProductManage","title":"显示销量","anchor":"config:showSelledCount","keywords":["showSelledCount"],"section":"商品信息显示设置"},
   {"kind":"setting","id":"setting:baseProductManage:productRawImageDownloadChannels","page":"baseProductManage","title":"开启渠道","anchor":"config:productRawImageDownloadChannels","keywords":["productRawImageDownloadChannels"],"section":"商品图片下载"},
   {"kind":"setting","id":"setting:baseProductManage:productRawImageDownloadEnabled","page":"baseProductManage","title":"商品原图下载","anchor":"config:productRawImageDownloadEnabled","keywords":["productRawImageDownloadEnabled"],"section":"商品图片下载"},

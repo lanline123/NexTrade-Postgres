@@ -84,6 +84,7 @@ export interface ConfigData {
     canInvoice: number;
     invoiceAdded: number;
     isOpenMobileAreaCode: number;
+    showSkuStock?: number;
     showMarketprice: number;
     showSelledCount: number;
     companyDataType: number;

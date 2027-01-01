@@ -7,7 +7,7 @@ import './product-settings.css';
 
 const tabs = [
   ['基础与录入', Settings2, ['dollarSign', 'dollarSignCn', 'snPrefix', 'customProductNameLength', 'marketPriceRate', 'productEditStockModify', 'specImageMode']],
-  ['展示与评价', Store, ['showSelledCount', 'showMarketprice', 'isEnquiry', 'bulkPurchase', 'enableAttributeFilter', 'productCommentEnabled', 'anonymousCommentEnabled']],
+  ['展示与评价', Store, ['showSelledCount', 'showMarketprice', 'showSkuStock', 'isEnquiry', 'bulkPurchase', 'enableAttributeFilter', 'productCommentEnabled', 'anonymousCommentEnabled']],
   ['图片下载', Download, ['productRawImageDownloadEnabled', 'productRawImageDownloadChannels', 'productRawImageDownloadScopes']],
 ] as const;
 const channels = 'productRawImageDownloadChannels';
@@ -36,6 +36,7 @@ export default function ProductSettings({ values, changed, update, options, norm
   const text = (key: string) => String(values[key] ?? '');
   const selected = (key: string) => Array.isArray(values[key]) ? values[key].map(String)
     : text(key).split(',').map(v => v.trim()).filter(Boolean);
+  const stockPolicy = Number(values.showSkuStock ?? 2);
   const downloads = on('productRawImageDownloadEnabled');
   const price = (amount: number) => text('dollarSign') + amount.toFixed(2);
   const market = Number(values.marketPriceRate || 0) * 100;
@@ -105,6 +106,14 @@ export default function ProductSettings({ values, changed, update, options, norm
           <h3><Store/>{t('商城展示')}</h3>
           {row('showSelledCount', '显示销量', '在商品详情页展示已售数量。')}
           {row('showMarketprice', '显示市场价', '在售价旁显示划线市场价。')}
+          {row('showSkuStock', '显示规格库存',
+            stockPolicy === 0 ? '隐藏库存数量，仍提示缺货并限制购买数量。' : stockPolicy === 1 ? '在移动端购买和加购弹窗中显示所选规格的库存数量。' :
+              '自动模式下，实物商品库存低于 10 件时显示，非实物商品始终显示。',
+            <div className="ps-segment" role="group" aria-label={t('显示规格库存')}>
+              {options?.showSkuStock?.map(({ label, value }) => <button key={value} type="button"
+                aria-pressed={stockPolicy === Number(value)} onClick={() => update('showSkuStock', Number(value))}>
+                {t(label)}</button>)}
+            </div>)}
           {row('isEnquiry', '商品询价', '在商城展示询价入口。')}
           {row('bulkPurchase', '批量采购', '买家可以一次选择多个规格下单。')}
           {row('enableAttributeFilter', '属性筛选', '在商品列表中显示属性筛选条件。')}

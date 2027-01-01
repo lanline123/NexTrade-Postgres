@@ -857,7 +857,7 @@ static EP1_FIELDS: [FieldSpec; 24] = [
     },
 ];
 
-static EP2_FIELDS: [FieldSpec; 17] = [
+static EP2_FIELDS: [FieldSpec; 18] = [
     FieldSpec {
         field: "productRawImageDownloadEnabled",
         code: "productRawImageDownloadEnabled",
@@ -940,6 +940,17 @@ static EP2_FIELDS: [FieldSpec; 17] = [
         code: "showSelledCount",
         ty: ValueType::Int,
         default: None,
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "showSkuStock",
+        code: "showSkuStock",
+        ty: ValueType::Int,
+        default: Some("2"),
         is_list: false,
         label: None,
         widget: None,
@@ -1047,7 +1058,7 @@ static EP2_FIELDS: [FieldSpec; 17] = [
     },
 ];
 
-static EP3_FIELDS: [FieldSpec; 17] = [
+static EP3_FIELDS: [FieldSpec; 18] = [
     FieldSpec {
         field: "productRawImageDownloadEnabled",
         code: "productRawImageDownloadEnabled",
@@ -1130,6 +1141,17 @@ static EP3_FIELDS: [FieldSpec; 17] = [
         code: "showSelledCount",
         ty: ValueType::Int,
         default: None,
+        is_list: false,
+        label: None,
+        widget: None,
+        required: None,
+        group: None,
+    },
+    FieldSpec {
+        field: "showSkuStock",
+        code: "showSkuStock",
+        ty: ValueType::Int,
+        default: Some("2"),
         is_list: false,
         label: None,
         widget: None,
@@ -12150,8 +12172,9 @@ mod tests {
     #[test]
     fn product_settings_covers_raw_image_download_config() {
         let ep = find_endpoint("/setting/config/productSettings").expect("商品设置 GET 端点");
-        assert_eq!(ep.fields.len(), 17);
+        assert_eq!(ep.fields.len(), 18);
         let value = build_group(ep.fields, ep.nested, &HashMap::new());
+        assert_eq!(value["showSkuStock"], serde_json::json!(2));
         assert_eq!(value["productRawImageDownloadEnabled"], serde_json::json!(0));
         assert_eq!(
             value["productRawImageDownloadChannels"],
@@ -12164,11 +12187,13 @@ mod tests {
 
         let save = find_endpoint("/setting/config/saveProduct").expect("商品设置 POST 端点");
         let mut body = Map::new();
+        body.insert("showSkuStock".into(), serde_json::json!(0));
         body.insert(
             "productRawImageDownloadChannels".into(),
             serde_json::json!(["pc", "h5"]),
         );
         let pairs = collect_save_pairs(save.fields, save.nested, &body);
+        assert!(pairs.contains(&("showSkuStock".into(), "0".into())));
         assert!(pairs.contains(&(
             "productRawImageDownloadChannels".to_string(),
             "[\"pc\",\"h5\"]".to_string()

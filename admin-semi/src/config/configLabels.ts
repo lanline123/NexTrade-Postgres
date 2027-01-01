@@ -25,6 +25,7 @@ export const configLabels: Record<string, string> = {
   "specImageMode": "规格图片",
   "showSelledCount": "显示销量",
   "showMarketprice": "显示市场价",
+  "showSkuStock": "显示规格库存",
   "isEnquiry": "是否开启询价功能",
   "bulkPurchase": "商品规格显示批量采购",
   "enableAttributeFilter": "显示筛选信息",

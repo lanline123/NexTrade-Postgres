@@ -536,6 +536,7 @@ const labelMap: Record<string, string> = {
   productCommentEnabled: '开启商品评价',
   anonymousCommentEnabled: '匿名评价',
   showMarketprice: '显示市场价',
+  showSkuStock: '显示规格库存',
   showSelledCount: '显示销量',
   marketPriceRate: '市场价系数',
   snPrefix: '商品编号前缀',

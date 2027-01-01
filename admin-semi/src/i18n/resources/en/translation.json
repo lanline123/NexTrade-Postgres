@@ -1,4 +1,10 @@
 {
+  "显示规格库存": "Show variant stock",
+  "自动模式下，实物商品库存低于 10 件时显示，非实物商品始终显示。": "Auto shows stock below 10 units for physical products and always for other products.",
+  "在移动端购买和加购弹窗中显示所选规格的库存数量。": "Show available stock for the selected variant in mobile purchase and cart dialogs.",
+  "隐藏库存数量，仍提示缺货并限制购买数量。": "Hide quantities while keeping stock warnings and purchase limits.",
+  "始终显示": "Always show",
+  "始终隐藏": "Always hide",
   "使用状态": "Usage status",
   "返回分组": "Back to groups",
   "已绑定订单": "Linked to an order",

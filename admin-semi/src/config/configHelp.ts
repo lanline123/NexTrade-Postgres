@@ -15,6 +15,7 @@ export const configHelp: Record<string, Record<string, string>> = {
     "productEditStockModify": "管控商品编辑页、商品列表页的库存编辑权限；选择否时，仅可通过库存管理 - 库存调整模块变更库存，新增商品不受该规则限制",
     "showSelledCount": "是否在商品详情页显示商品销量",
     "showMarketprice": "是否在商品详情页价格栏目中显示市场价",
+    "showSkuStock": "自动模式下，实物商品库存低于 10 件时显示，非实物商品始终显示。",
     "isEnquiry": "开启后，前台商城会显示询价按钮。 查看示例",
     "bulkPurchase": "商品详情页将同时支持单品采购和批量采购。 查看示例",
     "productCommentEnabled": "关闭后，前台不展示评价入口，用户也无法提交评价。",

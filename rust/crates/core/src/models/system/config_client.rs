@@ -697,6 +697,8 @@ pub struct InitConfigSettingsVO {
     pub show_selled_count: Option<i32>,
     /// 是否显示市场价（`showMarketprice`）
     pub show_marketprice: Option<i32>,
+    /// 移动端规格库存：0 隐藏，1 显示，2 仅实物商品低于 10 件时显示，非实物始终显示。
+    pub show_sku_stock: Option<i32>,
     /// 属性筛选开关（`enableAttributeFilter`）
     pub enable_attribute_filter: Option<i32>,
 
@@ -1326,6 +1328,7 @@ pub fn assemble_base(ctx: &BaseContext) -> serde_json::Map<String, serde_json::V
             DEFAULT_SHOW_SELLED_COUNT,
         )),
     );
+    m.insert("showSkuStock".into(), Value::from(int_or(cfgs, "showSkuStock", 2)));
     m.insert(
         "showMarketprice".into(),
         Value::from(int_or(cfgs, BIZ_SHOW_MARKETPRICE, DEFAULT_SHOW_MARKETPRICE)),

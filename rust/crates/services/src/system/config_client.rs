@@ -792,6 +792,7 @@ pub fn assemble_init_config_settings(configs: &ConfigIndex) -> InitConfigSetting
     vo.commission_withdrawal_description =
         get_str(configs, BIZ_COMMISSION_WITHDRAWAL_DESCRIPTION);
     vo.show_selled_count = get_int(configs, "showSelledCount");
+    vo.show_sku_stock = Some(get_int(configs, "showSkuStock").unwrap_or(2));
     vo.show_marketprice = get_int(configs, "showMarketprice");
     // H5 推荐组件显示条件：缺这两个字段会导致“猜你喜欢”整块被隐藏。
     vo.is_guest_like_goods = Some(get_int(configs, "isGuestLikeGoods").unwrap_or(1));
@@ -918,6 +919,15 @@ mod tests {
         // 未核对的字段保持 None（不编造）
         assert_eq!(vo.amap_web_key, None);
         assert_eq!(vo.map_provider, None);
+    }
+
+    #[test]
+    fn sku_stock_policy_defaults_to_auto_and_preserves_hidden() {
+        for (raw, expected) in [(None, 2), (Some("0"), 0), (Some("1"), 1), (Some("2"), 2)] {
+            let configs = raw.map_or_else(ConfigIndex::new, |v| index(&[("showSkuStock", v)]));
+            let json = serde_json::to_value(assemble_init_config_settings(&configs)).unwrap();
+            assert_eq!(json["showSkuStock"], expected);
+        }
     }
 
     #[test]

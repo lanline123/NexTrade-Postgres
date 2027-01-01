@@ -1315,6 +1315,7 @@ const configPages: Record<string, ConfigPageDef> = {
       specImageMode: '规格图片',
       showSelledCount: '显示销量',
       showMarketprice: '显示市场价',
+      showSkuStock: '显示规格库存',
       isEnquiry: '是否开启询价功能',
       bulkPurchase: '商品规格显示批量采购',
       enableAttributeFilter: '显示筛选信息',
@@ -1330,6 +1331,7 @@ const configPages: Record<string, ConfigPageDef> = {
       bulkPurchase: 'options',
       showSelledCount: 'options',
       showMarketprice: 'options',
+      showSkuStock: 'options',
       isEnquiry: 'options',
       enableAttributeFilter: 'options',
       productCommentEnabled: 'options',
@@ -1366,6 +1368,11 @@ const configPages: Record<string, ConfigPageDef> = {
       showSelledCount: [
         { label: '是', value: 1 },
         { label: '否', value: 0 },
+      ],
+      showSkuStock: [
+        { label: '自动', value: 2 },
+        { label: '始终显示', value: 1 },
+        { label: '始终隐藏', value: 0 },
       ],
       showMarketprice: [
         { label: '是', value: 1 },

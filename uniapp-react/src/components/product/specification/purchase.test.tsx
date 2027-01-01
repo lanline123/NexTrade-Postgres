@@ -12,7 +12,10 @@ vi.mock("@/components/tig/tig-number-box/TigNumberBox", () => ({
     default: ({ value, onChange }: any) => <button onClick={() => onChange(value + 1)}>+</button>
 }));
 vi.mock("@/components/format-price/FormatPrice", () => ({ default: ({ priceData }: any) => <span>¥{priceData}</span> }));
-vi.mock("@/store/config", () => ({ useConfigStore: Object.assign(() => 0, { getState: () => ({}) }) }));
+const config = vi.hoisted(() => ({ showSkuStock: 1, stock: 100 as number | undefined }));
+vi.mock("@/store/config", () => ({
+    useConfigStore: Object.assign((select: (state: typeof config) => unknown) => select(config), { getState: () => config })
+}));
 vi.mock("@/store/cart", () => ({ useCartStore: { getState: () => ({ fetchCartCount: vi.fn() }) } }));
 vi.mock("@/store/region", () => ({ useRegionStore: { getState: () => ({}) } }));
 vi.mock("@/utils", () => ({ staticResource: () => "", isB2B: () => false }));
@@ -31,10 +34,10 @@ vi.mock("@/api/product/product", () => ({
         })) }] },
         skuList: ["黑", "红"].map((color, i) => ({ skuId: i + 10, skuValue: "颜色:" + color, skuStock: 8, skuPrice: i + 1 }))
     }),
-    getProductSkuDetail: async ({ skuId }: any) => ({ price: skuId === 11 ? 2 : 1, stock: 8 })
+    getProductSkuDetail: async ({ skuId }: any) => ({ price: skuId === 11 ? 2 : 1, stock: skuId === 11 ? 8 : config.stock })
 }));
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
+afterEach(() => { config.showSkuStock = 1; config.stock = 100; cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 it.each([false, true])("保留规格、数量并进入对应结算模式，送礼 %s", async gift => {
     const navigate = vi.spyOn(Taro, "navigateTo");
@@ -86,4 +89,44 @@ it("卡密商品按选中的规格和数量加购，不跳到立即结算", asyn
     fireEvent.click(screen.getByText("加入购物车"));
     await waitFor(() => expect(addToCart).toHaveBeenCalledWith(expect.objectContaining({ id: 33, skuId: 11, number: 2, isQuick: 0 })));
     expect(navigate).not.toHaveBeenCalled();
+});
+
+it("开启库存显示后，充足库存和切换规格后的数量都可见", async () => {
+    render(<Specification productId={5} purchaseSheet quickPurchase grouponEnable={false}>打开</Specification>);
+    fireEvent.click(screen.getByText("打开"));
+    await screen.findByText("库存 100 件");
+    fireEvent.click(screen.getByText("红"));
+    await screen.findByText("库存 8 件");
+    expect(screen.queryByText("库存 100 件")).toBeNull();
+});
+
+it.each([5, 33])("关闭库存显示时商品 %s 不展示数量，缺货仍禁止购买", async id => {
+    config.showSkuStock = 0;
+    config.stock = 0;
+    render(<Specification productId={id} purchaseSheet quickPurchase grouponEnable={false}>打开</Specification>);
+    fireEvent.click(screen.getByText("打开"));
+    await screen.findByText("库存不足");
+    expect(document.querySelector(".purchase-stock")).toBeNull();
+    fireEvent.click(screen.getByText("红"));
+    await screen.findByText("¥2");
+    expect(document.querySelector(".purchase-stock")).toBeNull();
+});
+
+it.each([
+    [5, 9, true], [5, 10, false], [5, 100, false], [33, 100, true]
+] as const)("自动策略：商品 %i 库存 %i，显示 %s", async (id, stock, visible) => {
+    config.showSkuStock = 2;
+    config.stock = stock;
+    render(<Specification productId={id} purchaseSheet quickPurchase grouponEnable={false}>打开</Specification>);
+    fireEvent.click(screen.getByText("打开"));
+    await screen.findByText("¥1");
+    expect(Boolean(screen.queryByText(`库存 ${stock} 件`))).toBe(visible);
+});
+
+it("接口没有库存时不展示虚构的零库存", async () => {
+    config.stock = undefined;
+    render(<Specification productId={33} purchaseSheet quickPurchase grouponEnable={false}>打开</Specification>);
+    fireEvent.click(screen.getByText("打开"));
+    await screen.findByText("库存不足");
+    expect(document.querySelector(".purchase-stock")).toBeNull();
 });

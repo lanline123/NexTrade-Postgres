@@ -715,7 +715,15 @@
 }
 
 // 购买弹窗按 750rpx 设计稿排版，底部确认区独立于滚动内容。
+.tig-popup.sku-purchase-popup {
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 25rpx 25rpx 0 0;
+    background: #fff;
+}
+
 .specification.purchase-sheet {
+    border-radius: 25rpx 25rpx 0 0;
     color: #161616;
     background: #fff;
     .purchase-tabs {
@@ -877,7 +885,8 @@
         &.checked {
             color: var(--general);
             border-color: var(--general);
-            background: var(--general-light, #f1faf7);
+            // 以主题色叠加白色，避免默认浅绿色与站点主色不一致。
+            background: linear-gradient(rgba(255,255,255,.91), rgba(255,255,255,.91)), var(--general);
         }
         &.disabled { color: #aaa; opacity: .65; }
     }
@@ -951,7 +960,7 @@
             font-size: 27rpx;
             font-weight: 600;
             border-radius: 100rpx;
-            background: linear-gradient(105deg, rgba(255,255,255,.13), rgba(0,0,0,.06)), var(--general);
+            background: linear-gradient(105deg, rgba(255,190,75,.38), transparent 90%), var(--general);
             color: var(--main-text, #fff);
             .purchase-subtitle { font-size: 21rpx; font-weight: 400; }
         }
