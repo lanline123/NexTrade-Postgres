@@ -815,7 +815,9 @@
     overflow-wrap: anywhere;
   }
 }
-body[theme-mode='dark'] .pw-supply :is(.scTile, .scFind label, .scFind select, .scRate input, .scAction) {
+body[theme-mode='dark']
+  .pw-supply
+  :is(.scTile, .scFind label, .scFind select, .scRate input, .scAction) {
   background: var(--pw-paper);
   border-color: var(--pw-line);
   color: var(--semi-color-text-0);
@@ -827,4 +829,161 @@ body[theme-mode='dark']
 }
 body[theme-mode='dark'] .pw-supply .scTile[aria-pressed='true'] {
   border-color: var(--pw-blue);
+}
+
+.pw-supply .scOrder {
+  min-width: 0;
+  margin-top: 6px;
+}
+.pw-supply .scOrderHead,
+.pw-supply .scInherited,
+.pw-supply .scTrial,
+.pw-supply .scOrderActions,
+.pw-supply .scChain .pe-route {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pw-supply .scOrderHead,
+.pw-supply .scInherited,
+.pw-supply .scTrial {
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--pw-muted);
+}
+.pw-supply .scOrderHead strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+.pw-supply .scChain,
+.pw-supply .scHint {
+  margin-top: 12px;
+  border: 1px solid var(--pw-line);
+  border-radius: 12px;
+}
+.pw-supply .scHint,
+.pw-supply .scInherited {
+  padding: 14px;
+  color: var(--pw-muted);
+  font-size: 13px;
+}
+.pw-supply .scChain .pe-route,
+.pw-supply .scLifted {
+  padding: 13px;
+  gap: 12px;
+  min-height: 70px;
+  min-width: 0;
+}
+.pw-supply .scLifted {
+  display: flex;
+  align-items: center;
+  box-shadow: 0 6px 24px #162b5224;
+  border-radius: 10px;
+  background: var(--pw-paper);
+  border: 1px solid var(--pw-blue);
+}
+.pw-supply .scRank,
+.pw-supply .scKind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--pw-muted);
+  background: var(--semi-color-fill-0);
+  border-radius: 7px;
+  min-width: 54px;
+  padding: 5px;
+  font-size: 12px;
+}
+.pw-supply .scRank[data-main='true'],
+.pw-supply .scKind {
+  color: var(--pw-blue);
+  background: var(--semi-color-primary-light-default);
+}
+.pw-supply .scKind {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.pw-supply .scRouteName {
+  flex: 1;
+  min-width: 0;
+}
+.pw-supply .scRouteValue {
+  text-align: right;
+  min-width: 62px;
+}
+.pw-supply .pe-route :is(b, small) {
+  display: block;
+  color: var(--ink);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pw-supply .pe-route small {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--pw-muted);
+}
+.pw-supply .scOrderActions {
+  gap: 2px;
+  margin-left: auto;
+}
+.pw-supply .scOrderActions button {
+  padding: 6px;
+  color: var(--pw-muted);
+  border-radius: 7px;
+  display: inline-flex;
+}
+.pw-supply .scOrderActions button:hover {
+  background: var(--semi-color-fill-0);
+  color: var(--pw-blue);
+}
+.pw-supply .scOrderActions button:disabled {
+  opacity: 0.3;
+}
+.pw-supply .scTrial {
+  margin-top: 10px;
+  padding: 11px 14px;
+  gap: 7px;
+  border-radius: 10px;
+  background: var(--semi-color-fill-0);
+}
+.pw-supply .scTrial input {
+  padding: 4px;
+  width: 75px;
+  border: 1px solid var(--pw-line);
+  border-radius: 6px;
+  background: var(--pw-paper);
+  color: var(--ink);
+  text-align: center;
+}
+.pw-supply .scTrial strong {
+  color: var(--semi-color-success);
+  overflow-wrap: anywhere;
+}
+.pw-supply .scTrial span {
+  margin-left: auto;
+}
+.pw-supply .scAction {
+  min-width: 88px;
+  white-space: nowrap;
+}
+@container (max-width:670px) {
+  .pw-supply .scChain .pe-route,
+  .pw-supply .scLifted {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px;
+  }
+  .pw-supply .scRouteName {
+    min-width: 110px;
+  }
+  .pw-supply .scKind {
+    display: none;
+  }
+  .pw-supply .scRouteValue {
+    min-width: 50px;
+  }
 }

@@ -12,15 +12,17 @@ const root = path.resolve(__dirname, '..');
  import {createRoot} from 'react-dom/client';
  import './src/styles.css';
  import './src/styles/forms.css';
+ import Products from './src/pages/Products';
  import Editor from './src/components/ProductFormDrawer';
  import * as model from './src/components/productEditorModel';
- import {replaceRoutes} from './src/components/ProductSources';
+ import {appendRoutes} from './src/components/ProductSources';
  import {saveProduct} from './src/components/saveProduct';
  import {buyerDraft} from './src/components/ProductLivePreview';
  import {ruleOf,presaleIssue} from './src/components/PresaleEditor';
- Object.assign(window,{model,saveProduct,replaceRoutes,buyerDraft,ruleOf,presaleIssue});
+ Object.assign(window,{model,saveProduct,appendRoutes,buyerDraft,ruleOf,presaleIssue});
  const app=createRoot(document.getElementById('root'));
  window.show=(productId)=>app.render(<Editor visible productId={productId} categories={[{id:1,name:'数码'}]} brands={[]} onSaved={()=>window.saved=true} onCancel={()=>{}}/>);
+ window.listProducts=()=>app.render(<Products/>);
  window.show();
  `,
     },
@@ -87,6 +89,7 @@ const root = path.resolve(__dirname, '..');
           body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#445599"/></svg>',
         });
       let data = [];
+      if (u.endsWith('/product/product/list')) data = { records: [item], total: 1 };
       if (u.endsWith('/productServices/list'))
         data = [
           {
@@ -158,7 +161,7 @@ const root = path.resolve(__dirname, '..');
         if (u.endsWith('/binding/save'))
           bindings.push({ ...body, id: 1, upstreamStock: 35, upstreamName: '会员本地月卡' });
         if (u.endsWith('/binding/del')) bindings = bindings.filter((b) => b.id !== body.id);
-        if (u.endsWith('/product/batch')) item.productStatus = 1;
+        if (u.endsWith('/product/batch')) item.productStatus = body.type === 'up' ? 1 : 0;
         data = true;
       }
       return r.fulfill({ json: { code: 0, data } });
@@ -272,13 +275,13 @@ const root = path.resolve(__dirname, '..');
         })),
       };
       const a = { id: 13, local: true, name: '测试', stock: 25 };
-      const edits = window.replaceRoutes(v, v.skuRows, a);
+      const edits = window.appendRoutes(v, v.skuRows, a);
       const linked = { ...v, ...edits };
       if (window.model.summary(linked).stock !== 25 || edits.bindings.length !== 2)
         throw Error('shared inventory');
-      const next = window.replaceRoutes(linked, [v.skuRows[0]], { ...a, id: 20, stock: 10 });
-      if (window.model.summary({ ...linked, ...next }).stock !== 35 || next.bindings.length !== 2)
-        throw Error('replacement');
+      const next = window.appendRoutes(linked, [v.skuRows[0]], { ...a, id: 20, stock: 10 });
+      if (window.model.summary({ ...linked, ...next }).stock !== 50 || next.bindings.length !== 3)
+        throw Error('append backup');
       if (
         !validateProduct(v).bindings ||
         !validateProduct({
@@ -454,7 +457,7 @@ const root = path.resolve(__dirname, '..');
     await p
       .locator('.scRow')
       .filter({ hasText: '会员本地月卡' })
-      .getByRole('button', { name: '绑定' })
+      .getByRole('button', { name: '设为主货源' })
       .click();
     await p.locator('.pw-bar').getByText('保存修改').click();
     await p.waitForFunction(() => window.saved);
@@ -464,15 +467,38 @@ const root = path.resolve(__dirname, '..');
     await p.locator('.pw-kind').waitFor();
     await p.evaluate(() => window.show(42));
     await tab('货源与交付');
-    await p.locator('.scRow').getByText('已绑定', { exact: true }).waitFor();
+    await p.locator('.scRow').getByText('已添加', { exact: true }).waitFor();
     await p
       .locator('.scRow')
       .filter({ hasText: '远程会员' })
-      .getByRole('button', { name: '换绑' })
+      .getByRole('button', { name: '加入备用' })
       .click();
-    await p.locator('.semi-modal-footer .semi-button-primary').last().click();
+    const routes = p.locator('.scChain .pe-route');
+    assert.equal(await routes.count(), 2);
+    await p.getByLabel('试算购买件数').fill('40');
+    await p
+      .locator('.scTrial strong')
+      .getByText(/远程会员/)
+      .waitFor();
+    await routes.last().getByTitle('上移').click();
+    assert.match(await routes.first().innerText(), /远程会员/);
+    await routes.first().getByTitle('移除货源').click();
+    assert.equal(await routes.count(), 1);
     await p.getByText('撤销', { exact: true }).first().click();
-    await p.locator('.scRow').getByText('已绑定', { exact: true }).waitFor();
+    assert.equal(await routes.count(), 2);
+    const grips = routes.locator('.pe-grip');
+    await grips
+      .first()
+      .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const a = await grips.first().boundingBox(),
+      b = await grips.last().boundingBox();
+    await p.mouse.move(a.x + 6, a.y + 6);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 6, b.y + 6, { steps: 14 });
+    await p.locator('.scLifted').waitFor();
+    await p.mouse.up();
+    await p.locator('.scChain .pe-route').first().getByText('会员本地月卡').waitFor();
+    assert.equal(await p.locator('.scRow').getByText('已添加', { exact: true }).count(), 2);
     if (process.env.TEST_H5) {
       const f = p.frameLocator('.pw-preview iframe').first();
       await f.getByText('音乐会员', { exact: false }).first().waitFor({ timeout: 10000 });
@@ -489,6 +515,17 @@ const root = path.resolve(__dirname, '..');
         true,
       );
     }
+    await p.setViewportSize({ width: 1440, height: 940 });
+    const routeStart = writes.length;
+    await p.evaluate(() => (window.saved = false));
+    await routes.last().getByTitle('上移').click();
+    await p.locator('.pw-bar').getByText('保存修改').click();
+    await p.waitForFunction(() => window.saved);
+    const routeWrites = writes.slice(routeStart).filter((w) => w.u.endsWith('/binding/save'));
+    assert.equal(routeWrites.length, 2);
+    assert.equal(routeWrites.find((w) => w.body.localGroupId === 13).body.sort, 2);
+    assert.equal(routeWrites.find((w) => w.body.upstreamProductRef === 52).body.sort, 1);
+    assert(!writes.slice(routeStart).some((w) => w.u.endsWith('/binding/del')));
     const saveStart = writes.length;
     await p.evaluate(async () => {
       const v = {
@@ -541,6 +578,18 @@ const root = path.resolve(__dirname, '..');
     assert.equal(paidWrites[0].body.paidContent[1].parts[2].pendingFile, undefined);
     assert(paidWrites[2].body.includes('cd'.repeat(16)));
     assert(paidWrites[1].body.includes('ab'.repeat(16)));
+    await p.setViewportSize({ width: 1440, height: 940 });
+    await p.evaluate(() => window.listProducts());
+    const row = p.locator('tbody tr').filter({ hasText: '付费课' }).first();
+    for (const [label, type, next] of [
+      ['下架', 'down', '上架'],
+      ['上架', 'up', '下架'],
+    ]) {
+      await row.getByRole('button', { name: label, exact: true }).click();
+      await row.getByRole('button', { name: next, exact: true }).waitFor();
+      assert.deepEqual(writes.at(-1).body, { ids: [42], type });
+      assert(writes.at(-1).u.endsWith('/product/product/batch'));
+    }
     assert.deepEqual(errors, []);
     console.log('PASS');
   } finally {

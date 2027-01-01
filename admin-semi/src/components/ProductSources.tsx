@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Check, ChevronRight, Cloud, KeyRound, RefreshCw, Search, Undo2, Warehouse } from 'lucide-react';
+import {
+  Check,
+  ChevronRight,
+  Cloud,
+  KeyRound,
+  RefreshCw,
+  Search,
+  Undo2,
+  Warehouse,
+} from 'lucide-react';
 import { Button, Modal, Pagination, Toast } from '@douyinfe/semi-ui';
 import { apiGet } from '../api';
 import { useI18n } from '../i18n';
@@ -12,6 +21,7 @@ import {
   type UpstreamPickerProduct,
 } from './productEditorModel';
 import { SupplyDialog, withStock } from './ProductSupply';
+import SupplyOrder from './SupplyOrder';
 import './ProductSources.css';
 
 export type Candidate = {
@@ -25,7 +35,8 @@ export type Candidate = {
   disabled: boolean;
   repeat?: boolean;
 };
-const routeId = (b: Binding) => (b.localGroupId ? 'L' + b.localGroupId : 'U' + b.upstreamProductRef);
+const routeId = (b: Binding) =>
+  b.localGroupId ? 'L' + b.localGroupId : 'U' + b.upstreamProductRef;
 const keyOf = (x: Candidate) => (x.local ? 'L' : 'U') + x.id;
 const routes = (v: Fields, key?: string) =>
   (v.bindings as Binding[])
@@ -33,19 +44,15 @@ const routes = (v: Fields, key?: string) =>
     .sort((a, b) => a.sort - b.sort);
 const head = (v: Fields, key?: string) => routes(v, key)[0] || routes(v)[0];
 let serial = 0;
-export function replaceRoutes(v: Fields, targets: Fields[], item?: Candidate) {
+export function appendRoutes(v: Fields, targets: Fields[], item?: Candidate) {
   let bindings: Binding[] = [...v.bindings];
   const skuRows = v.skuRows.map((row: Fields) => ({ ...row }));
   const changes: Fields = { skuRows };
   for (const target of targets) {
     const key = target.key || undefined;
-    const old = routes(v, key)[0];
-    if (item && old && routeId(old) === keyOf(item)) continue;
+    const current = routes(v, key);
+    if (item && current.some((b) => routeId(b) === keyOf(item))) continue;
     const existing = item && bindings.find((b) => b.skuKey === key && routeId(b) === keyOf(item));
-    if (old) {
-      if (old.id) bindings = bindings.map((b) => (b === old ? { ...b, removed: true, changed: true } : b));
-      else bindings = bindings.filter((b) => b !== old);
-    }
     if (key) {
       const row = skuRows.find((r: Fields) => r.key === key);
       row.cardGroupId = 0;
@@ -66,10 +73,11 @@ export function replaceRoutes(v: Fields, targets: Fields[], item?: Candidate) {
       salePrice: price,
       costPriceUsdt: item.cost,
       upstreamStock: item.stock,
-      sort: old?.sort ?? 1,
+      sort: Math.max(0, ...current.map((b) => b.sort)) + 1,
     };
     const next = {
-      ...(existing || bindingFromApi(data, 0)),
+      ...bindingFromApi(data, 0),
+      id: existing?.id,
       ...data,
       _key: existing?._key || 'route-' + ++serial,
       skuKey: key,
@@ -125,13 +133,20 @@ export default function ProductSources({
       pick([requested.key]);
     }
   }, [requested]);
-  const pending = rows.filter((r) => !head(v, r.key || undefined) && !r.cardGroupId && !v.cardGroupId);
+  const pending = rows.filter(
+    (r) => !head(v, r.key || undefined) && !r.cardGroupId && !v.cardGroupId,
+  );
   const keys = ids.filter((k) => !k || rows.some((r) => r.key === k));
   const targets: Fields[] = batch
     ? rows.filter((r) => keys.includes(r.key))
-    : [keys[0] === '' ? base : rows.find((r) => r.key === keys[0]) || pending[0] || rows[0] || base];
+    : [
+        keys[0] === ''
+          ? base
+          : rows.find((r) => r.key === keys[0]) || pending[0] || rows[0] || base,
+      ];
   const one = targets.length === 1 ? targets[0] : undefined;
-  const label = (r: Fields) => (r.key ? r.skuValue || t('未命名规格') : t(multi ? '商品默认' : '默认规格'));
+  const label = (r: Fields) =>
+    r.key ? r.skuValue || t('未命名规格') : t(multi ? '商品默认' : '默认规格');
   const name = (b: Binding) => b.upstreamName || b.displayName;
   const group = (r: Fields) => groups.find((g) => g.groupId === (r.cardGroupId || v.cardGroupId));
   const size = 20;
@@ -243,9 +258,40 @@ export default function ProductSources({
     pick(batch ? (keys.includes(id) ? keys.filter((x) => x !== id) : [...keys, id]) : [id]);
   const legacy =
     targets.some((r) => r.key && v.cardGroupId) || (!one?.key && skus.some((r) => r.cardGroupId));
+  const own = one ? routes(v, one.key || undefined) : [];
+  const inherited = !!one?.key && !own.length && !one.cardGroupId && routes(v).length > 0;
+  const chain = inherited ? routes(v) : own;
+  const apply = (edits: Fields) => {
+    remember({
+      before: {
+        bindings: v.bindings,
+        skuRows: v.skuRows,
+        productStock: v.productStock,
+        cardGroupId: v.cardGroupId,
+      },
+      after: edits.bindings,
+      rows: edits.skuRows,
+    });
+    patch(edits);
+  };
+  function reorder(ordered: Binding[], removed?: Binding) {
+    const bindings = (v.bindings as Binding[])
+      .filter((b) => b !== removed || !!b.id)
+      .map((b) => {
+        if (b === removed) return { ...b, removed: true, changed: true };
+        const index = ordered.indexOf(b);
+        return index >= 0 && b.sort !== index + 1 ? { ...b, sort: index + 1, changed: true } : b;
+      });
+    apply(
+      withStock(v, {
+        bindings,
+        ...(!one?.key && !ordered.length && card ? { productStock: 0 } : {}),
+      }),
+    );
+  }
   function bind(item?: Candidate) {
     if (!targets.length) return;
-    if (legacy && item) {
+    if ((legacy || targets.some((r) => r.cardGroupId)) && item) {
       Toast.warning(t('请先在供货顺序中转换原卡券组'));
       return;
     }
@@ -254,8 +300,7 @@ export default function ProductSources({
       return;
     }
     const actions = targets.filter((r) => {
-      const b = routes(v, r.key || undefined)[0];
-      return !item || !b || routeId(b) !== keyOf(item);
+      return !item || !routes(v, r.key || undefined).some((b) => routeId(b) === keyOf(item));
     });
     if (!actions.length) return;
     if (
@@ -266,25 +311,17 @@ export default function ProductSources({
       return;
     }
     const run = () => {
-      const edits = replaceRoutes(v, actions, item);
-      remember({
-        before: {
-          bindings: v.bindings,
-          skuRows: v.skuRows,
-          productStock: v.productStock,
-          cardGroupId: v.cardGroupId,
-        },
-        after: edits.bindings,
-        rows: edits.skuRows,
-      });
-      patch(edits);
+      apply(appendRoutes(v, actions, item));
       many(false);
       pick([actions[0].key]);
     };
     if (
       !item ||
       actions.length > 1 ||
-      actions.some((r) => head(v, r.key || undefined) || r.cardGroupId || v.cardGroupId)
+      inherited ||
+      (item?.cost != null &&
+        +rate > 0 &&
+        actions.some((r) => Number(r.skuPrice) < Number(item.cost) * Number(rate)))
     )
       Modal.confirm({
         title: t(item ? '确认绑定货源？' : '解除首选货源？'),
@@ -296,7 +333,12 @@ export default function ProductSources({
               ? item.vendor + ' · ' + item.name + ' #' + item.code
               : t('解除后将优先使用备用货源或商品默认货源。')}
             <br />
-            {item && t('保留销售价及其他备用货源，共用货源不会增加实际库存。')}
+            {item &&
+              t(
+                inherited
+                  ? '添加后该规格将独立供货，不再沿用商品默认货源。'
+                  : '已有货源会保留，新货源排在末尾。请确认售价和采购成本。',
+              )}
           </>
         ),
         onOk: run,
@@ -317,7 +359,9 @@ export default function ProductSources({
       >
         <span>
           <b>{label(r)}</b>
-          <em>{r.isInquiry || v.isInquiry ? t('询价') : '¥' + Number(r.skuPrice || 0).toFixed(2)}</em>
+          <em>
+            {r.isInquiry || v.isInquiry ? t('询价') : '¥' + Number(r.skuPrice || 0).toFixed(2)}
+          </em>
           <i>{selected && <Check size={12} />}</i>
         </span>
         <small title={b ? name(b) : old?.groupName}>
@@ -329,11 +373,19 @@ export default function ProductSources({
                 : t('待绑定货源'))}
         </small>
         <strong>
-          {b || old
-            ? t('库存') +
+          {b
+            ? routes(v, b.skuKey).length +
               ' ' +
-              (old?.deliveryType === 'link' ? t('可重复发放') : (b?.upstreamStock ?? old?.unusedCount ?? '—'))
-            : t('从下方选择商品')}
+              t('个货源') +
+              ' · ' +
+              t('库存') +
+              ' ' +
+              Math.max(...routes(v, b.skuKey).map((x) => Number(x.upstreamStock || 0)))
+            : old
+              ? t('库存') +
+                ' ' +
+                (old?.deliveryType === 'link' ? t('可重复发放') : (old?.unusedCount ?? '—'))
+              : t('从下方选择商品')}
         </strong>
       </button>
     );
@@ -395,7 +447,7 @@ export default function ProductSources({
           </button>
         ) : (
           <>
-            {one && (routes(v, one.key || undefined).length > 0 || one.cardGroupId > 0) && (
+            {one && one.cardGroupId > 0 && (
               <button className="scText scRemove" onClick={() => bind()}>
                 {t('解除绑定')}
               </button>
@@ -406,15 +458,28 @@ export default function ProductSources({
           </>
         )}
       </div>
+      {!batch && one && !one.cardGroupId && !v.cardGroupId && (
+        <SupplyOrder
+          key={one.key}
+          rows={chain}
+          inherited={inherited}
+          editDefault={() => pick([''])}
+          change={reorder}
+          repeat={(b) =>
+            !!b.localGroupId &&
+            groups.some((g) => g.groupId === b.localGroupId && g.deliveryType === 'link')
+          }
+        />
+      )}
       <div className="scHead">
         <KeyRound size={18} />
-        <h3>{t('选择货源')}</h3>
+        <h3>{t('货源库')}</h3>
         <button className="scText" onClick={() => refresh(reload + 1)}>
           <RefreshCw size={14} />
           {t('刷新')}
         </button>
         <span className="scTarget">
-          {one ? t('绑定到') + ' ' + label(one) : t('已选') + ' ' + targets.length}
+          {one ? t('添加到') + ' ' + label(one) : t('已选') + ' ' + targets.length}
         </span>
       </div>
       <div className="scFind">
@@ -505,8 +570,7 @@ export default function ProductSources({
         const current =
           targets.length > 0 &&
           targets.every((r) => {
-            const b = head(v, r.key || undefined);
-            return b && routeId(b) === keyOf(x);
+            return routes(v, r.key || undefined).some((b) => routeId(b) === keyOf(x));
           });
         const margin =
           x.cost != null && +rate > 0 && one?.skuPrice && !one.isInquiry && !v.isInquiry
@@ -542,12 +606,14 @@ export default function ProductSources({
             >
               {t(
                 current
-                  ? '已绑定'
+                  ? '已添加'
                   : x.disabled
                     ? '停用'
-                    : one && head(v, one.key || undefined)
-                      ? '换绑'
-                      : '绑定',
+                    : batch
+                      ? '批量添加'
+                      : own.length
+                        ? '加入备用'
+                        : '设为主货源',
               )}
             </button>
           </div>

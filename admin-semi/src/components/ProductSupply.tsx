@@ -183,7 +183,7 @@ export function SourcePicker({ values, patch, close, create = false }: Props & {
 let serial = 0;
 type Binding = UpstreamBindingRow;
 
-function SupplyRow({ row, sortable, children }: { row: Binding; sortable: boolean; children: ReactNode }) {
+export function SupplyRow({ row, sortable, children }: { row: Binding; sortable: boolean; children: ReactNode }) {
   const { t } = useI18n();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row._key, disabled: !sortable, transition: { duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' },
