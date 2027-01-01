@@ -50,7 +50,13 @@ export function Choices({
       {choices.map(([label, desc], i) => {
         const Icon = (choices.length === 3 ? [Layers, Smartphone, Monitor] : [Package, Clock])[i];
         return (
-          <button type="button" role="radio" aria-checked={value === i} key={label} onClick={() => change(i)}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={value === i}
+            key={label}
+            onClick={() => change(i)}
+          >
             <Icon size={20} />
             <span>
               {t(label)}
@@ -196,7 +202,9 @@ export function ServiceLibrary({
               type="button"
               key={x.value}
               aria-pressed={checked}
-              onClick={() => onChange(checked ? value.filter((id) => id !== x.value) : [...value, x.value])}
+              onClick={() =>
+                onChange(checked ? value.filter((id) => id !== x.value) : [...value, x.value])
+              }
             >
               {x.image ? <img src={x.image} alt="" /> : <ServiceIcon label={x.label} />}
               <span>
@@ -209,7 +217,9 @@ export function ServiceLibrary({
         })}
       </div>
       {!results.length && <small>{t(query ? '未找到匹配的服务' : '暂无可选服务')}</small>}
-      <p className="pe-muted">{t('服务说明用于展示承诺。退货与货到付款规则在「销售设置」中单独配置。')}</p>
+      <p className="pe-muted">
+        {t('服务说明用于展示承诺。退货与货到付款规则在「销售设置」中单独配置。')}
+      </p>
     </>
   );
 }
@@ -282,6 +292,19 @@ export function OrderedSelection({
           {t('选择') + t(name)}
         </Button>
       </div>
+      {!value.length && (
+        <button
+          className="pw-select-empty"
+          type="button"
+          onClick={() => {
+            search('');
+            setDraft([]);
+          }}
+        >
+          <Icon size={20} />
+          {t(kind === 'vendor' ? '从供应商名录选择，可多选' : '选择关联文章')}
+        </button>
+      )}
       <Modal
         width="min(620px,95vw)"
         title={t('选择') + t(name) + ' · ' + selected.length}
@@ -324,7 +347,11 @@ export function useRelatedRows(ids: number[]) {
     [ids, rows],
   );
 }
-export function RelatedProducts({ productId, value, onChange }: Selection & { productId?: number }) {
+export function RelatedProducts({
+  productId,
+  value,
+  onChange,
+}: Selection & { productId?: number }) {
   const { t } = useI18n();
   const [show, open] = useState(false);
   const rows = useRelatedRows(value);
@@ -338,6 +365,12 @@ export function RelatedProducts({ productId, value, onChange }: Selection & { pr
           {t('选择商品')}
         </Button>
       </div>
+      {!value.length && (
+        <button className="pw-select-empty" type="button" onClick={() => open(true)}>
+          <Package size={20} />
+          {t('选择关联商品')}
+        </button>
+      )}
       <Rows
         value={value}
         onChange={onChange}
@@ -486,7 +519,11 @@ export function DeliveryArt({ index }: { index: number }) {
   return (
     <svg className="shipArt" aria-hidden="true" viewBox="0 0 104 68" fill="none" stroke="none">
       <ellipse cx="53" cy="57" rx="40" ry="4.4" fill="#4d6d9b" opacity=".105" />
-      <path d="M10 48a17 17 0 0 1 14-18C31 7 65 1 77 25c13-2 21 8 19 23Z" fill={pale} opacity=".69" />
+      <path
+        d="M10 48a17 17 0 0 1 14-18C31 7 65 1 77 25c13-2 21 8 19 23Z"
+        fill={pale}
+        opacity=".69"
+      />
       {index === 0 ? (
         <g>
           <path d="M62 27h13l11 13v12H61Z" fill={base} />

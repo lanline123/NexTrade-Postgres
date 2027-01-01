@@ -246,9 +246,7 @@ function ProductEditor({
   const [moreOpen, toggleMore] = useState(false);
   const [active, setActive] = useState('basic');
   const [expanded, setExpanded] = useState(false);
-  const [detailBusy, setUploading] = useState(false);
   const [chooseGallery, openGallery] = useState(false);
-  const uploading = detailBusy;
   const [visited, setVisited] = useState(new Set(['basic']));
   const activate = (id: string) => {
     setActive(id);
@@ -394,10 +392,6 @@ function ProductEditor({
   const errorCount = Object.keys(errors).length;
   const close = () => {
     if (saving) return;
-    if (uploading) {
-      Toast.info(t('请等待图片上传完成'));
-      return;
-    }
     if (!dirty) return onCancel();
     Modal.confirm({
       title: t(pending ? '还有步骤未完成，确定关闭？' : '放弃未保存的修改？'),
@@ -426,7 +420,7 @@ function ProductEditor({
     });
   };
   const submit = async () => {
-    if (saving || uploading || loading || loadError) return;
+    if (saving || loading || loadError) return;
     if (document.querySelector('.pw-screen[data-paid-busy]'))
       return Toast.info(t('请等待图片读取完成'));
     if (noteDraft !== undefined && noteDraft !== v.remark) {
@@ -598,11 +592,7 @@ function ProductEditor({
           <div className="pe-label">
             {t('商品图片')} <b>*</b> <small>{v.gallery.length} / 9</small>
             {v.gallery.length > 0 && (
-              <Button
-                size="small"
-                theme="borderless"
-                onClick={() => setErase(true)}
-              >
+              <Button size="small" theme="borderless" onClick={() => setErase(true)}>
                 {t('AI智能消除')}
               </Button>
             )}
@@ -1005,7 +995,6 @@ function ProductEditor({
         value={v.productDesc}
         gallery={v.gallery}
         onChange={(html) => set('productDesc', html)}
-        onUploading={setUploading}
       />,
       3,
     ),
@@ -1088,7 +1077,9 @@ function ProductEditor({
           onChange={(ids) => set('productServiceIds', ids)}
         />
       ) : (
-        <div className="pe-empty">{t('从下方选取服务，买家可在详情页查看说明。')}</div>
+        <div className="pe-empty pw-service-empty">
+          {t('从下方选取服务，买家可在详情页查看说明。')}
+        </div>
       ),
       3,
     ),
@@ -1432,9 +1423,10 @@ function ProductEditor({
         <button className="pw-mobile" title={t('商城预览')} onClick={() => setExpanded(true)}>
           <Smartphone size={18} />
         </button>
-        <label className="pe-toggle" hidden={active === 'sales'}>
+        <label className="pe-toggle">
           <Switch
             size="small"
+            aria-label={t('上架状态')}
             checked={!!v.productStatus}
             disabled={saving || !!pending || loading || !!loadError}
             onChange={(checked) => set('productStatus', Number(checked))}
@@ -1444,7 +1436,7 @@ function ProductEditor({
         <Button
           theme="solid"
           icon={<Check size={15} />}
-          disabled={uploading || loading || !!loadError || saving}
+          disabled={loading || !!loadError || saving}
           loading={saving}
           onClick={submit}
         >
@@ -1459,7 +1451,7 @@ function ProductEditor({
           )}
         </Button>
       </header>
-      {(failure || errorCount > 0 || binds || uploading) && (
+      {(failure || errorCount > 0 || binds) && (
         <div className="pw-alert" aria-live="polite">
           {failure ? (
             <div className="pe-error" role="alert">
@@ -1480,8 +1472,6 @@ function ProductEditor({
                 v.productStatus ? '保存时先下架，完成货源绑定后再上架。' : '商品与货源将一并保存。',
               )}
             </span>
-          ) : uploading ? (
-            t('正在上传详情图片…')
           ) : null}
         </div>
       )}

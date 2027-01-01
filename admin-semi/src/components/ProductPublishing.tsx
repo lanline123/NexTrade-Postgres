@@ -103,14 +103,6 @@ export default function ProductPublishing({
         )}
       </div>
       <div className="pw-publish-controls">
-        <label>
-          <Switch
-            size="small"
-            checked={listed}
-            onChange={(value) => patch({ productStatus: Number(value) })}
-          />
-          {t(listed ? '已上架' : '已下架')}
-        </label>
         {!unavailable && (
           <label>
             <Switch

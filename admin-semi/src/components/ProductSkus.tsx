@@ -2,11 +2,11 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, 
 import { SortableContext, useSortable, sortableKeyboardCoordinates, rectSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { SourcePicker, SupplyDialog } from './ProductSupply';
-import ImageUploader from './ImageUploader';
-import { axis, choice, readMatrix, rebuild, type Axis } from './skuMatrix';
-import { IconHandle, IconPlus, IconSearch, IconMore, IconClose, IconGallery, IconChevronDown } from '@douyinfe/semi-icons';
+import GalleryPickerModal from './GalleryPickerModal';
+import { axis, choice, readMatrix, rebuild, type Choice, type Axis } from './skuMatrix';
+import { IconHandle, IconPlus, IconSearch, IconMore, IconClose, IconChevronDown } from '@douyinfe/semi-icons';
 import { useState } from 'react';
-import {Boxes,ClipboardList} from 'lucide-react';
+import {Boxes,ClipboardList,ImagePlus} from 'lucide-react';
 import { Button, Input, InputNumber, Popconfirm, Popover, Radio, RadioGroup, Select, Space, Switch, Toast } from '@douyinfe/semi-ui';
 
 import { useI18n } from '../i18n';
@@ -93,6 +93,23 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply, 
   };
   const editGroup = (group: Axis, edits: Partial<Axis>) =>
     changeGroups(groups.map(g => g === group ? { ...g, ...edits } : g));
+
+  const setChoicePicture = (id: string, url: string) => {
+    patch({ matrix: groups.map(group => group.choices.some(c => c.id === id)
+      ? { ...group, choices: group.choices.map(c => c.id === id
+        ? { ...c, meta: { ...c.meta, attrPic: url, attrPicThumb: url } } : c) }
+      : group) });
+    setPicture('');
+  };
+  const pictureButton = (item: Choice) => {
+    const src = item.meta.attrPicThumb || item.meta.attrPic;
+    const label = t(src ? '更换规格图片' : '添加规格图片') + ' · ' + (item.value || t('规格值'));
+    return <button type="button" className="pe-spec-photo" aria-label={label}
+      title={label + (groups.length > 1 ? ' · ' + t('使用该规格值的组合共用此图') : '')}
+      onClick={() => setPicture(item.id)}>
+      {src ? <img src={src} alt="" /> : <ImagePlus size={16} />}
+    </button>;
+  };
   const move = <T,>(items: T[], index: number, offset: number) => {
     if (index < 0 || index >= items.length) return items;
     const next = [...items];
@@ -122,8 +139,8 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply, 
   const targets = visible.filter(r => r.isEnabled);
   const edits = Object.fromEntries(Object.entries(batch).filter(([, v]) => v !== '' && v != null));
   const grid = {
-    gridTemplateColumns: 'minmax(138px,1.3fr) minmax(88px,1fr) minmax(75px,.85fr) minmax('+(isGift||hasRoutes?'160px':'100px')+',1.2fr) 42px 38px '+(groups.length?'36px':'90px'),
-    minWidth: (isGift||hasRoutes?706:636)+(groups.length?0:54)
+    gridTemplateColumns: (groups.length ? '40px ' : '') + 'minmax(138px,1.3fr) minmax(88px,1fr) minmax(75px,.85fr) minmax('+(isGift||hasRoutes?'160px':'100px')+',1.2fr) 42px 38px '+(groups.length?'36px':'90px'),
+    minWidth: (isGift||hasRoutes?706:636)+(groups.length?50:54)
   };
   const focus = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const append = (g: Axis) => {
@@ -136,6 +153,9 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply, 
   const totals=summary(values);
   const maxPrice=active.reduce((max,row)=>Math.max(max,Number(row.skuPrice)||0),0);
   return <div className="pe-skus" data-multi={skuType===2}>
+    {picture && <GalleryPickerModal visible selectionOnly multiple={false}
+      onCancel={() => setPicture('')}
+      onConfirm={urls => urls[0] && setChoicePicture(picture, urls[0])} />}
     <div className="pw-spec-card">
     <div className="pe-between pe-spec-mode">
       <Space><strong><Boxes size={18}/>{t('价格与库存')}</strong>
@@ -159,7 +179,7 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply, 
             <div className="pe-choices">
               <ChoiceList group={g} reorder={(from,to)=>editGroup(g,{choices:move(g.choices,from,to-from)})}>
               {g.choices.map((item, j) => <SortableChoice key={item.id} id={item.id}>
-                {item.meta.attrPic && <img alt="" src={item.meta.attrPicThumb || item.meta.attrPic} />}
+                {pictureButton(item)}
                 <input id={item.id} aria-label={(g.name || t('规格值')) + ' ' + (j + 1)}
                   style={{ width: Math.min(196, Math.max(50, Array.from(item.value).reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 14 : 9), 8))) }}
                   value={item.value} placeholder={t('规格值')}
@@ -183,7 +203,8 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply, 
                   }}
                   onChange={e => editGroup(g, { choices: g.choices.map(c => c === item ? { ...c, value: e.target.value } : c) })} />
                 <Popover trigger="click" position="bottom" content={<div className="pe-choice-menu">
-                  <Button theme="borderless" icon={<IconGallery />} onClick={() => setPicture(picture === item.id ? '' : item.id)}>{t('规格图片')}</Button>
+                  {(item.meta.attrPic || item.meta.attrPicThumb) && <Button theme="borderless" type="danger"
+                    onClick={() => setChoicePicture(item.id, '')}>{t('移除规格图片')}</Button>}
                   <Button theme="borderless" disabled={!j} onClick={() => editGroup(g, { choices: move(g.choices, j, -1) })}>{t('向前移动')}</Button>
                   <Button theme="borderless" disabled={j === g.choices.length - 1} onClick={() => editGroup(g, { choices: move(g.choices, j, 1) })}>{t('向后移动')}</Button>
                 </div>}>
@@ -196,13 +217,6 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply, 
               </SortableChoice>)}
               </ChoiceList>
               <button type="button" className="pe-add-value" onClick={() => append(g)}><IconPlus size="small" />{t('添加值')}</button>
-              {g.choices.filter(c => c.id === picture).map(item => <div key={item.id} className="pe-picture">
-                <span>{item.value} · {t('规格图片')}</span>
-                <ImageUploader single value={item.meta.attrPic ? [item.meta.attrPic] : []}
-                  onChange={pics => editGroup(g, { choices: g.choices.map(c => c === item ?
-                    { ...c, meta: { ...c.meta, attrPic: pics[0] || '', attrPicThumb: pics[0] || '' } } : c) })} />
-                <Button theme="borderless" size="small" onClick={() => setPicture('')}>{t('收起')}</Button>
-              </div>)}
             </div>
             {groups.length > 1 && <Popover trigger="click" position="bottomRight" content={<div className="pe-choice-menu">
               <Button theme="borderless" disabled={!i} onClick={() => changeGroups(move(groups, i, -1))}>{t('上移规格组')}</Button>
@@ -264,18 +278,19 @@ export default function ProductSkus({ values, patch, giftGroups = [], onSupply, 
       </div>}
       <div className="pe-scroll">
         <div className="pe-sku-line pe-muted" style={grid}>
-          {[(groups.length ? '规格组合 · 点击试选' : '规格值'), '售价 (¥)', '库存', isGift ? '礼品卡组' : hasRoutes ? '货源与交付' : 'SKU编码', '启用', '默认', '更多'].map(k => <span key={k}>{t(k)}</span>)}
+          {[...(groups.length ? ['图片'] : []), (groups.length ? '规格组合 · 点击试选' : '规格值'), '售价 (¥)', '库存', isGift ? '礼品卡组' : hasRoutes ? '货源与交付' : 'SKU编码', '启用', '默认', '更多'].map(k => <span key={k}>{t(k)}</span>)}
         </div>
         {!visible.length && <div className="pe-empty">{t('没有匹配的规格')}<Button theme="borderless" onClick={resetFilter}>{t('清除筛选')}</Button></div>}
         {visible.map(row => {
           const supply = routes(row);
           const choices=groups.map((g,i)=>g.choices.find(c=>c.id===row.choiceIds?.[i]));
-          const pic=choices.find(c=>c?.meta.attrPic)?.meta.attrPic;
+          const pictured = choices.find(c => c?.meta.attrPic || c?.meta.attrPicThumb) || choices[0];
           const linked = values.bindings.some((b: UpstreamBindingRow) => b.skuKey === row.key && !b.removed);
           return <div key={row.key} className="pe-sku" data-disabled={!row.isEnabled}>
             <div className="pe-sku-line" style={grid}>
-              {groups.length ? <button className="pw-sku-trial" aria-pressed={trial===row.key} disabled={!row.isEnabled} onClick={()=>onTrial?.(row.key)}>
-               {pic&&<img src={pic} alt=""/>}<span>{choices.map((c,i)=><span key={groups[i].id}>{c?.value||'—'}</span>)}</span></button> :
+              {groups.length > 0 && (pictured ? pictureButton(pictured) : <span>—</span>)}
+              {groups.length ? <button type="button" className="pw-sku-trial" aria-pressed={trial===row.key} disabled={!row.isEnabled} onClick={()=>onTrial?.(row.key)}>
+               <span>{choices.map((c,i)=><span key={groups[i].id}>{c?.value||'—'}</span>)}</span></button> :
               <Input value={row.skuValue} placeholder={t('如 红色 / 大号')} onChange={skuValue => update(row, { skuValue })} />}
               <InputNumber value={row.skuPrice} min={0} precision={2} disabled={!!row.isInquiry || !!values.isInquiry}
                 onChange={skuPrice => update(row, { skuPrice })} />

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Toast } from '@douyinfe/semi-ui';
+import GalleryPickerModal from './GalleryPickerModal';
+import { Button, Toast } from '@douyinfe/semi-ui';
 import '@wangeditor/editor/dist/css/style.css';
 import { Editor, Toolbar } from '@wangeditor/editor-for-react';
 import { DomEditor, type IDomEditor, type IEditorConfig, type IToolbarConfig } from '@wangeditor/editor';
@@ -13,6 +14,7 @@ interface UploadResult {
 interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
+  selectionOnly?: boolean;
   height?: number;
   placeholder?: string;
 }
@@ -20,23 +22,26 @@ interface RichTextEditorProps {
 export default function RichTextEditor({
   value,
   onChange,
+  selectionOnly = false,
   height = 360,
   placeholder,
 }: RichTextEditorProps) {
   const { t } = useI18n();
+  const [picker,open] = useState(false);
   const resolvedPlaceholder = placeholder ?? t('请输入商品详情...');
   const [editor, setEditor] = useState<IDomEditor | null>(null);
   // 记录最近一次内部 onChange 吐出的 HTML,用于区分"外部灌入"与"内部回流"
   const lastEmittedRef = useRef<string>('');
 
   const toolbarConfig: Partial<IToolbarConfig> = {
-    excludeKeys: ['fullScreen', 'group-video'],
+    excludeKeys: ['fullScreen', 'group-video', ...(selectionOnly ? ['group-image','uploadImage','insertImage'] : [])],
   };
   const editorConfig: Partial<IEditorConfig> = {
     placeholder: resolvedPlaceholder,
     MENU_CONF: {
       uploadImage: {
         async customUpload(file: File, insertFn: (url: string, alt: string, href: string) => void) {
+          if (selectionOnly) return;
           try {
             const result = await apiUpload<UploadResult>(
               '/setting/galleryPic/uploadImg?galleryId=0',
@@ -93,6 +98,20 @@ export default function RichTextEditor({
 
   return (
     <div className="rich-editor">
+      {selectionOnly && <Button theme="borderless" disabled={!editor} onClick={() => open(true)}>{t('素材中心')}</Button>}
+      {picker && <GalleryPickerModal visible selectionOnly multiple onCancel={()=>open(false)}
+        onConfirm={urls=>{
+          open(false);
+          if (!editor || editor.isDestroyed) return;
+          editor.restoreSelection();
+          if (!editor.selection) editor.focus(true);
+          const html = urls.map(src=>{
+            const img = document.createElement('img');
+            img.src = src;
+            return '<p>'+img.outerHTML+'</p>';
+          }).join('');
+          editor.dangerouslyInsertHtml(html);
+        }} />}
       <Toolbar
         editor={editor}
         defaultConfig={toolbarConfig}

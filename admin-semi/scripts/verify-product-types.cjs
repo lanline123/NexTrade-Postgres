@@ -89,6 +89,8 @@ const root = path.resolve(__dirname, '..');
           body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#445599"/></svg>',
         });
       let data = [];
+      if (u.endsWith('/setting/galleryPic/list'))
+        data = { records: [{ picId: 7, picName: '月卡封面', picUrl: 'a.png' }], total: 1 };
       if (u.endsWith('/product/product/list')) data = { records: [item], total: 1 };
       if (u.endsWith('/productServices/list'))
         data = [
@@ -236,6 +238,15 @@ const root = path.resolve(__dirname, '..');
       });
       if (productPayload(reload).paidContent[1].scope[0] !== 'sku-92')
         throw Error('SKU round trip');
+      const pictured = fromDetail({
+        ...restrictedData,
+        productList: [{ ...restrictedData.productList[0], skuValue: '月卡',
+          skuData: [{ name: '时长', value: '月卡' }] }],
+      });
+      pictured.matrix[0].choices[0].meta = { attrPic: 'large.png', attrPicThumb: 'small.png' };
+      const savedPicture = fromDetail(productPayload(pictured)).matrix[0].choices[0].meta;
+      if (savedPicture.attrPic !== 'large.png' || savedPicture.attrPicThumb !== 'small.png')
+        throw Error('规格图保存回读失败');
       const tests = [];
       for (let i = 1; i <= 8; i++) {
         const v = {
@@ -390,7 +401,24 @@ const root = path.resolve(__dirname, '..');
       await p.getByText('查看买家弹层', { exact: true }).click();
       await frame.locator('.product-service-close').first().click();
     }
+    await tab('销售设置');
+    await p.locator('.pw-bar .pe-toggle').waitFor();
+    assert.equal(await p.locator('.pw-publish-controls label').count(), 1);
     await tab('商品详情');
+    assert.equal(await p.locator('.pw-story input[type=file]').count(), 0);
+    await p.locator('.pw-assets .pw-asset-grid button').last().click();
+    await p.locator('.pw-paper article > img[src="a.png"]').waitFor();
+    await p.locator('.pw-undo').click();
+    await p.locator('.pw-paper article > img').waitFor({state:'detached'});
+    await p.locator('.pw-story-mode').getByText('富文本').click();
+    await p.locator('.pw-story .rich-editor').getByText('素材中心').click();
+    await p.locator('.gp-item').first().dblclick();
+    await p.locator('.rich-editor [contenteditable=true] img').first().waitFor();
+    await p.locator('.pw-story-mode').getByText('极简').click();
+    await p.locator('.pw-paper article > img').first().waitFor();
+    await p.locator('.pw-paper article > img').first().click();
+    await p.locator('.pw-paper article button[title="移除"]').first().click();
+
     await p.getByRole('button', { name: '添加文字', exact: true }).click();
     await p.locator('.pw-writing textarea').fill('示例正文');
     await p.getByText('缩略排序', { exact: true }).click();
@@ -431,6 +459,21 @@ const root = path.resolve(__dirname, '..');
         await p.getByText('会员本地月卡', { exact: true }).first().waitFor();
         await tab('价格与库存');
         await p.locator('.pe-spec-mode').getByText('多规格', { exact: true }).click();
+        const tile = p.locator('.pe-choice .pe-spec-photo').first();
+        const cover = p.locator('.pe-sku-line > .pe-spec-photo:first-child').first();
+        await tile.click();
+        await p.locator('.gp-item').first().waitFor();
+        assert.equal(await p.locator('[role=dialog]:has(.gp-footer) input[type=file]').count(), 0);
+        await p.locator('.gp-item').first().dblclick();
+        await cover.locator('img[src="a.png"]').waitFor();
+        await tile.locator('img[src="a.png"]').waitFor();
+        await cover.click();
+        await p.locator('.gp-footer').getByText('取消').click();
+        await p.locator('.gp-footer').waitFor({ state: 'hidden' });
+        await p.getByLabel('规格值设置').first().click();
+        await p.getByText('移除规格图片', { exact: true }).click();
+        await cover.locator('img').waitFor({ state: 'detached' });
+        await p.keyboard.press('Escape');
         await p.locator('.pe-route-add').first().click();
         await p
           .locator('.pw-bar nav [aria-current=page]')

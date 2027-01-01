@@ -1,8 +1,8 @@
 import { useRef, useState, useMemo, useEffect } from 'react';
-import { Button, Toast } from '@douyinfe/semi-ui';
+import { Button } from '@douyinfe/semi-ui';
 import {
   Images,
-  Upload,
+  ImagePlus,
   Type,
   ArrowUp,
   ArrowDown,
@@ -22,8 +22,7 @@ import { micromark } from 'micromark';
 import DOMPurify from 'dompurify';
 import TurndownService from 'turndown';
 import { useI18n } from '../i18n';
-import { isDemo } from '../api';
-import { uploadGalleryFile } from './galleryUpload';
+import { apiGet } from '../api';
 import GalleryPickerModal from './GalleryPickerModal';
 import RichTextEditor from './RichTextEditor';
 
@@ -97,16 +96,14 @@ type Props = {
   gallery: string[];
   onChange: (html: string) => void;
   onFocusBlock: (index: number) => void;
-  onUploading: (busy: boolean) => void;
 };
-export default function ProductStory({ value, gallery, onChange, onUploading, onFocusBlock }: Props) {
+export default function ProductStory({ value, gallery, onChange, onFocusBlock }: Props) {
   const { t } = useI18n();
   const [blocks, setBlocks] = useState(() => parse(value));
-  const [rich, setRich] = useState(false),
-    [busy, setBusy] = useState(false);
+  const [rich, setRich] = useState(false);
   const [picker, open] = useState<{ index: number; replace: boolean }>();
   const [selected, select] = useState(blocks.length ? 0 : -1);
-  const [assets, setAssets] = useState(false),
+  const [assets, setAssets] = useState(true),
     [hidden, hide] = useState(false),
     [overview, grid] = useState(false),
     [zen, expand] = useState(false);
@@ -119,7 +116,11 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
           n +
           (b.src
             ? 0
-            : (b.text ?? new DOMParser().parseFromString(b.html, 'text/html').body.textContent ?? '').length),
+            : (
+                b.text ??
+                new DOMParser().parseFromString(b.html, 'text/html').body.textContent ??
+                ''
+              ).length),
         0,
       ),
     [blocks],
@@ -137,7 +138,7 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
     return () => document.removeEventListener('keydown', esc, true);
   }, [zen]);
   function mode(next: boolean) {
-    if (rich === next || busy) return;
+    if (rich === next) return;
     if (rich) {
       setBlocks(parse(value));
       setPast([]);
@@ -150,8 +151,7 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
   }
   const [past, setPast] = useState<Block[][]>([]),
     [future, setFuture] = useState<Block[][]>([]);
-  const file = useRef<HTMLInputElement>(null),
-    canvas = useRef<HTMLDivElement>(null),
+  const canvas = useRef<HTMLDivElement>(null),
     drag = useRef(-1);
   const lastTyped = useRef({ id: 0, time: 0 });
   function show(next: Block[], index: number) {
@@ -186,7 +186,7 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
     });
   }
   function insert(items: Block[], index = blocks.length, replace = false) {
-    if (!items.length || busy) return;
+    if (!items.length) return;
     grid(false);
     const next = [...blocks];
     next.splice(index, replace ? 1 : 0, ...items);
@@ -194,52 +194,17 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
     focus(index);
   }
   function move(i: number, to: number) {
-    if (i < 0 || to < 0 || to >= blocks.length || i === to || busy) return;
+    if (i < 0 || to < 0 || to >= blocks.length || i === to) return;
     const next = [...blocks];
     next.splice(to, 0, ...next.splice(i, 1));
     change(next, to);
     focus(to);
   }
-  async function upload(files: FileList | null) {
-    if (!files?.length || busy) return;
-    if (isDemo()) {
-      Toast.warning(t('演示模式不支持上传'));
-      return;
-    }
-    const list = Array.from(files)
-      .filter((f) => /^image\/(png|jpeg|webp|gif|avif)$/.test(f.type))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-    if (list.length !== files.length) Toast.warning(t('已跳过不支持的文件'));
-    setBusy(true);
-    onUploading(true);
-    const added: Block[] = [];
-    try {
-      for (const f of list) {
-        try {
-          const src = await uploadGalleryFile(f, false);
-          if (!src) throw new Error();
-          added.push(picture(src));
-        } catch {
-          Toast.error(f.name + ' · ' + t('上传失败'));
-        }
-      }
-      if (added.length) {
-        change([...blocks, ...added], blocks.length);
-        focus(blocks.length);
-      }
-    } finally {
-      setBusy(false);
-      onUploading(false);
-    }
-  }
   return (
     <div
       className={'pw-story' + (zen ? ' pw-focus' : '')}
       onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        if (!rich) void upload(e.dataTransfer.files);
-      }}
+      onDrop={(e) => e.preventDefault()}
     >
       <div className="pw-story-mode">
         <small>
@@ -248,13 +213,7 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
         </small>
         <div>
           {['极简', '富文本'].map((m, i) => (
-            <button
-              type="button"
-              disabled={busy}
-              key={m}
-              aria-pressed={rich === !!i}
-              onClick={() => mode(!!i)}
-            >
+            <button type="button" key={m} aria-pressed={rich === !!i} onClick={() => mode(!!i)}>
               {t(m)}
             </button>
           ))}
@@ -272,28 +231,12 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
             <Button
               theme="light"
               icon={<Images size={15} />}
-              disabled={busy}
               onClick={() => open({ index: blocks.length, replace: false })}
             >
               {t('素材中心')}
             </Button>
-            <input
-              hidden
-              ref={file}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
-              multiple
-              onChange={(e) => {
-                void upload(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            <Button icon={<Upload size={15} />} loading={busy} onClick={() => file.current?.click()}>
-              {t('批量上传')}
-            </Button>
             <Button
               theme="borderless"
-              disabled={busy}
               icon={overview ? <GalleryVerticalEnd size={15} /> : <LayoutGrid size={15} />}
               onClick={() => {
                 grid(!overview);
@@ -306,12 +249,11 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
               theme="borderless"
               aria-label={t('添加文字')}
               icon={<Type size={15} />}
-              disabled={busy}
               onClick={() => insert([textBlock('')])}
             ></Button>
             <Button
               theme="borderless"
-              disabled={busy || !past.length}
+              disabled={!past.length}
               className="pw-undo"
               aria-label={t('撤销')}
               icon={<Undo2 size={16} />}
@@ -319,7 +261,7 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
             />
             <Button
               theme="borderless"
-              disabled={busy || !future.length}
+              disabled={!future.length}
               aria-label={t('重做')}
               icon={<Redo2 size={16} />}
               onClick={() => restore(false)}
@@ -334,11 +276,12 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
         />
       </div>
       {rich ? (
-        <RichTextEditor height={440} value={value} onChange={onChange} />
+        <RichTextEditor selectionOnly height={440} value={value} onChange={onChange} />
       ) : (
         <div
-          className={'pw-studio' + (hidden ? ' pw-no-shelf' : '') + (overview ? ' pw-overview' : '')}
-          ref={(el) => el?.toggleAttribute('inert', busy)}
+          className={
+            'pw-studio' + (hidden ? ' pw-no-shelf' : '') + (overview ? ' pw-overview' : '')
+          }
         >
           <aside hidden={hidden}>
             <div className="pw-shelf-tabs">
@@ -374,20 +317,13 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
                 </button>
               ))}
             {assets && (
-              <>
-                <button onClick={() => open({ index: blocks.length, replace: false })}>
-                  <Images size={15} />
-                  {t('素材中心')}
-                </button>
-                <b>{t('商品主图')}</b>
-                {gallery.map((url, i) => (
-                  <button key={i} title={t('加入详情')} onClick={() => insert([picture(url)])}>
-                    <img src={url} alt="" />
-                    <Plus size={14} />
-                  </button>
-                ))}
-              </>
+              <StoryAssets
+                gallery={gallery}
+                add={(src) => insert([picture(src)])}
+                browse={() => open({ index: blocks.length, replace: false })}
+              />
             )}
+            {!assets && !blocks.length && <small>{t('添加图片后可拖动排序')}</small>}
           </aside>
           <div className="pw-paper" ref={canvas}>
             {blocks.map((b, i) => (
@@ -448,7 +384,8 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
                       <img src={b.src} alt="" />
                     ) : (
                       <span>
-                        {b.text ?? new DOMParser().parseFromString(b.html, 'text/html').body.textContent}
+                        {b.text ??
+                          new DOMParser().parseFromString(b.html, 'text/html').body.textContent}
                       </span>
                     )}
                     <small>{i + 1}</small>
@@ -507,14 +444,23 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
                       <ArrowDown size={15} />
                     </button>
                     {b.src && (
-                      <button title={t('替换图片')} onClick={() => open({ index: i, replace: true })}>
+                      <button
+                        title={t('替换图片')}
+                        onClick={() => open({ index: i, replace: true })}
+                      >
                         <Replace size={15} />
                       </button>
                     )}
-                    <button title={t('下方插图')} onClick={() => open({ index: i + 1, replace: false })}>
+                    <button
+                      title={t('下方插图')}
+                      onClick={() => open({ index: i + 1, replace: false })}
+                    >
                       <Images size={15} />
                     </button>
-                    <button title={t('下方插入文字')} onClick={() => insert([textBlock('')], i + 1)}>
+                    <button
+                      title={t('下方插入文字')}
+                      onClick={() => insert([textBlock('')], i + 1)}
+                    >
                       <Type size={15} />
                     </button>
                     <button
@@ -532,10 +478,13 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
                 )}
               </article>
             ))}
-            <button className="pw-add" onClick={() => open({ index: blocks.length, replace: false })}>
-              <Images size={26} />
+            <button
+              className="pw-add"
+              onClick={() => open({ index: blocks.length, replace: false })}
+            >
+              <ImagePlus size={24} />
               <b>{t(blocks.length ? '继续添加图片' : '从素材中心选择详情长图')}</b>
-              <small>{t('可多选，也可以拖入本地图片，按文件名自然排序')}</small>
+              <small>{t('支持多选，长图按选择顺序无缝排列')}</small>
             </button>
           </div>
         </div>
@@ -543,6 +492,7 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
       {picker && (
         <GalleryPickerModal
           visible
+          selectionOnly
           multiple={!picker.replace}
           limit={picker.replace ? 1 : 200}
           onCancel={() => open(undefined)}
@@ -552,6 +502,76 @@ export default function ProductStory({ value, gallery, onChange, onUploading, on
           }}
         />
       )}
+    </div>
+  );
+}
+
+type StoryImage = { picUrl?: string; picThumb?: string; picName?: string };
+function StoryAssets({
+  gallery,
+  add,
+  browse,
+}: {
+  gallery: string[];
+  add: (src: string) => void;
+  browse: () => void;
+}) {
+  const { t } = useI18n();
+  const [images, setImages] = useState<StoryImage[]>([]);
+  useEffect(() => {
+    let live = true;
+    apiGet<{
+      galleryPicPage?: { records: StoryImage[] };
+      records?: StoryImage[];
+      list?: StoryImage[];
+    }>('/setting/galleryPic/list', { page: 1, size: 12, sortOrder: 'desc' })
+      .then((data) => {
+        if (live) setImages(data?.galleryPicPage?.records ?? data?.records ?? data?.list ?? []);
+      })
+      .catch(() => {
+        if (live) setImages([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const tiles = (list: StoryImage[]) => (
+    <div className="pw-asset-grid">
+      {list.map(({ picUrl, picThumb, picName }, i) => {
+        const src = picUrl || picThumb;
+        return (
+          src && (
+            <button
+              type="button"
+              key={src + i}
+              title={t('加入详情') + ' · ' + (picName || i + 1)}
+              onClick={() => add(src)}
+            >
+              <img
+                loading="lazy"
+                src={picThumb || src}
+                alt={picName || t('图片') + ' ' + (i + 1)}
+              />
+              <Plus size={17} />
+            </button>
+          )
+        );
+      })}
+    </div>
+  );
+  return (
+    <div className="pw-assets">
+      <b>
+        {t('商品图片')} <span>{gallery.length}</span>
+      </b>
+      {tiles(gallery.map((picUrl) => ({ picUrl })))}
+      <button className="pw-browse" onClick={browse}>
+        {t('素材中心')} <Images size={14} />
+      </button>
+      {tiles(images)}
+      <button className="pw-browse" onClick={browse}>
+        {t('选择更多素材')}
+      </button>
     </div>
   );
 }
