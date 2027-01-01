@@ -937,6 +937,7 @@ pub static SUPPLEMENTAL_PERMISSIONS: &[(&str, &str, &[&str])] = &[
     ("POST", "/adminapi/pos/user/userAddressCreate", &["userManage"]),
     ("POST", "/adminapi/print/print/hasEnabled", &["posReceiptPrint", "posReceiptPrintUpdateManage"]),
     ("POST", "/adminapi/print/printConfig/print", &["printConfigManage"]),
+    ("POST", "/adminapi/product/eCard/batchCreate", &["eCardManage"]),
     ("POST", "/adminapi/product/feed/create", &["feedManage"]),
     ("POST", "/adminapi/product/feed/del", &["feedManage"]),
     ("POST", "/adminapi/product/feed/priceOverride/del", &["feedManage"]),

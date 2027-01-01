@@ -96,6 +96,32 @@ impl ECardService {
 
     // ————————————————————— 写操作 —————————————————————
 
+    /// 批量粘贴与单张创建使用相同的卡号范围，失败下标按原始输入计算。
+    pub async fn import_pasted(
+        &self,
+        group_id: i32,
+        cards: Vec<(String, String)>,
+    ) -> Result<Vec<usize>> {
+        if cards.is_empty() || cards.len() > 500 {
+            return Err(Error::Validation("每批请提交 1 至 500 张卡券".into()));
+        }
+        self.repos.catalog.e_card_group.require_code_group(group_id).await?;
+        let (valid, mut failed) = prepare_pasted(&cards);
+        if !valid.is_empty() {
+            let numbers: Vec<_> = valid.iter().map(|&i| cards[i].0.as_str()).collect();
+            let passwords: Vec<_> = valid.iter().map(|&i| cards[i].1.as_str()).collect();
+            let inserted = self.repos.catalog.e_card
+                .insert_new_cards(group_id, &numbers, &passwords, now_seconds() as i32).await?;
+            failed.extend(valid.into_iter().filter(|&i| !inserted.contains(&cards[i].0)));
+            if !inserted.is_empty() {
+                super::upstream_source::UpstreamSourceService::new(self.repos.clone())
+                    .refresh_local_group(group_id).await;
+            }
+        }
+        failed.sort_unstable();
+        Ok(failed)
+    }
+
     /// 创建电子卡券（对应 Java `ECardServiceImpl#create`），返回自增主键。
     ///
     /// Java 控制器返回 `void`；本实现返回主键便于日志/调试（路由层丢弃）。
@@ -246,6 +272,26 @@ struct ValidatedCardSave {
     card_number: String,
     card_pwd: String,
     group_id: i32,
+}
+
+fn prepare_pasted(cards: &[(String, String)]) -> (Vec<usize>, Vec<usize>) {
+    let mut seen = std::collections::HashSet::new();
+    (0..cards.len()).partition(|&i| {
+        let (number, pwd) = &cards[i];
+        [number, pwd].iter().all(|v| {
+            !v.trim().is_empty() && !v.contains('\0') && v.chars().count() <= FIELD_MAX_CHARS
+        }) && seen.insert(number)
+    })
+}
+
+#[test]
+fn paste_keeps_first_valid_number_and_original_indices() {
+    let cards = vec![
+        ("A".into(), "".into()), ("A".into(), "ok".into()),
+        ("A".into(), "again".into()), ("B".into(), "密".repeat(256)),
+        ("C".into(), "密".repeat(255)), ("D".into(), "x\0".into()),
+    ];
+    assert_eq!(prepare_pasted(&cards), (vec![1, 4], vec![0, 2, 3, 5]));
 }
 
 /// 校验 `ECardSaveParam` 的三个必填字段（Java `@Validated` 注解语义）。

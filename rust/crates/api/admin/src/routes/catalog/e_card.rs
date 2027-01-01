@@ -1,12 +1,13 @@
 //! 管理端电子卡券路由。
 //! 对应原 Java `com.nextrade.adminapi.controller.product.ECardController`
-//! （`@RequestMapping("/adminapi/product/eCard")`，7 个端点）。
+//! （`@RequestMapping("/adminapi/product/eCard")`，8 个端点）。
 //!
 //! | 本模块路由 | 原 Java | 权限 |
 //! |-----------|--------|------|
 //! | `GET  /adminapi/product/eCard/list` | `list` | `eCardManage` |
 //! | `GET  /adminapi/product/eCard/detail` | `detail` | `eCardManage` |
 //! | `POST /adminapi/product/eCard/create` | `create` | `eCardManage` |
+//! | `POST /adminapi/product/eCard/batchCreate` | `batchCreate` | `eCardManage` |
 //! | `POST /adminapi/product/eCard/update` | `update` | `eCardManage` |
 //! | `POST /adminapi/product/eCard/del` | `del` | `eCardManage` |
 //! | `POST /adminapi/product/eCard/updateField` | `updateField` | `eCardManage` |
@@ -41,13 +42,14 @@ use nextrade_security::web::{ok, ApiResult};
 
 use crate::AdminState;
 
-/// 电子卡券域全部 7 条路由（去掉 `/adminapi` 前缀后的路径 + 原 Java 方法名）。
+/// 电子卡券域全部 8 条路由（去掉 `/adminapi` 前缀后的路径 + 原 Java 方法名）。
 ///
 /// 顺序与原 Java `ECardController` 一致；`implemented_routes()` 唯一来源。
-const ROUTE_TABLE: [(&str, &str, &str); 7] = [
+const ROUTE_TABLE: [(&str, &str, &str); 8] = [
     ("GET", "/product/eCard/list", "ECardController.list"),
     ("GET", "/product/eCard/detail", "ECardController.detail"),
     ("POST", "/product/eCard/create", "ECardController.create"),
+    ("POST", "/product/eCard/batchCreate", "ECardController.batchCreate"),
     ("POST", "/product/eCard/update", "ECardController.update"),
     ("POST", "/product/eCard/del", "ECardController.del"),
     (
@@ -65,6 +67,7 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/product/eCard/list", get(e_card_list))
         .route("/product/eCard/detail", get(e_card_detail))
         .route("/product/eCard/create", post(e_card_create))
+        .route("/product/eCard/batchCreate", post(e_card_batch_create))
         .route("/product/eCard/update", post(e_card_update))
         .route("/product/eCard/del", post(e_card_del))
         .route("/product/eCard/updateField", post(e_card_update_field))
@@ -120,6 +123,29 @@ async fn e_card_create(
     ok(())
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PasteImport {
+    group_id: i32,
+    cards: Vec<PasteCard>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PasteCard {
+    card_number: String,
+    card_pwd: String,
+}
+
+/// 返回未导入项在本批中的下标，不回传卡密。
+async fn e_card_batch_create(
+    State(state): State<AdminState>,
+    Json(input): Json<PasteImport>,
+) -> ApiResult<Vec<usize>> {
+    let cards = input.cards.into_iter().map(|c| (c.card_number, c.card_pwd)).collect();
+    ok(state.catalog.e_card.import_pasted(input.group_id, cards).await?)
+}
+
 /// `POST /adminapi/product/eCard/update`：更新电子卡券（Java 返回 void）。
 async fn e_card_update(
     State(state): State<AdminState>,
@@ -162,16 +188,17 @@ mod tests {
     use super::*;
 
     /// `implemented_routes()` 必须与 Java 契约逐字符一致：
-    /// 7 条、`/adminapi` 前缀、`eCard` 驼峰大小写敏感、`updateField` 不能写错。
+    /// 8 条、`/adminapi` 前缀、`eCard` 驼峰大小写敏感、`updateField` 不能写错。
     #[test]
     fn implemented_routes_match_java_contract() {
         let docs = implemented_routes();
-        assert_eq!(docs.len(), 7, "契约中 e_card 域共 7 条接口");
+        assert_eq!(docs.len(), 8, "契约中 e_card 域共 8 条接口");
 
         let expected = [
             ("GET", "/adminapi/product/eCard/list"),
             ("GET", "/adminapi/product/eCard/detail"),
             ("POST", "/adminapi/product/eCard/create"),
+            ("POST", "/adminapi/product/eCard/batchCreate"),
             ("POST", "/adminapi/product/eCard/update"),
             ("POST", "/adminapi/product/eCard/del"),
             ("POST", "/adminapi/product/eCard/updateField"),
@@ -200,6 +227,7 @@ mod tests {
             "/product/eCard/list",
             "/product/eCard/detail",
             "/product/eCard/create",
+            "/product/eCard/batchCreate",
             "/product/eCard/update",
             "/product/eCard/del",
             "/product/eCard/updateField",

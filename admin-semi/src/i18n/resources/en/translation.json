@@ -7,6 +7,8 @@
   "请填写卡券名称和密码": "Enter the card name and password",
   "文件导入": "Upload file",
   "搜索卡券名称": "Search card names",
+  "其中 {count} 条卡号已存在或内容无效。": "{count} entries have existing card numbers or invalid content.",
+  "正在批量导入，共 {count} 条": "Importing {count} cards in batches",
   "已导入 {count} 条，请核对剩余内容。": "Imported {count} rows. Check the remaining entries. ",
   "已复制卡券名称和密码": "Card name and password copied",
   "启用分组": "Enable group",

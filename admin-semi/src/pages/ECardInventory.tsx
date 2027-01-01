@@ -136,20 +136,37 @@ function CardImport({ group, onClose, onChanged }: { group: Group; onClose: () =
     try {
       if (paste) {
         const failed = rows.filter(row => row.error);
+        let rejectedCount = 0;
         let imported = 0;
-        for (const [index, row] of valid.entries()) {
+        let requestError = '';
+        for (let offset = 0; offset < valid.length; offset += 500) {
+          const batch = valid.slice(offset, offset + 500);
           try {
-            const ok = await apiPost('/product/eCard/create', {
-              groupId: group.groupId, cardNumber: row.name, cardPwd: row.pwd, isUse: 0,
+            const rejected = await apiPost<number[]>('/product/eCard/batchCreate', {
+              groupId: group.groupId,
+              cards: batch.map(row => ({ cardNumber: row.name, cardPwd: row.pwd })),
             });
-            if (ok === false) failed.push(row);
-            else imported++;
-          } catch { failed.push(row); }
-          setDone(index + 1);
+            if (!Array.isArray(rejected) || rejected.some(i => !Number.isInteger(i) || i < 0 || i >= batch.length)) {
+              throw new Error(t('导入失败'));
+            }
+            const skipped = new Set(rejected);
+            failed.push(...batch.filter((_, i) => skipped.has(i)));
+            rejectedCount += skipped.size;
+            imported += batch.length - skipped.size;
+            setDone(offset + batch.length);
+          } catch (e) {
+            for (let i = offset; i < valid.length; i++) failed.push(valid[i]);
+            requestError = e instanceof Error ? e.message : t('导入失败');
+            break;
+          }
         }
         if (failed.length) {
           setText(failed.sort((a, b) => a.lineNo - b.lineNo).map(row => row.raw).join('\n'));
-          setError(t('已导入 {count} 条，请核对剩余内容。', { count: imported }));
+          setError([
+            t('已导入 {count} 条，请核对剩余内容。', { count: imported }),
+            rejectedCount ? t('其中 {count} 条卡号已存在或内容无效。', { count: rejectedCount }) : '',
+            requestError,
+          ].filter(Boolean).join(' '));
           setReveal(false);
           if (imported) onChanged();
           return;
@@ -195,7 +212,10 @@ function CardImport({ group, onClose, onChanged }: { group: Group; onClose: () =
               </tr>)}</tbody>
             </table>
           </div>
-          <small aria-live="polite">{busy ? done + ' / ' + valid.length :
+          <small aria-live="polite">{busy ? <>
+            {t('正在批量导入，共 {count} 条', { count: valid.length })}
+            {valid.length > 500 && ` (${done} / ${valid.length})`}
+          </> :
             t('可导入 {valid} 条，自动补齐 {auto} 条，跳过空行 {empty} 条，异常 {invalid} 条', {
               valid: valid.length, auto: valid.filter(row => row.auto).length, empty: emptyCount, invalid: rows.length - valid.length,
             })}</small>

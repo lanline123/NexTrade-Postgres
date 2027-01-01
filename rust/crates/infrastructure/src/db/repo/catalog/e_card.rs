@@ -119,6 +119,33 @@ impl ECardRepository {
             .map_err(map_err)
     }
 
+    /// 旧库没有卡号唯一索引。用事务级锁串行化粘贴批次，锁后再读取最新卡号。
+    pub async fn insert_new_cards(
+        &self,
+        group_id: i32,
+        numbers: &[&str],
+        passwords: &[&str],
+        now: i32,
+    ) -> Result<std::collections::HashSet<String>> {
+        let mut tx = self.pool.begin().await.map_err(map_err)?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtext('e_card.paste')::bigint)")
+            .execute(&mut *tx).await.map_err(map_err)?;
+        let inserted = sqlx::query_scalar::<_, String>(
+            "INSERT INTO e_card (group_id, card_number, card_pwd, is_use, add_time, up_time)
+             SELECT $1, src.num, src.pwd, 0, $4, $4
+             FROM unnest($2::text[], $3::text[]) WITH ORDINALITY AS src(num, pwd, pos)
+             WHERE NOT EXISTS (SELECT 1 FROM e_card e WHERE e.card_number = src.num)
+             ORDER BY src.pos ON CONFLICT DO NOTHING RETURNING card_number",
+        )
+        .bind(group_id)
+        .bind(numbers)
+        .bind(passwords)
+        .bind(now)
+        .fetch_all(&mut *tx).await.map_err(map_err)?;
+        tx.commit().await.map_err(map_err)?;
+        Ok(inserted.into_iter().collect())
+    }
+
     /// 统计同卡号数量（对应 Java `checkCardUnique` 的
     /// `lambdaQuery().eq(cardNumber, ...).count()`；**全局唯一**，不区分分组）。
     pub async fn count_by_card_number(&self, card_number: &str) -> Result<i64> {
