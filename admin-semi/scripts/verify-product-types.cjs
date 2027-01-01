@@ -356,7 +356,10 @@ const root = path.resolve(__dirname, '..');
         await p.locator('.pe-spec-mode').getByText('单规格', { exact: true }).click();
       }
       if (i === 4) {
-        await p.locator('.padd button').first().click();
+        const addModule = p.locator('.padd button');
+        assert.equal(await addModule.count(), 1);
+        assert.equal(await addModule.innerText(), '添加模块');
+        await addModule.click();
         await p.locator('.iwTitle').fill('示例正文');
         await p.locator('.pageFlow textarea').fill('买家专属');
         await p.locator('.mixView').getByText('买家专属').waitFor();
@@ -375,7 +378,7 @@ const root = path.resolve(__dirname, '..');
         await p.locator('.flowFigure img').waitFor();
         await p.locator('.pageFlow textarea').last().fill('图片后继续写');
         await p.locator('.mixView').getByText('图片后继续写').waitFor();
-        await p.getByText('插入链接',{exact:true}).click();
+        await p.getByText('插入链接', { exact: true }).click();
         await p.getByLabel('链接地址').fill('javascript:void(0)');
         assert(await p.locator('.iwDone').isDisabled());
         await p.getByLabel('链接地址').fill('https://example.org/doc');
@@ -385,17 +388,52 @@ const root = path.resolve(__dirname, '..');
           p.waitForEvent('filechooser'),
           p.locator('.flowBar').getByText('添加附件').click(),
         ]);
-        await attachment.setFiles({ name:'inline.pdf', mimeType:'application/pdf', buffer:Buffer.from('test') });
-        await p.locator('.mixView').getByText(/inline.pdf/).waitFor();
+        await attachment.setFiles({
+          name: 'inline.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.from('test'),
+        });
+        await p
+          .locator('.mixView')
+          .getByText(/inline.pdf/)
+          .waitFor();
         await p.locator('.iwDone').click();
-        await p.locator('.padd button').last().click();
-        await p.locator('.iw input[type=file]').setInputFiles({
+        await addModule.click();
+        const [fileOnly] = await Promise.all([
+          p.waitForEvent('filechooser'),
+          p.locator('.flowBar').getByText('添加附件').click(),
+        ]);
+        await fileOnly.setFiles({
           name: 'course.pdf',
           mimeType: 'application/pdf',
           buffer: Buffer.from('example'),
         });
         await p.locator('.iwDone').click();
         assert.equal(await p.locator('.punit').count(), 2);
+        await p.locator('.pedit').first().click();
+        await p.locator('.iwDone').click();
+        await addModule.click();
+        await p.locator('.iwTitle').fill('插入的模块');
+        await p.locator('.pageFlow textarea').fill('第二项');
+        await p.locator('.iwDone').click();
+        const names = p.locator('.pname b');
+        assert.equal(await names.nth(1).innerText(), '插入的模块');
+        const grips = p.locator('.moduleGrip');
+        await grips
+          .nth(1)
+          .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        const from = await grips.nth(1).boundingBox(),
+          to = await grips.first().boundingBox();
+        await p.mouse.move(from.x + 8, from.y + 24);
+        await p.mouse.down();
+        await p.mouse.move(to.x + 8, to.y + 24, { steps: 8 });
+        await p.locator('.sortingModules .movingModule').waitFor();
+        await p.mouse.up();
+        await p.locator('.sortingModules').waitFor({ state: 'detached' });
+        assert.equal(await names.first().innerText(), '插入的模块');
+        await addModule.click();
+        await p.locator('.punit').nth(1).locator('.iwTitle').waitFor();
+        await p.locator('.iwFoot').getByText('取消', { exact: true }).click();
       }
       if (i === 5 || i === 6) {
         await p.locator('.btemps button').first().click();
@@ -472,11 +510,22 @@ const root = path.resolve(__dirname, '..');
             scope: null,
             pendingFile: new File(['example'], 'demo.pdf'),
           },
-          { id: 2, k: 0, title: '课件', scope: null, parts: [
-            { text: '请下载' },
-            { kind: 'link', url: 'https://example.org' },
-            { kind: 'file', file: 'inline.pdf', fileRef: 'cd'.repeat(16), pendingFile: new File(['inline'], 'inline.pdf') },
-          ] },
+          {
+            id: 2,
+            k: 0,
+            title: '课件',
+            scope: null,
+            parts: [
+              { text: '请下载' },
+              { kind: 'link', url: 'https://example.org' },
+              {
+                kind: 'file',
+                file: 'inline.pdf',
+                fileRef: 'cd'.repeat(16),
+                pendingFile: new File(['inline'], 'inline.pdf'),
+              },
+            ],
+          },
         ],
       };
       const saved = await window.saveProduct(v, 42);

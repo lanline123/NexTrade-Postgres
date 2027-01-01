@@ -59,6 +59,146 @@ function Badge({ u }) {
     </span>
   );
 }
+function useModuleDrag(move) {
+  const active = useRef(null);
+  useEffect(() => () => active.current?.dispose(), []);
+  return (event, from) => {
+    if (!event.isPrimary || event.button !== 0 || active.current) return;
+    const handle = event.currentTarget;
+    const matrix = handle.closest('.pmatrix');
+    const rows = [...matrix.querySelectorAll(':scope > .punit')];
+    if (rows.length < 2) return;
+    event.preventDefault();
+    const id = event.pointerId;
+    const row = rows[from];
+    const bounds = rows.map((el) => el.getBoundingClientRect());
+    const height = bounds[from].height;
+    const origin = bounds[from].top - matrix.getBoundingClientRect().top;
+    const start = event.clientY;
+    const grab = start - bounds[from].top;
+    let scroll = matrix.parentElement;
+    while (
+      scroll &&
+      !(
+        scroll.scrollHeight > scroll.clientHeight &&
+        /auto|scroll/.test(getComputedStyle(scroll).overflowY)
+      )
+    )
+      scroll = scroll.parentElement;
+    const viewport = scroll || document.scrollingElement;
+    let y = start,
+      to = from,
+      frame,
+      timer,
+      dragging = false,
+      settling = false;
+    const translate = (dy) => 'translate3d(0,' + dy + 'px,0)';
+    function slot(index) {
+      return (
+        bounds[index].top - bounds[from].top + (index > from ? bounds[index].height - height : 0)
+      );
+    }
+    function position(index) {
+      to = index;
+      matrix.style.setProperty('--slot-y', origin + slot(to) + 'px');
+      rows.forEach((el, i) => {
+        if (i !== from)
+          el.style.transform = translate(
+            i > from && i <= to ? -height : i < from && i >= to ? height : 0,
+          );
+      });
+    }
+    function draw() {
+      if (!dragging || settling) return;
+      const top = matrix.getBoundingClientRect().top + origin;
+      const delta = Math.min(slot(rows.length - 1), Math.max(slot(0), y - grab - top));
+      row.style.transform = translate(delta);
+      let index = from;
+      while (index < rows.length - 1 && delta > (slot(index) + slot(index + 1)) / 2) index++;
+      while (index > 0 && delta < (slot(index) + slot(index - 1)) / 2) index--;
+      if (index !== to) position(index);
+    }
+    function tick() {
+      const area = scroll?.getBoundingClientRect();
+      const edge = Math.min(innerHeight, area?.bottom ?? innerHeight) - y;
+      const head = y - Math.max(0, area?.top ?? 0);
+      const speed =
+        head < 52 ? -Math.min(16, (52 - head) / 3) : edge < 52 ? Math.min(16, (52 - edge) / 3) : 0;
+      if (speed) viewport.scrollTop += speed;
+      draw();
+      frame = requestAnimationFrame(tick);
+    }
+    function pointer(e) {
+      if (e.pointerId !== id || settling) return;
+      y = e.clientY;
+      if (!dragging && Math.abs(y - start) >= 4) {
+        dragging = true;
+        matrix.classList.add('sortingModules');
+        row.classList.add('movingModule');
+        matrix.style.setProperty('--slot-height', height + 'px');
+        position(from);
+        tick();
+      }
+    }
+    function dispose() {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      handle.removeEventListener('pointermove', pointer);
+      handle.removeEventListener('pointerup', drop);
+      handle.removeEventListener('pointercancel', cancel);
+      handle.removeEventListener('lostpointercapture', cancel);
+      document.removeEventListener('keydown', escape, true);
+      if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+      matrix.classList.remove('sortingModules');
+      matrix.style.removeProperty('--slot-height');
+      matrix.style.removeProperty('--slot-y');
+      row.classList.remove('movingModule', 'settlingModule');
+      rows.forEach((el) => el.style.removeProperty('transform'));
+      active.current = null;
+    }
+    function end(commit) {
+      if (settling) return;
+      if (!dragging) return dispose();
+      cancelAnimationFrame(frame);
+      if (commit) draw();
+      else position(from);
+      settling = true;
+      row.classList.add('settlingModule');
+      row.style.transform = translate(slot(to));
+      timer = setTimeout(
+        () => {
+          dispose();
+          if (to !== from) move(from, to);
+        },
+        matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 190,
+      );
+    }
+    function escape(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        end(false);
+      }
+    }
+    function cancel() {
+      end(false);
+    }
+    function drop(e) {
+      if (e.pointerId === id) {
+        y = e.clientY;
+        end(true);
+      }
+    }
+    handle.setPointerCapture(id);
+    handle.addEventListener('pointermove', pointer);
+    handle.addEventListener('pointerup', drop);
+    handle.addEventListener('pointercancel', cancel);
+    handle.addEventListener('lostpointercapture', cancel);
+    document.addEventListener('keydown', escape, true);
+    active.current = { dispose };
+  };
+}
+
 export function Paid({ v, patch, picked, choose, activate, buy, focusUnit }) {
   const specs = specsOf(v),
     units = v.units,
@@ -67,11 +207,13 @@ export function Paid({ v, patch, picked, choose, activate, buy, focusUnit }) {
   const [draft, track] = useState(null),
     opened = draft?.id,
     [undo, remember] = useState(null),
-    drag = useRef(null);
+    [selected, select] = useState(null);
+  const anchor = units.findIndex((u) => u.id === selected);
+  const startDrag = useModuleDrag(move);
   const update = (id, o) => patch({ units: units.map((u) => (u.id === id ? { ...u, ...o } : u)) });
   function move(i, j) {
     if (j < 0 || j >= units.length || i === j) return;
-    const a = [...units];
+    const a = [...live.current];
     a.splice(j, 0, ...a.splice(i, 1));
     patch({ units: a });
   }
@@ -91,7 +233,8 @@ export function Paid({ v, patch, picked, choose, activate, buy, focusUnit }) {
       finish();
       return;
     }
-    track({ id: u.id, original: fresh ? null : u });
+    track({ id: u.id, original: fresh ? null : u, previous: selected });
+    select(u.id);
     const spec =
       specs.find((s) => s.key === picked && allowed(v, u, s)) ||
       specs.find((s) => allowed(v, u, s));
@@ -99,18 +242,21 @@ export function Paid({ v, patch, picked, choose, activate, buy, focusUnit }) {
     buy(true);
     focusUnit(u.id);
   }
-  function add(k) {
+  function addModule() {
     const u = {
       id: Date.now(),
-      k,
+      k: 0,
       title: '',
       body: '',
       scope: split ? [specs.find((s) => s.key === picked)?.key || specs[0].key] : null,
     };
-    patch({ units: [...units, u] });
+    const next = [...units];
+    next.splice(anchor < 0 ? next.length : anchor + 1, 0, u);
+    patch({ units: next });
     edit(u, true);
   }
   function cancel() {
+    select(draft.previous);
     patch({
       units: draft.original
         ? units.map((x) => (x.id === opened ? draft.original : x))
@@ -162,6 +308,12 @@ export function Paid({ v, patch, picked, choose, activate, buy, focusUnit }) {
         <b>
           内容清单 <em>{units.length}</em>
         </b>
+        {anchor >= 0 && !opened && (
+          <button type="button" onClick={() => select(null)}>
+            <X size={13} />
+            取消选中
+          </button>
+        )}
         {undo ? (
           <button
             onClick={() => {
@@ -213,19 +365,14 @@ export function Paid({ v, patch, picked, choose, activate, buy, focusUnit }) {
               className="punit"
               data-edit={opened === u.id}
               key={u.id}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (drag.current !== null) move(drag.current, i);
-                drag.current = null;
-              }}
+              data-selected={selected === u.id}
             >
               <div className="prow">
                 <div className="pname">
                   <span
-                    draggable
-                    onDragStart={() => (drag.current = i)}
-                    onDragEnd={() => (drag.current = null)}
+                    className="moduleGrip"
+                    title="拖动调整模块顺序"
+                    onPointerDown={(e) => startDrag(e, i)}
                   >
                     <GripVertical size={16} />
                   </span>
@@ -275,6 +422,7 @@ export function Paid({ v, patch, picked, choose, activate, buy, focusUnit }) {
                   {...{ finish, cancel, move }}
                   next={() => edit(units[i + 1])}
                   remove={() => {
+                    select(null);
                     remember({ u, i });
                     patch({ units: units.filter((x) => x !== u) });
                     finish();
@@ -286,12 +434,11 @@ export function Paid({ v, patch, picked, choose, activate, buy, focusUnit }) {
         </div>
       </div>
       <div className="padd">
-        {kind.map((n, k) => (
-          <button key={n} onClick={() => add(k)}>
-            <Plus size={15} />
-            添加{n}
-          </button>
-        ))}
+        <button type="button" onClick={addModule}>
+          <Plus size={16} />
+          添加模块
+          {anchor >= 0 && anchor < units.length - 1 && <small>插在第 {anchor + 1} 个模块后</small>}
+        </button>
       </div>
       {specs.some((s) => !contents(v, s).length) && (
         <p style={{ color: '#d05a20' }}>请为每个在售规格至少勾选一项内容。</p>
@@ -630,7 +777,12 @@ function Mixed({ u, update, wait }) {
     if (old) {
       const i = next.findIndex((x) => x.id === old);
       if (i < 0) return;
-      next.splice(i, 1, entries[0].pic ? { ...next[i], src: entries[0].src } : entries[0], ...entries.slice(1));
+      next.splice(
+        i,
+        1,
+        entries[0].pic ? { ...next[i], src: entries[0].src } : entries[0],
+        ...entries.slice(1),
+      );
       if (!next[i + entries.length]) {
         cursor = blank();
         next.push(cursor);
