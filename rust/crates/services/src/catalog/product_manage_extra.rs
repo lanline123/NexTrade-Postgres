@@ -321,6 +321,19 @@ impl ProductManageExtraService {
 
     /// 更新商品字段（Java `updateFieldProduct`）。
     pub async fn update_field(&self, dto: &ProductUpdateFieldDTO) -> Result<String> {
+        // 与批量上下架共用数值写入，避免把文本参数绑定到整数状态列。
+        if dto.field == "productStatus" {
+            let status = match scalar_to_string(&dto.val).as_deref() {
+                Some("0") => 0,
+                Some("1") => 1,
+                _ => return Err(Error::Validation(MSG_PRODUCT_STATUS_INVALID.into())),
+            };
+            let affected = self.repo().set_product_flags(&[dto.id], Some(status), None, None).await?;
+            if affected == 0 {
+                return Err(Error::Validation(MSG_PRODUCT_NOT_FOUND.into()));
+            }
+            return Ok("商品管理更新成功".to_string());
+        }
         let product = self
             .repo()
             .find_product(dto.id)
@@ -365,12 +378,6 @@ impl ProductManageExtraService {
             let (total, _min_price) = self.repo().sku_summary(dto.id).await?;
             self.repo().ai_update_stock(dto.id, total).await?;
             return Ok("商品管理更新成功".to_string());
-        }
-        if dto.field == "productStatus" {
-            let s = scalar_to_string(&dto.val).unwrap_or_default();
-            if s != "0" && s != "1" {
-                return Err(Error::Validation(MSG_PRODUCT_STATUS_INVALID.into()));
-            }
         }
         let column = product_field_column(&dto.field)
             .ok_or_else(|| Error::Validation(format!("不支持的字段: {}", dto.field)))?;

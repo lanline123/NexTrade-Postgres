@@ -372,22 +372,26 @@ export default function Products() {
     setReloadKey((key) => key + 1);
   };
 
+  const [changingStatus, setChangingStatus] = useState<number[]>([]);
   const toggleStatus = async (record: ProductRow) => {
+    if (changingStatus.includes(record.productId)) return;
     if (isDemo()) {
       Toast.warning({ content: t('演示模式不支持操作') });
       return;
     }
     try {
-      const next = record.productStatus === 1 ? 0 : 1;
-      await apiPost('/product/product/updateField', {
-        id: record.productId,
-        field: 'productStatus',
-        val: next,
+      setChangingStatus(ids => [...ids, record.productId]);
+      const next = Number(record.productStatus) === 1 ? 0 : 1;
+      await apiPost('/product/product/batch', {
+        ids: [record.productId],
+        type: next ? 'up' : 'down',
       });
       Toast.success({ content: next === 1 ? t('商品已上架') : t('商品已下架') });
       setReloadKey((key) => key + 1);
     } catch (error) {
       Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
+    } finally {
+      setChangingStatus(ids => ids.filter(id => id !== record.productId));
     }
   };
 
@@ -708,8 +712,8 @@ export default function Products() {
                     >
                       {t('编辑')}
                     </Button>
-                    <Button theme="borderless" size="small" onClick={() => toggleStatus(record)}>
-                      {record.productStatus === 1 ? t('下架') : t('上架')}
+                    <Button theme="borderless" size="small" loading={changingStatus.includes(record.productId)} onClick={() => toggleStatus(record)}>
+                      {Number(record.productStatus) === 1 ? t('下架') : t('上架')}
                     </Button>
                     <Dropdown trigger="click" position="bottomRight" menu={[
                       { node: 'item', name: t('复制'), onClick: () => copyProduct(record) },

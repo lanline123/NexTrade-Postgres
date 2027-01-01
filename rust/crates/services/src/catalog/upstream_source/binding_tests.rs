@@ -107,6 +107,22 @@ async fn fixed_content_binding() {
             .await
             .unwrap();
     assert_eq!(status, 1);
+    use nextrade_core::models::catalog::product_manage_extra::ProductUpdateFieldDTO;
+    for (input, expected) in [(serde_json::json!(0), 0_i16), (serde_json::json!("1"), 1)] {
+        admin.update_field(&ProductUpdateFieldDTO {
+            id: 2194, field: "productStatus".into(), val: input,
+        }).await.unwrap();
+        let actual: i16 = sqlx::query_scalar("SELECT product_status FROM product WHERE product_id=2194")
+            .fetch_one(&pool).await.unwrap();
+        assert_eq!(actual, expected);
+    }
+    assert!(admin.update_field(&ProductUpdateFieldDTO {
+        id: 2194, field: "productStatus".into(), val: serde_json::json!(2),
+    }).await.is_err());
+    admin.batch(&ProductBatchOperationDTO {ids: vec![2194], type_: "down".into()}).await.unwrap();
+    let down: i16 = sqlx::query_scalar("SELECT product_status FROM product WHERE product_id=2194")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(down, 0);
 
     let mut default_source = BindingSaveDTO {
         id: None,
