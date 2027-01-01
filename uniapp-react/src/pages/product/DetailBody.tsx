@@ -62,6 +62,7 @@ interface Props {
     sku?: string;
     cards?: boolean;
     preview?: boolean;
+    interactiveTabs?: boolean;
     previewNodes?: Partial<Record<DetailKey, ReactNode>>;
     wholesale?: boolean;
     exchange?: boolean;
@@ -70,7 +71,7 @@ interface Props {
 }
 
 /** Layout and data rules shared by the store and the editor's real-product iframe. */
-export default function DetailBody({ blocks, config, style, data, image, price, description, activity, delivery, sku, wholesale, exchange, preview, previewNodes, cards, onSku, onCoupon }: Props) {
+export default function DetailBody({ blocks, config, style, data, image, price, description, activity, delivery, sku, wholesale, exchange, preview, previewNodes, interactiveTabs, cards, onSku, onCoupon }: Props) {
     const { product, attrList, promotionList, serviceList, shopInfo, shopId } = data;
     const comments = useConfigStore(s => s.productCommentEnabled);
     const draft = useProductPreview();
@@ -89,7 +90,7 @@ export default function DetailBody({ blocks, config, style, data, image, price, 
         brief: product.productBrief ? <View className="pd-section pd-brief">{product.productBrief}</View> : null,
         coupon: promotion ? <View className="pd-section pd-offer"><ProductCouponEntry title={promotion.promotionName || t("优惠活动")} onClick={() => onCoupon?.()} /></View> : null,
         sku: <View className="pd-section pd-line" onClick={onSku}><Text>{t(cards && sku ? "已选" : "规格")}</Text><Text className="line1">{sku || t("选择规格")}</Text><Text>›</Text></View>,
-        spec: attrList.normal?.length ? <AttrCard expanded={!!previewNodes} normal={attrList.normal} overseas={overseas} /> : null,
+        spec: attrList.normal?.length || attrList.specImages?.length ? <AttrCard name={product.productName} images={attrList.specImages} expanded={!!previewNodes} normal={attrList.normal} overseas={overseas} /> : null,
         delivery: delivery || (freeShipping ? <View className="pd-section pd-line"><Text>{t("配送")}</Text><Text>{t("包邮")}</Text></View> : null),
         service: serviceList.length > 0 ? <ServiceCard compact={cards} serviceList={serviceList} /> : null,
         shop: !exchange && isMerchant() && shopInfo?.shopId > 0 ? <MerchantShopInfo shopInfo={shopInfo}
@@ -101,7 +102,7 @@ export default function DetailBody({ blocks, config, style, data, image, price, 
         recommend: <View className="pd-recommend-area"><Recommend titleBg="#fff" defaultTitle="猜你喜欢" /></View>
     };
     if (preview && previewNodes) Object.assign(nodes, previewNodes);
-    if (cards) return <DetailCards keys={blocks.filter(b => b.visible).map(b => b.key)} nodes={nodes} id={product.productId} preview={preview} expandTabs={!!previewNodes} />;
+    if (cards) return <DetailCards keys={blocks.filter(b => b.visible).map(b => b.key)} nodes={nodes} id={product.productId} preview={preview} expandTabs={!!previewNodes && !interactiveTabs} />;
     return <>{blocks.map(b => {
         if (!b.visible || !nodes[b.key]) return null;
         return preview

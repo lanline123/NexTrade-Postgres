@@ -419,6 +419,8 @@ pub struct ProductAttrsVO {
     pub normal: Vec<ProductAttrGroupVO>,
     pub spe: Vec<ProductAttrGroupVO>,
     pub extra: Vec<ProductAttrGroupVO>,
+    /// 独立的参数长图（attr_type=3）。旧客户端未提交时保留原图，空列表表示清空。
+    pub spec_images: Option<Vec<String>>,
 }
 
 /// 商品视频（对应 Java `model.product.ProductVideo`）。

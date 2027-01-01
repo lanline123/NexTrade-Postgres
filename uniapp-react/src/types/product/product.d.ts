@@ -115,6 +115,7 @@ export interface RankDetail {
     goodPercent?: number;
 }
 export interface AttrList {
+    specImages?: string[];
     normal: Normal[];
     spe: Spe[];
     extra?: Extra[];

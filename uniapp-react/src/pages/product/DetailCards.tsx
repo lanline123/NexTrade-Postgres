@@ -49,6 +49,7 @@ function DetailTabs({ keys, nodes, id, preview, expandTabs }: { keys: DetailKey[
     const active = tabs.includes(selected) ? selected : tabs[0];
     const choose = (key: DetailKey) => {
         setSelected(key);
+        if (preview) return;
         Taro.createSelectorQuery().select(".pd-detail-tabs").boundingClientRect().selectViewport().scrollOffset(() => {}).exec(result => {
             if (!result?.[0] || !result[1]) return;
             const offset = result[0].top - Taro.getSystemInfoSync().windowWidth * 0.11;
@@ -59,7 +60,7 @@ function DetailTabs({ keys, nodes, id, preview, expandTabs }: { keys: DetailKey[
     const expandedSpec = isValidElement<{ expanded?: boolean }>(spec) ? cloneElement(spec, { expanded: true }) : spec;
     return <View className="pd-detail-tabs" data-detail-block={preview && !expandTabs ? "detail" : undefined}>
         {tabs.length > 0 && <View className="pd-subnav">
-            {tabs.map(key => <View key={key} className={active === key ? "pd-selected" : ""}
+            {tabs.map(key => <View key={key} className={`pd-tab-${key} ${active === key ? "pd-selected" : ""}`}
                 onClick={() => choose(key)}>
                 {t(key === "detail" ? "商品介绍" : detailLabels[key])}
             </View>)}

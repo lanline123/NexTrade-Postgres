@@ -187,9 +187,9 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
     }, [showOffers, showBanner, group, detailLoaded, product.productId, skuId, shopId, setPromotionList]);
     const pdResolution = resolvePdSortBlocks(config.moduleSortList);
     const pdSpecNode =
-        (isVortmallStyle || isOverseasStyle) && attrList.normal?.length > 0 ? (
+        (isVortmallStyle || isOverseasStyle) && (attrList.normal?.length > 0 || !!attrList.specImages?.length) ? (
             <View className="attr-card-box">
-                <AttrCard expanded={!!sample || !!editor} normal={attrList.normal} overseas={isOverseasStyle} />
+                <AttrCard name={product.productName} images={attrList.specImages} expanded={!!sample || !!editor} normal={attrList.normal} overseas={isOverseasStyle} />
             </View>
         ) : null;
     const pdReviewNode =
@@ -361,7 +361,7 @@ function ProductPreview({ module, type, sampleId }: { module: any; type: string;
             {!blocks && imageNode}
             <View className={`productDetail-content ${isVortmallStyle ? "productDetail-content--vortmall" : ""} ${isOverseasStyle ? "productDetail-content--overseas" : ""}`}>
                 {blocks ? (
-                    <DetailBody onSku={chooseSku} previewNodes={sections} sku={editor ? editor.skuLabel : sample ? "冰川蓝 · 12GB+256GB" : undefined} cards={cards} preview blocks={blocks} config={config} style={productStyle} data={detail}
+                    <DetailBody onSku={chooseSku} interactiveTabs={!!editor} previewNodes={sections} sku={editor ? editor.skuLabel : sample ? "冰川蓝 · 12GB+256GB" : undefined} cards={cards} preview blocks={blocks} config={config} style={productStyle} data={detail}
                         activity={activityCard({
                             promotions: isPresale ? promotionList : skuPrice?.promotion ?? [], notes: detail.activityNotes,
                             banner: showBanner && !group && !flash && !discount ? bannerKind(config.priceBanners, product.productId) : undefined,

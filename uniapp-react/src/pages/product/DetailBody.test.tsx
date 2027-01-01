@@ -11,13 +11,12 @@ vi.mock("@/utils", () => ({ isMerchant: () => false }));
 vi.mock("@/components/masonry/ActivityCard", () => ({ isActivityVisible: () => true }));
 vi.mock("@/components/recommend", () => ({ default: () => null }));
 vi.mock("@/api/search/search", () => ({ getCategoryProduct: vi.fn() }));
-vi.mock("@/utils/format", () => ({ productImage: () => "" }));
+vi.mock("@/utils/format", () => ({ productImage: () => "", imageFormat: String }));
 vi.mock("@/components/format-price/FormatPrice", () => ({ default: () => null }));
 vi.mock("@/api/product/product", () => ({ getProductConsultationList: vi.fn() }));
 vi.mock("./src/merchantShopInfo", () => ({ default: () => null }));
 vi.mock("./src/productCouponEntry", () => ({ default: () => null }));
 vi.mock("./src/evaluateCard", () => ({ default: () => null }));
-vi.mock("./src/attrCard", () => ({ default: () => null }));
 vi.mock("./src/afterSaleCard", () => ({ default: () => null }));
 vi.mock("./src/serviceCard", () => ({ default: () => null }));
 
@@ -40,7 +39,7 @@ describe("商品详情版式", () => {
 
     it("标准版合并相邻信息卡，移开或删除模块后同步重排详情页签", () => {
         const data = {
-            product: { productId: 1, productName: "测试商品" }, attrList: { normal: [{ attrName: "材质" }] }, promotionList: [], serviceList: []
+            product: { productId: 1, productName: "测试商品" }, attrList: { normal: [{ attrName: "材质", attrList: [{ attrValue: "棉" }] }] }, promotionList: [], serviceList: []
         } as unknown as React.ComponentProps<typeof DetailBody>["data"];
         const props = { data, cards: true, config: {}, style: "A1", image: "主图", description: "详情", price: "价格", preview: true };
         const page = render(<DetailBody {...props} blocks={makeBlocks(["price", "title", "detail", "spec"])} />);
@@ -49,6 +48,26 @@ describe("商品详情版式", () => {
         page.rerender(<DetailBody {...props} blocks={makeBlocks(["price", "detail", "title"])} />);
         expect(page.container.querySelectorAll(".pd-group-intro")).toHaveLength(2);
         expect(page.container.querySelector(".pd-subnav")?.textContent).toBe("商品介绍");
+    });
+
+    it("规格参数支持仅展示长图、图表混排及清空后隐藏页签", () => {
+        const data = (specImages: string[], normal: unknown[]) => ({
+            product: { productId: 1, productName: "几何光 L100" },
+            attrList: { normal, specImages }, promotionList: [], serviceList: []
+        } as unknown as React.ComponentProps<typeof DetailBody>["data"]);
+        const props = { cards: true, config: {}, style: "A1", image: null, description: "介绍", price: null,
+            preview: true, interactiveTabs: true, previewNodes: {}, blocks: makeBlocks(["detail", "spec"]) };
+        const images = ["size.png", "drawing.png"];
+        const page = render(<DetailBody {...props} data={data(images, [])} />);
+        fireEvent.click(screen.getByText("规格参数"));
+        expect(page.container.querySelector(".pd-tab-spec")?.classList.contains("pd-selected")).toBe(true);
+        expect(Array.from(page.container.querySelectorAll(".spec-diagram"), n => n.getAttribute("src"))).toEqual(images);
+        expect(screen.queryByText("产品参数")).toBeNull();
+        page.rerender(<DetailBody {...props} data={data(images, [{ attrName: "色温", attrList: [{ attrValue: "2700K" }, { attrValue: "5700K" }] }])} />);
+        expect(screen.getByText("2700K、5700K")).toBeTruthy();
+        expect(page.container.querySelector(".spec-diagrams + .spec-table-title")).toBeTruthy();
+        page.rerender(<DetailBody {...props} data={data([], [])} />);
+        expect(screen.queryByText("规格参数")).toBeNull();
     });
 
     it("标准版没有问答时保留提问入口，有问答时展示总数和前两项", async () => {

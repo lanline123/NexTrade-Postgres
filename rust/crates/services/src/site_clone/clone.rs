@@ -1122,11 +1122,16 @@ pub(crate) fn build_save_dto(
         1 => Some(1),
         _ => Some(2),
     };
+    let mut spec_images = Vec::new();
     let mut normal: Vec<ProductAttrGroupVO> = Vec::new();
     let mut spe: Vec<ProductAttrGroupVO> = Vec::new();
     let mut extra: Vec<ProductAttrGroupVO> = Vec::new();
     for a in &p.attributes {
         let bucket = match a.attr_type {
+            3 => {
+                spec_images.extend(a.attr_pic.iter().filter(|url| !url.is_empty()).cloned());
+                continue;
+            }
             1 => &mut spe,
             2 => &mut extra,
             _ => &mut normal,
@@ -1238,7 +1243,7 @@ pub(crate) fn build_save_dto(
                 .collect(),
         ),
         product_article_list: None,
-        attr_list: Some(ProductAttrsVO { normal, spe, extra }),
+        attr_list: Some(ProductAttrsVO { normal, spe, extra, spec_images: Some(spec_images) }),
         product_list,
         sku_type,
         is_shop_pickup: Some(p.is_shop_pickup),

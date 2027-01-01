@@ -83,6 +83,7 @@ export function buyerDraft(
       };
     }),
     attrList: {
+      specImages: v.specImages,
       spe: [],
       normal: v.parameters
         .filter((p: Fields) => p.attrName && p.attrValue)
@@ -143,7 +144,7 @@ export default function ProductLivePreview({
     if (!shown || !request || request === handled.current) return;
     if (
       (request.target === 'services' && active !== 'service') ||
-      (request.target === 'paragraph' && active !== 'detail')
+      (['paragraph','parameters'].includes(request.target) && active !== 'detail')
     )
       return;
     const timer = setTimeout(() => {

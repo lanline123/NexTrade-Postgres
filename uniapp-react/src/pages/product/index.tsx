@@ -1129,7 +1129,7 @@ export default function ProductIndex() {
                     </>
                 )}
 
-                {(configStoreShowSelledCount || attrList.normal?.length > 0 || product.fixedShippingType === 1 || serviceList.length > 0) && (
+                {(configStoreShowSelledCount || (attrList.normal?.length > 0 || !!attrList.specImages?.length) || product.fixedShippingType === 1 || serviceList.length > 0) && (
                     <View className="card-row-flex">
                         {!!configStoreShowSelledCount && (
                             <View className="cart-item flex align-center justify-between">
@@ -1142,12 +1142,12 @@ export default function ProductIndex() {
                             </View>
                         )}
 
-                        {attrList.normal?.length > 0 && !isOverseasStyle && (
+                        {(attrList.normal?.length > 0 || !!attrList.specImages?.length) && !isOverseasStyle && (
                             <View className="cart-item flex align-center justify-between" onClick={showDrawer}>
                                 <View className="flex align-center">
                                     <View className="product-title">{t("参数")}</View>
                                     <View className="label attr_text line1">
-                                        <View className="shuxin">{t(shuxinText)}</View>
+                                        <View className="shuxin">{t(shuxinText || "查看参数图片")}</View>
                                     </View>
                                 </View>
                                 <View>
@@ -1209,9 +1209,9 @@ export default function ProductIndex() {
             </View>
     ) : null;
     // A1 / A3：规格参数使用独立折叠卡，对齐后台预览与 VortMall
-    const pdSpecCardNode = (isVortmallStyle || isOverseasStyle) && attrList.normal?.length > 0 ? (
+    const pdSpecCardNode = (isVortmallStyle || isOverseasStyle) && (attrList.normal?.length > 0 || !!attrList.specImages?.length) ? (
             <View className="attr-card-box">
-                <AttrCard normal={attrList.normal} overseas={isOverseasStyle} />
+                <AttrCard name={product.productName} images={attrList.specImages} normal={attrList.normal} overseas={isOverseasStyle} />
             </View>
     ) : null;
     // A1 / A3 使用标准评价卡；A2 保留门店版评价与咨询入口
@@ -1648,18 +1648,7 @@ export default function ProductIndex() {
                             {/* 对应旧 tig-popup（up-popup 封装）→ NutUI Popup */}
                             <ScrollView scrollY className="attr_table-box">
                                 <View className="popup-title product-title">{t("规格参数")}</View>
-                                <View className="attr_table">
-                                    {(attrList.normal || []).map((item: any, index: number) => (
-                                        <View key={index} className="item flex">
-                                            <View className="lable">{t(item.attrName)}</View>
-                                            {item.attrList.map((attr: any, attrIndex: number) => (
-                                                <View key={attrIndex} className="product-value">
-                                                    {attr.attrValue}
-                                                </View>
-                                            ))}
-                                        </View>
-                                    ))}
-                                </View>
+                                <AttrCard expanded name={product.productName} images={attrList.specImages} normal={attrList.normal} />
                             </ScrollView>
                         </TigPopup>
                         {/*更多拼团列表*/}

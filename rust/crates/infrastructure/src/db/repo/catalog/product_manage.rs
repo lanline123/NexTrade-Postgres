@@ -1016,20 +1016,22 @@ impl ProductManageRepository {
 
     /// 删除商品属性（保留 \"keep_ids\"，对应 Java
     /// `remove(product_id = $1 and attributes_id not in (...))`）。
-    pub async fn delete_attributes_except(&self, product_id: i32, keep_ids: &[i32]) -> Result<u64> {
-        let sql = if keep_ids.is_empty() {
-            "DELETE FROM product_attributes WHERE product_id = $1".to_string()
-        } else {
-            let ph = vec!["?"; keep_ids.len()].join(", ");
-            format!("DELETE FROM product_attributes WHERE product_id = ? AND attributes_id NOT IN ({ph})")
-        };
-        let sql = crate::db::to_pg_placeholders(&sql);
-        let mut q = sqlx::query(&sql).bind(product_id);
-        for id in keep_ids {
-            q = q.bind(id);
-        }
-        let r = q.execute(&self.pool).await.map_err(map_err)?;
-        Ok(r.rows_affected())
+    pub async fn delete_attributes_except(
+        &self,
+        product_id: i32,
+        keep_ids: &[i32],
+        replace_images: bool,
+    ) -> Result<u64> {
+        let result = sqlx::query(
+            "DELETE FROM product_attributes WHERE product_id = $1 AND attributes_id <> ALL($2::int[]) AND ($3 OR attr_type <> 3)",
+        )
+        .bind(product_id)
+        .bind(keep_ids)
+        .bind(replace_images)
+        .execute(&self.pool)
+        .await
+        .map_err(map_err)?;
+        Ok(result.rows_affected())
     }
 
     /// 新增商品属性。

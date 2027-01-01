@@ -68,6 +68,7 @@ import {
 import { IdentityChoices, SellingPoints } from './ProductIdentity';
 import ProductPublishing from './ProductPublishing';
 import TransparentPicture from './TransparentPicture';
+import ProductParameters from './ProductParameters';
 import ProductStory from './ProductStory';
 import ProductLivePreview from './ProductLivePreview';
 const { Text } = Typography;
@@ -1003,50 +1004,19 @@ function ProductEditor({
   );
   section(
     'parameters',
-    '商品参数',
-    <>
-      {field(
-        'parameters',
-        '',
-        <>
-          {parameters.map((p, i) => (
-            <div key={i} className="pe-param">
-              {['attrName', 'attrValue'].map((key, index) => (
-                <Input
-                  key={key}
-                  value={p[key]}
-                  placeholder={t(index ? '参数值' : '参数名')}
-                  onChange={(value) =>
-                    set(
-                      'parameters',
-                      parameters.map((row) => (row === p ? { ...row, [key]: value } : row)),
-                    )
-                  }
-                />
-              ))}
-              <Button
-                type="danger"
-                theme="borderless"
-                onClick={() =>
-                  set(
-                    'parameters',
-                    parameters.filter((row) => row !== p),
-                  )
-                }
-              >
-                {t('移除')}
-              </Button>
-            </div>
-          ))}
-          <Button
-            onClick={() => set('parameters', [...parameters, { attrName: '', attrValue: '' }])}
-          >
-            {t('+ 添加参数')}
-          </Button>
-        </>,
-        3,
-      )}
-    </>,
+    '规格参数',
+    field(
+      'parameters',
+      '',
+      <ProductParameters
+        rows={parameters}
+        images={v.specImages}
+        onImages={(urls) => set('specImages', urls)}
+        onRows={(rows) => set('parameters', rows)}
+        onPreview={(index) => navigate({target: 'parameters', index})}
+      />,
+      3,
+    ),
   );
 
   const ordered = (key: string, name: string, kind: 'vendor' | 'article', choices?: Entry[]) =>

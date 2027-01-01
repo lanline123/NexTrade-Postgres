@@ -47,28 +47,34 @@
         .attr-card-content {
             display: flex;
             flex-direction: column;
-            padding: 0 28rpx 28rpx;
-
+            padding: 54rpx 0 48rpx;
+            color: #252525;
+            overflow-wrap: anywhere;
+            .spec-product-title {
+                margin: 0 9% 36rpx;
+                font-size: 32rpx;
+                font-weight: 600;
+                line-height: 1.5;
+            }
+            .spec-diagrams { line-height: 0; }
+            .spec-diagram { display: block; width: 100%; height: auto; }
+            .spec-diagrams + .spec-table-title { margin-top: 52rpx; }
+            .spec-table-title {
+                margin: 0 9%;
+                padding-bottom: 22rpx;
+                font-size: 26rpx;
+                color: #898989;
+            }
             .attr-card-item {
+                margin: 0 9%;
                 display: flex;
                 align-items: center;
-
-                .item-name {
-                    line-height: 35rpx;
-                    padding: 14rpx 0;
-                    font-size: 24.5rpx;
-                    color: #888b94;
-                    width: 30%;
-                }
-
-                .item-value {
-                    line-height: 35rpx;
-                    padding: 14rpx 0;
-                    font-size: 24.5rpx;
-                    color: #1a1a1a;
-                    padding-left: 28rpx;
-                    flex: 1;
-                }
+                border-top: 1rpx solid #e3e3e3;
+                padding: 21rpx 0;
+                line-height: 1.5;
+                font-size: 27rpx;
+                .item-name { width: 37%; font-weight: 500; }
+                .item-value { flex: 1; min-width: 0; margin-left: 5%; color: #555; white-space: pre-wrap; }
             }
         }
     }

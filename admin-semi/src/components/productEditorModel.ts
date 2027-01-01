@@ -137,6 +137,7 @@ export const emptyValues: Fields = {
   saleTime: 0,
   bindings: [],
   parameters: [],
+  specImages: [],
   skuType: 1,
   skuRows: [],
 };
@@ -170,6 +171,7 @@ export function fromDetail(detail: Fields): Fields {
   values.freight = Number(detail.fixedShippingType) === 2 ? 'template'
     : Number(detail.fixedShippingType) === 1 ? (values.fixedShippingFee > 0 ? 'fixed' : 'free')
     : values.freeShipping ? 'free' : values.shippingTplId ? 'template' : 'fixed';
+  values.specImages = detail.attrList?.specImages || [];
   values.parameters = (detail.attrList?.normal || []).flatMap((g: Fields) => g.attrList || []);
   values.skuRows = (detail.productList || []).map((row: Fields) => ({
     ...row, key: 'sku-' + row.skuId, skuValue: row.skuValue || '', originalValue: row.skuValue || '',
@@ -253,6 +255,7 @@ export function validateProduct(v: Fields) {
   if (presaleIssue(v)) errors.presale = presaleIssue(v);
   const typeError = prepareProductType({ ...v }, coveredBySupply(v));
   if (typeError) errors[[5, 6, 7, 8].includes(v.productType) ? 'source' : 'content'] = typeError;
+  if (v.specImages?.some((url: string) => !url.trim() || Array.from(url).length > 255)) errors.parameters = '规格参数图片地址为空或过长，请重新选择素材';
   if (v.parameters.some((p: Fields) => !p.attrName.trim() || !p.attrValue.trim())) errors.parameters = '请补全参数名称和参数值';
   if (v.limitNumber > 0 && v.minBuyCount > v.limitNumber) errors.limitNumber = '限购数量不能小于起售量';
   const rows = enabledSkus(v);
@@ -385,7 +388,7 @@ export function productPayload(v: Fields, productId?: number) {
       giftCardGroupsId: [7, 8].includes(v.productType) ? Number(r.giftCardGroupsId || 0) : 0,
     };
   }) : [];
-  data.attrList = { normal: groupParams(v.parameters), extra: v.attrList?.extra || [],
+  data.attrList = { specImages: v.specImages, normal: groupParams(v.parameters), extra: v.attrList?.extra || [],
     spe: v.skuType !== 2 ? [] : v.matrix ? specAttributes(v.matrix) : specGroups(data.productList, v.attrList?.spe || []) };
   const totals = summary(v);
   data.productPrice = totals.price || 0;

@@ -1824,27 +1824,33 @@ impl ProductManageService {
     ) -> Result<()> {
         let Some(attrs) = attr_list else { return Ok(()) };
         let product_id = product.product_id;
+        let mut images = Vec::new();
+        for url in attrs.spec_images.iter().flatten() {
+            if url.trim().is_empty() || url.chars().count() > 255 {
+                return Err(Error::biz(400, "规格参数图片地址为空或过长，请重新选择素材"));
+            }
+            images.push(ProductAttributeVO {
+                attr_type: 3,
+                attr_pic: Some(url.clone()),
+                ..Default::default()
+            });
+        }
         let flattened: Vec<&ProductAttributeVO> = attrs
             .extra
             .iter()
             .chain(attrs.spe.iter())
             .chain(attrs.normal.iter())
             .flat_map(|g| g.attr_list.iter())
+            .filter(|a| a.attr_type != 3)
+            .chain(images.iter())
             .collect();
-
-        if flattened.is_empty() {
-            self.repos.catalog.product_manage
-                .delete_attributes_except(product_id, &[])
-                .await?;
-            return Ok(());
-        }
 
         let keep_ids: Vec<i32> = flattened
             .iter()
             .filter_map(|a| a.attributes_id)
             .collect();
         self.repos.catalog.product_manage
-            .delete_attributes_except(product_id, &keep_ids)
+            .delete_attributes_except(product_id, &keep_ids, attrs.spec_images.is_some())
             .await?;
 
         for (idx, a) in flattened.iter().enumerate() {
@@ -2023,6 +2029,7 @@ pub fn desc_html_from_arr(arr: &[ProductDescVO]) -> String {
 /// `attr_type`：0 普通、1 规格、2 附加；组内按 `attr_name` 聚合，
 /// 组顺序保持库中 `sort_order` 顺序。
 pub fn group_attributes(rows: &[ProductAttributes]) -> ProductAttrsVO {
+    let mut images = Vec::new();
     let mut normal: Vec<&ProductAttributes> = Vec::new();
     let mut spe: Vec<&ProductAttributes> = Vec::new();
     let mut extra: Vec<&ProductAttributes> = Vec::new();
@@ -2030,6 +2037,7 @@ pub fn group_attributes(rows: &[ProductAttributes]) -> ProductAttrsVO {
         match row.attr_type {
             1 => spe.push(row),
             2 => extra.push(row),
+            3 => images.extend(row.attr_pic.iter().filter(|url| !url.is_empty()).cloned()),
             _ => normal.push(row),
         }
     }
@@ -2037,6 +2045,7 @@ pub fn group_attributes(rows: &[ProductAttributes]) -> ProductAttrsVO {
         normal: group_by_name(&normal),
         spe: group_by_name(&spe),
         extra: group_by_name(&extra),
+        spec_images: Some(images),
     }
 }
 
@@ -3676,6 +3685,19 @@ mod tests {
     fn desc_arr_empty_html_yields_empty() {
         assert!(desc_arr_from_html("").is_empty());
         assert!(desc_arr_from_html("  ").is_empty());
+    }
+
+    #[test]
+    fn parameter_images_keep_order_without_becoming_options() {
+        let rows = ["size.png", "drawing.png"].map(|url| ProductAttributes {
+            attr_type: 3,
+            attr_pic: Some(url.into()),
+            ..Default::default()
+        });
+        let attrs = group_attributes(&rows);
+        assert!(attrs.normal.is_empty() && attrs.spe.is_empty() && attrs.extra.is_empty());
+        assert_eq!(resolve_sku_type(&attrs, 1), 1);
+        assert_eq!(serde_json::to_value(attrs).unwrap()["specImages"], serde_json::json!(["size.png", "drawing.png"]));
     }
 
     #[test]

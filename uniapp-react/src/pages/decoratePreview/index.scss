@@ -52,7 +52,7 @@ html.decorate-preview-embed *::-webkit-scrollbar {
     padding-bottom: 112px;
     // 预览框不保留商城顶栏的占位，跳到图文时避免页签遮住第一张长图。
     &.pd-cards .pd-detail-tabs .pd-subnav { position: sticky; top: 0; }
-    &.pd-cards .pd-detail-tabs :is(.desc-pic-item, .desc-text-item) { scroll-margin-top: 72rpx; }
+    &.pd-cards .pd-detail-tabs :is(.desc-pic-item, .desc-text-item, .spec-diagram, .attr-card-content) { scroll-margin-top: 72rpx; }
     .bottom-bar-box, .product-action-bar {
         position: fixed;
         bottom: 0;

@@ -211,6 +211,14 @@ const root = path.resolve(__dirname, '..');
         productStatus: 1,
         remark: '私密备注',
       };
+      const spec = { ...base, specImages: ['size.png', 'back.png'],
+        parameters: [{ attrName: '型号', attrValue: 'L100' }] };
+      const saved = productPayload(spec);
+      const again = fromDetail(saved);
+      if (again.specImages.join(',') !== 'size.png,back.png' || again.parameters[0]?.attrValue !== 'L100'
+        || saved.attrList.extra.length || saved.attrList.spe.length || saved.productDesc !== productPayload(base).productDesc)
+        throw Error('规格参数应独立保存，图片顺序不变');
+      if (productPayload({ ...again, specImages: [] }).attrList.specImages.length) throw Error('参数图未清空');
       const restricted = {
         ...base,
         productType: 4,
@@ -471,6 +479,25 @@ const root = path.resolve(__dirname, '..');
     await p.locator('.pw-paper article').first().locator('img').waitFor();
     await p.locator('.pw-undo').click();
     await shelf.first().locator('img').waitFor({ state: 'detached' });
+    const spec = p.locator('.pw-parameters');
+    await spec.locator('.pp-add').click();
+    await p.locator('.gp-item').first().dblclick();
+    await spec.locator('.pp-pic img').waitFor();
+    await spec.getByText('添加参数', { exact: true }).click();
+    await spec.locator('input').first().fill('色温范围');
+    await spec.locator('input').last().fill('2700K–5700K');
+    await spec.locator('input').last().blur();
+    if (process.env.TEST_H5) {
+      const frame = p.frameLocator('.pw-preview iframe').first();
+      await frame.locator('.pd-tab-spec.pd-selected').waitFor();
+      await frame.locator('.spec-diagram').first().waitFor();
+      await frame.getByText('2700K–5700K', { exact: true }).waitFor();
+      await p.waitForTimeout(600);
+      await snap('spec');
+    }
+    await spec.locator('button[title="移除"]').click();
+    await spec.getByRole('button', {name:'删除参数 1'}).click();
+    assert.equal(await spec.locator('.pp-pic, input').count(), 0);
 
     for (const [i, name] of [
       [1, '销售设置'],

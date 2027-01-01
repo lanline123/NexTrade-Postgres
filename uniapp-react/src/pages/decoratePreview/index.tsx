@@ -158,9 +158,16 @@ function ModulePreview() {
                     const trigger = page.querySelector<HTMLElement>(".pd-services, .service-card-box .service-card");
                     if (trigger) trigger.click();
                     else postToParent({ type: "product-editor-service-unavailable" });
-                } else if (data.target === "paragraph" && Number.isInteger(data.index) && data.index >= 0) {
-                    const item = page.querySelectorAll(".desc-pic-item, .desc-text-item").item(data.index);
-                    item?.scrollIntoView({ behavior: "smooth", block: "start" });
+                } else if (data.target === "parameters" || data.target === "paragraph") {
+                    const spec = data.target === "parameters";
+                    const tab = page.querySelector<HTMLElement>(spec ? ".pd-tab-spec" : ".pd-tab-detail");
+                    tab?.click();
+                    requestAnimationFrame(() => {
+                        const items = page.querySelectorAll(spec ? ".spec-diagram" : ".desc-pic-item, .desc-text-item");
+                        const item = Number.isInteger(data.index) && data.index >= 0 ? items.item(data.index) : null;
+                        const section = page.querySelector(spec ? ".attr-card-content" : ".product-detail-area");
+                        (item || section)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    });
                 }
                 return;
             }
@@ -306,8 +313,9 @@ function ModulePreview() {
     // submit 一并拦截（整页分支的登录页含真实表单，Enter 提交不能真的发登录请求）
     useEffect(() => {
         const block = (e: Event) => {
-            // 商品编辑器只允许打开和关闭服务说明，其他点击与表单仍由预览拦截。
+            // 商品编辑器允许切换详情页签、打开和关闭服务说明，其他点击与表单仍由预览拦截。
             if (e.type === "click" && e.target instanceof Element) {
+                if (e.target.closest(".product-editor-preview .pd-subnav > .pd-tab-spec, .product-editor-preview .pd-subnav > .pd-tab-detail")) return;
                 if (e.target.closest(".product-editor-preview .pd-services, .product-editor-preview .service-card-box .service-card")) return;
                 if (document.querySelector(".product-editor-preview") && e.target.closest(".product-service-sheet .product-service-close")) return;
             }
