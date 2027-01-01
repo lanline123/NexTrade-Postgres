@@ -172,7 +172,7 @@ impl KitchenService {
             .fetch_all(&mut *tx)
             .await
             .map_err(db_error)?;
-        let logs:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('text',summary,'worker',worker_name,'time',created_at,'undoable',previous_state IS NOT NULL AND revision=$2) FROM kitchen_event WHERE shop_id=$1 ORDER BY revision DESC LIMIT 50")
+        let logs:Vec<Value>=sqlx::query_scalar("SELECT jsonb_build_object('text',summary,'worker',worker_name,'time',to_timestamp(created_at),'undoable',previous_state IS NOT NULL AND revision=$2) FROM kitchen_event WHERE shop_id=$1 ORDER BY revision DESC LIMIT 50")
  .bind(shop).bind(state["revision"].as_i64().unwrap_or(0)).fetch_all(&mut *tx).await.map_err(db_error)?;
         tx.commit().await.map_err(db_error)?;
         Ok(

@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS order_kitchen_item (
     revision INT NOT NULL DEFAULT 1,
     PRIMARY KEY (order_id, item_id)
 );
--- Operational timestamps use timestamptz. Net weight is independent of shipping weight.
+-- Timestamps are bigint Unix seconds. Net weight is independent of shipping weight.
 CREATE TABLE IF NOT EXISTS kitchen_recipe (
     product_id integer NOT NULL,
     sku_id integer NOT NULL,
@@ -30,14 +30,14 @@ CREATE TABLE IF NOT EXISTS kitchen_event (
     worker_id integer NOT NULL,
     worker_name text NOT NULL,
     summary text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),
+    created_at bigint NOT NULL DEFAULT extract(epoch from now())::bigint,
     previous_state jsonb,
     UNIQUE (shop_id,revision)
 );
 CREATE TABLE IF NOT EXISTS kitchen_cancelled (
     order_id integer PRIMARY KEY,
     shop_id integer NOT NULL,
-    recorded_at timestamptz NOT NULL DEFAULT now()
+    recorded_at bigint NOT NULL DEFAULT extract(epoch from now())::bigint
 );
 CREATE TABLE IF NOT EXISTS kitchen_cancel_pending (
     order_id integer PRIMARY KEY,

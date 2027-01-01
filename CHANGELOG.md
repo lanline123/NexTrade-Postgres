@@ -1,3 +1,9 @@
+## 2027-01-01 迁移 105 时间口径修复【我方新增】
+
+- 后厨笔（0cfa29ea）的迁移 105 kitchen_event.created_at、kitchen_cancelled.recorded_at 用 timestamptz，违反全站 bigint Unix 秒规范，check-rust 的 Migration time-column lint 红。
+- 修复：迁移 105 与安装基线 baseline.sql 两列改 bigint（默认 extract(epoch from now())::bigint）；production.rs 日志时间改 to_timestamp(created_at) 输出，语义不变。shop 库已按旧口径执行的两列同步 ALTER 为 bigint 并更新登记 sha。
+- 同类 sweep：本批新增时间列仅此两列，无残留。
+
 ## 2026-12-31 迁移 104 时间口径修复【我方新增】
 
 - 商品预售/工作台笔（c9f59f72/c3cf6f4c）的迁移 104 product_presale.deposit_start_time/deposit_end_time 用 integer，违反全站 bigint Unix 秒规范，check-rust 的 Migration time-column lint 红、后端与迁移 102-104 部署被拦（admin/H5 已先行上线）。
