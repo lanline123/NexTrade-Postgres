@@ -348,7 +348,7 @@ export default function ProductSupply({ values, patch, inline }: Props & { inlin
           aria-label={t('刷新卡券组')} loading={loading} onClick={() => setVersion(n => n + 1)} />}
       </div>
       {card && groups.some(g => Number(g.isUse) !== 1) && <div className="pe-muted">
-        {t('未启用的卡券组需先在「营销 → 电子卡券」开启分组，再返回选择。')}
+        {t('未启用的卡券组需先在「商城 → 商品管理 → 电子卡券」开启分组，再返回选择。')}
       </div>}
       {!rows.length && <div className="pe-routing-empty">
         <IconLayers size="large" />

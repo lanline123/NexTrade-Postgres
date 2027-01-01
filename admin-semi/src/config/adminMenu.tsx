@@ -267,6 +267,10 @@ export const navGroups: NavGroup[] = [
             "label": "商品分组"
           },
           {
+            "key": "eCardManage",
+            "label": "电子卡券"
+          },
+          {
             "key": "commentManage",
             "label": "商品评价"
           },
@@ -801,10 +805,6 @@ export const navGroups: NavGroup[] = [
           {
             "key": "liveManage",
             "label": "微信直播"
-          },
-          {
-            "key": "eCardManage",
-            "label": "电子卡券"
           },
           {
             "key": "buyerShowManage",
