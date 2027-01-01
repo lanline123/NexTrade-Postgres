@@ -19,6 +19,9 @@ import { useRef, useState, useMemo, useEffect } from 'react';
 import { Button } from '@douyinfe/semi-ui';
 import {
   Images,
+  ArrowUpRight,
+  ListOrdered,
+  Copy,
   ImagePlus,
   Type,
   ArrowUp,
@@ -169,9 +172,34 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
   const [past, setPast] = useState<Block[][]>([]),
     [future, setFuture] = useState<Block[][]>([]);
   const canvas = useRef<HTMLDivElement>(null),
-    drag = useRef(-1);
+    drag = useRef<number | string | null>(null);
+  const [slot, setSlot] = useState(-1);
+  const [menu, setMenu] = useState(-1);
+  function startDrag(e: React.DragEvent, source: number | string) {
+    drag.current = source;
+    e.dataTransfer.effectAllowed = typeof source === 'number' ? 'move' : 'copy';
+    e.dataTransfer.setData('application/x-story', 'internal');
+    setGap(-1);
+    setMenu(-1);
+  }
+  function clearDrag() {
+    drag.current = null;
+    setSlot(-1);
+  }
+  function destination(e: React.DragEvent) {
+    const node = (e.target as HTMLElement).closest('article');
+    if (!node || node.parentElement !== canvas.current) return blocks.length;
+    const i = Number(node.dataset.index);
+    const rect = node.getBoundingClientRect();
+    const after = overview
+      ? e.clientX > rect.left + rect.width / 2
+      : e.clientY > rect.top + rect.height / 2;
+    return i + Number(after);
+  }
   const lastTyped = useRef({ id: 0, time: 0 });
   function show(next: Block[], index: number) {
+    setMenu(-1);
+    setGap(-1);
     setBlocks(next);
     select(index);
     onChange(next.map((b) => b.html).join(''));
@@ -221,7 +249,17 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
     <div
       className={'pw-story' + (zen ? ' pw-focus' : '')}
       onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        clearDrag();
+      }}
+      onDragEnd={clearDrag}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setMenu(-1);
+          setGap(-1);
+        }
+      }}
     >
       <div className="pw-story-mode">
         <small>
@@ -242,9 +280,11 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
             <Button
               theme="borderless"
               aria-label={t(hidden ? '展开侧栏' : '收起侧栏')}
+              aria-pressed={!hidden}
               icon={<PanelLeft size={16} />}
               onClick={() => hide(!hidden)}
             />
+            <i aria-hidden />{' '}
             <Button
               theme="light"
               icon={<Images size={15} />}
@@ -252,7 +292,9 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
             >
               {t('素材中心')}
             </Button>
+            <i aria-hidden />{' '}
             <Button
+              aria-pressed={overview}
               theme="borderless"
               icon={overview ? <GalleryVerticalEnd size={15} /> : <LayoutGrid size={15} />}
               onClick={() => {
@@ -283,6 +325,7 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
               icon={<Redo2 size={16} />}
               onClick={() => restore(false)}
             />
+            <i aria-hidden />{' '}
           </>
         )}
         <Button
@@ -303,9 +346,11 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
           <aside hidden={hidden}>
             <div className="pw-shelf-tabs">
               <button aria-pressed={assets} onClick={() => setAssets(true)}>
+                <Images size={14} />
                 {t('素材')}
               </button>
               <button aria-pressed={!assets} onClick={() => setAssets(false)}>
+                <ListOrdered size={14} />
                 {t('顺序')}
               </button>
             </div>
@@ -315,33 +360,48 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
             {assets && (
               <StoryAssets
                 gallery={gallery}
+                startDrag={startDrag}
                 add={(src) => insert([picture(src)])}
                 browse={() => open({ index: blocks.length, replace: false })}
               />
             )}
             {!assets && !blocks.length && <small>{t('添加图片后可拖动排序')}</small>}
           </aside>
-          <div className="pw-paper" ref={canvas}>
+          <div
+            className="pw-paper"
+            ref={canvas}
+            onDragOver={(e) => {
+              if (drag.current !== null) {
+                e.preventDefault();
+                setSlot(destination(e));
+              }
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSlot(-1);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const source = drag.current,
+                at = destination(e);
+              clearDrag();
+              if (typeof source === 'string') insert([picture(source)], at);
+              else if (typeof source === 'number') move(source, at - Number(source < at));
+            }}
+          >
             {blocks.map((b, i) => (
               <article
                 key={b.id}
                 data-active={i === selected}
+                data-index={i}
+                data-slot={slot === i}
                 draggable={overview}
-                onDragStart={() => {
-                  if (overview) drag.current = i;
-                }}
-                onDragEnd={() => (drag.current = -1)}
+                onDragStart={overview ? (e) => startDrag(e, i) : undefined}
                 onClick={() => {
+                  setMenu(-1);
                   if (!overview) {
                     select(i);
                     onFocusBlock(i);
                     setGap(-1);
-                  }
-                }}
-                onDrop={(e) => {
-                  if (drag.current >= 0) {
-                    e.stopPropagation();
-                    move(drag.current, i);
                   }
                 }}
               >
@@ -349,10 +409,45 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
                   <div className="pw-gap" onClick={(e) => e.stopPropagation()}>
                     <button
                       aria-label={t('在此处插入') + ' ' + (i + 1)}
-                      onClick={() => setGap(gap === i ? -1 : i)}
+                      onClick={() => {
+                        setMenu(-1);
+                        setGap(gap === i ? -1 : i);
+                      }}
                     >
                       <Plus size={14} />
                     </button>
+                    <button
+                      className="pw-grip"
+                      title={t('拖动排序或点击操作')}
+                      draggable
+                      onDragStart={(e) => startDrag(e, i)}
+                      onClick={() => {
+                        select(i);
+                        setGap(-1);
+                        setMenu(menu === i ? -1 : i);
+                      }}
+                    >
+                      <GripVertical size={17} />
+                    </button>
+                    {menu === i && (
+                      <span className="pw-part-menu">
+                        <button onClick={() => insert([{ ...b, id: ++serial }], i + 1)}>
+                          <Copy size={14} />
+                          {t('复制一份')}
+                        </button>
+                        <button
+                          onClick={() => {
+                            open({ index: i + 1, replace: false });
+                            setMenu(-1);
+                          }}
+                        >
+                          {t('下方插图')}
+                        </button>
+                        <button onClick={() => insert([textBlock('')], i + 1)}>
+                          {t('下方插入文字')}
+                        </button>
+                      </span>
+                    )}
                     {gap === i && (
                       <span>
                         <button
@@ -384,10 +479,15 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
                           new DOMParser().parseFromString(b.html, 'text/html').body.textContent}
                       </span>
                     )}
-                    <small>{i + 1}</small>
+                    <small>{String(i + 1).padStart(2, '0')}</small>
                   </button>
                 ) : b.src ? (
-                  <img src={b.src} draggable={false} alt={t('详情图片') + ' ' + (i + 1)} />
+                  <img
+                    src={b.src}
+                    draggable
+                    onDragStart={(e) => startDrag(e, i)}
+                    alt={t('详情图片') + ' ' + (i + 1)}
+                  />
                 ) : b.text === undefined ? (
                   <div
                     className="pw-prose"
@@ -429,6 +529,15 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
                 )}
                 {!overview && (
                   <div className="pw-blocktools" onClick={(e) => e.stopPropagation()}>
+                    {b.src && (
+                      <button
+                        title={t('替换图片')}
+                        onClick={() => open({ index: i, replace: true })}
+                      >
+                        <Replace size={15} />
+                        {t('换图')}
+                      </button>
+                    )}
                     <button disabled={!i} aria-label={t('上移')} onClick={() => move(i, i - 1)}>
                       <ArrowUp size={15} />
                     </button>
@@ -438,26 +547,6 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
                       onClick={() => move(i, i + 1)}
                     >
                       <ArrowDown size={15} />
-                    </button>
-                    {b.src && (
-                      <button
-                        title={t('替换图片')}
-                        onClick={() => open({ index: i, replace: true })}
-                      >
-                        <Replace size={15} />
-                      </button>
-                    )}
-                    <button
-                      title={t('下方插图')}
-                      onClick={() => open({ index: i + 1, replace: false })}
-                    >
-                      <Images size={15} />
-                    </button>
-                    <button
-                      title={t('下方插入文字')}
-                      onClick={() => insert([textBlock('')], i + 1)}
-                    >
-                      <Type size={15} />
                     </button>
                     <button
                       title={t('移除')}
@@ -476,11 +565,12 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
             ))}
             <button
               className="pw-add"
+              data-slot={slot === blocks.length}
               onClick={() => open({ index: blocks.length, replace: false })}
             >
               <ImagePlus size={24} />
-              <b>{t(blocks.length ? '继续添加图片' : '从素材中心选择详情长图')}</b>
-              <small>{t('支持多选，长图按选择顺序无缝排列')}</small>
+              <b>{t(blocks.length ? '添加图片' : '从素材中心选择详情长图')}</b>
+              {!blocks.length && <small>{t('支持多选，长图按选择顺序无缝排列')}</small>}
             </button>
           </div>
         </div>
@@ -505,10 +595,12 @@ export default function ProductStory({ value, gallery, onChange, onFocusBlock }:
 type StoryImage = { picUrl?: string; picThumb?: string; picName?: string };
 function StoryAssets({
   gallery,
+  startDrag,
   add,
   browse,
 }: {
   gallery: string[];
+  startDrag: (e: React.DragEvent, src: string) => void;
   add: (src: string) => void;
   browse: () => void;
 }) {
@@ -541,9 +633,12 @@ function StoryAssets({
               type="button"
               key={src + i}
               title={t('加入详情') + ' · ' + (picName || i + 1)}
+              draggable
+              onDragStart={(e) => startDrag(e, src)}
               onClick={() => add(src)}
             >
               <img
+                draggable={false}
                 loading="lazy"
                 src={picThumb || src}
                 alt={picName || t('图片') + ' ' + (i + 1)}
@@ -562,7 +657,7 @@ function StoryAssets({
       </b>
       {tiles(gallery.map((picUrl) => ({ picUrl })))}
       <button className="pw-browse" onClick={browse}>
-        {t('素材中心')} <Images size={14} />
+        {t('素材中心')} <ArrowUpRight size={14} />
       </button>
       {tiles(images)}
       <button className="pw-browse" onClick={browse}>
