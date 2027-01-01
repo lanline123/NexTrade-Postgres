@@ -11,6 +11,7 @@ import {
   Space,
   SideSheet,
   Switch,
+  TextArea,
   Toast,
 } from '@douyinfe/semi-ui';
 import { apiGet, apiPost, apiUpload } from '../api';
@@ -435,12 +436,98 @@ function ECardSwitch({ id, value, group = false, disabled, onSaved }: {
     loading={saving} onChange={change} />;
 }
 
+/* 多行粘贴导入（我方新增）：一行一条，行内分隔符拆「卡券名称/卡券密码」，
+ * 只有一段时该段同时作名称与密码（自动补齐）；空行跳过；
+ * 分隔符一侧为空、或与本次粘贴重复的行标为有误，导入时留在编辑框里。 */
+type PasteRow = {
+  lineNo: number; raw: string; name: string; pwd: string; auto: boolean; error: string;
+};
+
+function splitPasteLine(raw: string): string[] {
+  const line = raw.trim();
+  const dash = line.match(/^(.*?)\s*-{2,}\s*(.*)$/);
+  if (dash) return [dash[1].trim(), dash[2].trim()];
+  for (const sep of ['\t', '|', ';', ',', '，', '；']) {
+    const idx = line.indexOf(sep);
+    if (idx >= 0) return [line.slice(0, idx).trim(), line.slice(idx + 1).trim()];
+  }
+  const space = line.match(/^(\S+)\s+(.+)$/);
+  if (space) return [space[1], space[2].trim()];
+  return [line];
+}
+
+function parsePasteText(text: string): { rows: PasteRow[]; emptyCount: number } {
+  const rows: PasteRow[] = [];
+  let emptyCount = 0;
+  const seen = new Map<string, number>();
+  text.split(/\r\n|\r|\n/).forEach((raw, i) => {
+    if (!raw.trim()) { emptyCount += 1; return; }
+    const parts = splitPasteLine(raw);
+    const row: PasteRow = { lineNo: i + 1, raw, name: '', pwd: '', auto: false, error: '' };
+    if (parts.length === 1) {
+      row.name = row.pwd = parts[0];
+      row.auto = true;
+    } else {
+      [row.name, row.pwd] = parts;
+      if (!row.name) row.error = '名称为空';
+      else if (!row.pwd) row.error = '密码为空';
+    }
+    if (!row.error) {
+      const key = `${row.name}\u0000${row.pwd}`;
+      const first = seen.get(key);
+      if (first !== undefined) row.error = `与第 ${first} 行重复`;
+      else seen.set(key, row.lineNo);
+    }
+    rows.push(row);
+  });
+  return { rows, emptyCount };
+}
+
 function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }) {
   const { t } = useI18n();
   const query = React.useMemo(() => ({ groupId }), [groupId]);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const [revision, setRevision] = useState(0);
   const [uploading, setUploading] = useState(false);
+  const [pasteMode, setPasteMode] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [showPastePwd, setShowPastePwd] = useState(false);
+  const [pasteImporting, setPasteImporting] = useState(false);
+  const [pasteResult, setPasteResult] = useState('');
+  const pasteParsed = React.useMemo(() => parsePasteText(pasteText), [pasteText]);
+  const pasteValid = pasteParsed.rows.filter(r => !r.error);
+  const pasteAuto = pasteValid.filter(r => r.auto).length;
+  const pasteErrs = pasteParsed.rows.filter(r => r.error);
+  const maskPastePwd = (p: string) => showPastePwd || p.length <= 2
+    ? (showPastePwd ? p : `${p.charAt(0)}••`)
+    : `${p.slice(0, 1)}•••${p.slice(-1)}`;
+  const importPaste = async () => {
+    if (pasteImporting || pasteValid.length === 0) return;
+    setPasteImporting(true);
+    setPasteResult('');
+    const failed: PasteRow[] = [...pasteErrs];
+    let success = 0;
+    // 复用现有单条创建接口逐条导入，失败行留在编辑框里改好可再导入
+    for (const row of pasteValid) {
+      try {
+        await apiPost('/product/eCard/create',
+          { groupId, cardNumber: row.name, cardPwd: row.pwd, isUse: 0 });
+        success += 1;
+      } catch {
+        failed.push(row);
+      }
+    }
+    failed.sort((a, b) => a.lineNo - b.lineNo);
+    setPasteText(failed.map(r => r.raw).join('\n'));
+    setPasteImporting(false);
+    if (success > 0) setRevision(n => n + 1);
+    setPasteResult(failed.length
+      ? t('导入完成：成功 {success} 条，失败 {failed} 行留在编辑框里，改好后可再点导入。',
+        { success, failed: failed.length })
+      : t('导入完成：成功 {success} 条，失败 0 行。', { success }));
+    if (success > 0) Toast.success({ content: t('导入成功') });
+    else Toast.error({ content: t('导入失败') });
+  };
   const copyCard = async (row: Record<string, any>) => {
     try {
       await navigator.clipboard.writeText([row.cardNumber, row.cardPwd].join('\n'));
@@ -471,6 +558,87 @@ function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }
         if (file) void upload(file);
       }} />
     </div>}
+    {!readOnly && pasteMode && <div style={{
+      marginBottom: 16, border: '1.5px dashed #e8730c', borderRadius: 12,
+      background: '#fffdf9', padding: 18,
+    }}>
+      <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 6 }}>
+        {t('多行粘贴导入')}
+        <Tag color="orange" style={{ marginLeft: 8 }}>{t('新增模式')}</Tag>
+      </div>
+      <ul style={{ margin: '0 0 14px', paddingLeft: 20, color: '#4a4f5e', fontSize: 14 }}>
+        <li>{t('一行一条：直接把多行内容粘贴进来，自动按行拆分。')}</li>
+        <li>{t('行内用 Tab、逗号、分号、竖线、---- 或空格分隔「卡券名称」与「卡券密码」。')}</li>
+        <li>{t('一行只有一段时，该段同时作名称与密码（预览里标「自动补齐」）。')}</li>
+        <li>{t('空行自动跳过；分隔符一侧为空、或与本次粘贴重复的行标为有误，导入时留在框里。')}</li>
+      </ul>
+      <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('粘贴区（一行一条）')}</div>
+      <TextArea value={pasteText} autosize={{ minRows: 7, maxRows: 16 }}
+        placeholder={t('在这里粘贴，一行一条，例如：\n账号1----密码1\n账号2,密码2')}
+        onChange={v => { setPasteText(v); setPasteResult(''); }} />
+      <Space wrap style={{ marginTop: 14 }}>
+        <Tag color="green">{t('可导入')} {pasteValid.length} {t('条')}</Tag>
+        <Tag color="orange">{t('自动补齐')} {pasteAuto} {t('条')}</Tag>
+        <Tag color="red">{t('有误')} {pasteErrs.length} {t('行')}</Tag>
+        <Tag color="grey">{t('空行跳过')} {pasteParsed.emptyCount} {t('行')}</Tag>
+      </Space>
+      {pasteErrs.length > 0 && <div style={{
+        marginTop: 12, background: '#fdecea', border: '1px solid #f3c2bb', color: '#8c2b20',
+        borderRadius: 8, padding: '10px 14px', fontSize: 14,
+      }}>
+        {t('有 {count} 行有误（第 {lines} 行），导入时这些行会留在编辑框里，其余正常导入。',
+          { count: pasteErrs.length, lines: pasteErrs.map(r => r.lineNo).join('、') })}
+      </div>}
+      <div style={{ display: 'flex', alignItems: 'center', marginTop: 18 }}>
+        <div style={{ flex: 1, fontWeight: 600 }}>{t('拆分预览')}</div>
+        <Button theme="borderless" size="small" onClick={() => setShowPastePwd(!showPastePwd)}>
+          {showPastePwd ? t('隐藏密码') : t('显示密码')}
+        </Button>
+        <Button theme="borderless" size="small"
+          onClick={() => { setPasteText(''); setPasteResult(''); }}>{t('清空')}</Button>
+      </div>
+      <div style={{ border: '1px solid #e5e8f0', borderRadius: 10, overflow: 'hidden', marginTop: 8 }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+          <thead><tr style={{ background: '#f5f6fa', textAlign: 'left' }}>
+            <th style={{ padding: '11px 14px', width: 56 }}>{t('行号')}</th>
+            <th style={{ padding: '11px 14px' }}>{t('卡券名称')}</th>
+            <th style={{ padding: '11px 14px' }}>{t('卡券密码')}</th>
+            <th style={{ padding: '11px 14px', width: 150 }}>{t('状态')}</th>
+          </tr></thead>
+          <tbody>
+            {pasteParsed.rows.map(row => <tr key={row.lineNo}
+              style={row.error ? { background: '#fff8f7' } : undefined}>
+              <td style={{ padding: '11px 14px', borderTop: '1px solid #e5e8f0' }}>{row.lineNo}</td>
+              <td style={{ padding: '11px 14px', borderTop: '1px solid #e5e8f0', wordBreak: 'break-all' }}>
+                {row.name || t('（空）')}</td>
+              <td style={{ padding: '11px 14px', borderTop: '1px solid #e5e8f0', wordBreak: 'break-all' }}>
+                {row.pwd ? maskPastePwd(row.pwd) : t('（空）')}</td>
+              <td style={{ padding: '11px 14px', borderTop: '1px solid #e5e8f0' }}>
+                {row.error
+                  ? <Tag color="red">{t('有误')}：{t(row.error)}</Tag>
+                  : row.auto
+                    ? <Tag color="orange">{t('自动补齐')}</Tag>
+                    : <Tag color="green">{t('正常')}</Tag>}
+              </td>
+            </tr>)}
+          </tbody>
+        </table>
+        {pasteParsed.rows.length === 0 && <div style={{
+          padding: '34px 16px', textAlign: 'center', color: '#6b7280',
+        }}>{t('编辑框是空的，粘贴内容后这里实时显示拆分结果。')}</div>}
+      </div>
+      <Space wrap style={{ marginTop: 16 }}>
+        <Button theme="solid" type="warning" loading={pasteImporting}
+          disabled={pasteValid.length === 0} onClick={() => void importPaste()}>
+          {t('导入这 {count} 条', { count: pasteValid.length })}
+        </Button>
+        <Text type="tertiary">{t('成功的进下方卡列表，有误行留在编辑框里改。')}</Text>
+      </Space>
+      {pasteResult && <div style={{
+        marginTop: 14, borderRadius: 8, padding: '12px 14px', fontSize: 14,
+        background: '#e8f6f0', border: '1px solid #b5dfcb', color: '#0d5c40',
+      }}>{pasteResult}</div>}
+    </div>}
     <ListPage reloadVersion={revision} api="/product/eCard/list" query={query} rowKey="cardId"
       actionWidth={readOnly ? 80 : 190} rowActionsPosition="before"
       rowActions={row => <Button theme="borderless" size="small" title={t('复制卡券名称和密码')}
@@ -486,9 +654,19 @@ function ECardList({ groupId, readOnly }: { groupId: number; readOnly: boolean }
             disabled={readOnly || Number(row.orderId) > 0} onSaved={() => setRevision(n => n + 1)} /> },
         { title: '创建时间', dataIndex: 'addTime', width: 168 },
       ]}
-      toolbarExtra={!readOnly && <Button loading={uploading} onClick={() => fileInput.current?.click()}>
-        {t('批量导入电子卡券')}
-      </Button>}
+      toolbarExtra={!readOnly && <Space wrap>
+        <Button loading={uploading} onClick={() => fileInput.current?.click()}>
+          {t('批量导入电子卡券')}
+        </Button>
+        <Button type="warning" theme={pasteMode ? 'solid' : 'light'}
+          style={{ border: '1.5px dashed #e8730c' }}
+          onClick={() => setPasteMode(!pasteMode)}>
+          {pasteMode ? t('切回文件/单条导入') : t('多行粘贴导入')}
+        </Button>
+        <Text type="tertiary">
+          {t('当前模式')}：{pasteMode ? t('多行粘贴导入') : t('文件 / 单条导入')}
+        </Text>
+      </Space>}
       drawer={readOnly ? undefined : {
         title: '电子卡券', addText: '添加电子卡券', width: 520, idField: 'cardId',
         createApi: '/product/eCard/create', updateApi: '/product/eCard/update', deleteApi: '/product/eCard/del',
