@@ -1,3 +1,8 @@
+## 2027-01-01 后厨端点权限登记【我方新增】
+
+- 后厨笔（0cfa29ea）新增 5 条 admin 端点未登记权限，check-rust 的 all_protected_routes_registered 测试红。
+- 修复：supplemental_permissions.rs 手工补登记 recipes/workspace/item/operate/saveRecipes 五条，权限 kitchenManage 与既有 board 一致（未全量重跑生成器，避免其余端点权限名漂移）。
+
 ## 2027-01-01 迁移 105 时间口径修复【我方新增】
 
 - 后厨笔（0cfa29ea）的迁移 105 kitchen_event.created_at、kitchen_cancelled.recorded_at 用 timestamptz，违反全站 bigint Unix 秒规范，check-rust 的 Migration time-column lint 红。
