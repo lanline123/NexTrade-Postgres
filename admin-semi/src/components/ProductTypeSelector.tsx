@@ -1,32 +1,103 @@
+import { useEffect, useRef } from 'react';
 import {
-  IconBookOpenStroked, IconCalendarClockStroked, IconCartStroked, IconCloudStroked,
-  IconCreditCardStroked, IconGiftStroked, IconHomeStroked, IconKeyStroked,
-} from '@douyinfe/semi-icons';
+  Box,
+  Cloud,
+  KeyRound,
+  BookOpen,
+  CalendarDays,
+  House,
+  Gift,
+  CreditCard,
+  X,
+} from 'lucide-react';
 import { useI18n } from '../i18n';
-
 export const productTypeLabels: Record<number, string> = {
-  1: '普通商品', 2: '虚拟商品', 3: '卡密商品', 4: '付费内容',
-  5: '预约到店', 6: '上门服务', 7: '实体礼品卡', 8: '电子礼品卡',
+  1: '普通商品',
+  2: '虚拟商品',
+  3: '卡密商品',
+  4: '付费内容',
+  5: '预约到店',
+  6: '上门服务',
+  7: '实体礼品卡',
+  8: '电子礼品卡',
 };
-
-const kinds = [
-  { id: 1, icon: IconCartStroked, hint: '快递、配送或自提' },
-  { id: 2, icon: IconCloudStroked, hint: '链接、附件或上游货源' },
-  { id: 3, icon: IconKeyStroked, hint: '本地卡券或上游发卡' },
-  { id: 4, icon: IconBookOpenStroked, hint: '购买后查看或下载' },
-  { id: 5, icon: IconCalendarClockStroked, hint: '预约后到店消费' },
-  { id: 6, icon: IconHomeStroked, hint: '预约后上门服务' },
-  { id: 7, icon: IconGiftStroked, hint: '配送实体卡片' },
-  { id: 8, icon: IconCreditCardStroked, hint: '在线领取卡号和卡密' },
+const icons = [Box, Cloud, KeyRound, BookOpen, CalendarDays, House, Gift, CreditCard];
+const hints = [
+  '快递、配送或自提',
+  '链接、附件或上游货源',
+  '本地卡券或上游发卡',
+  '购买后查看或下载',
+  '到店体验服务',
+  '预约上门时段',
+  '配送实体卡片',
+  '在线领取卡号与卡密',
 ];
-
-export default function ProductTypeSelector({ value, onChange }: { value: number; onChange: (value: number) => void }) {
-  const { t } = useI18n();
-  return <div className="pe-types" role="radiogroup" aria-label={t('商品类型')}>
-    {kinds.map(({ id, icon: Icon, hint }) => <button key={id} type="button" role="radio" aria-checked={value === id}
-      onClick={() => onChange(id)}>
-      <Icon size="large" />
-      <span>{t(productTypeLabels[id])}<small>{t(hint)}</small></span>
-    </button>)}
-  </div>;
+export function TypeIcon({ value }: { value: number }) {
+  const Icon = icons[value - 1] || Box;
+  return <Icon size={16} />;
+}
+export default function ProductTypeSelector({
+  value,
+  onChange,
+  locked,
+  close,
+}: {
+  value: number;
+  onChange: (value: number) => void;
+  locked: boolean;
+  close: () => void;
+}) {
+  const { t } = useI18n(),
+    ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    dialog.querySelector<HTMLButtonElement>('[aria-checked=true]:enabled')?.focus();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      className="pwTypeDialog"
+      ref={ref}
+      aria-label={t('商品类型')}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') e.stopPropagation();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div>
+        <header>
+          <strong>{t('商品类型')}</strong>
+          <button type="button" aria-label={t('关闭')} onClick={close}>
+            <X size={18} />
+          </button>
+        </header>
+        <p>{t(locked ? '已保存的商品不能更改类型。' : '保存后不可更改商品类型。')}</p>
+        <div className="pe-types" role="radiogroup" aria-label={t('商品类型')}>
+          {icons.map((Icon, i) => (
+            <button
+              type="button"
+              role="radio"
+              key={i}
+              aria-checked={value === i + 1}
+              disabled={locked}
+              onClick={() => onChange(i + 1)}
+            >
+              <Icon size={22} />
+              <span>
+                {t(productTypeLabels[i + 1])}
+                <small>{t(hints[i])}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </dialog>
+  );
 }

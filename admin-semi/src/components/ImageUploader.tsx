@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState,type ReactNode } from 'react';
 import { IconArrowLeft, IconArrowRight, IconClose, IconGallery, IconRefresh } from '@douyinfe/semi-icons';
 import { useI18n } from '../i18n';
 import GalleryPickerModal from './GalleryPickerModal';
@@ -7,6 +7,8 @@ interface ImageUploaderProps {
   value: string[];
   onChange: (next: string[]) => void;
   addLabel?: string;
+  selectionOnly?: boolean;
+  addIcon?: ReactNode;
   onAdd?: () => void;
   max?: number;
   single?: boolean;
@@ -17,6 +19,8 @@ export default function ImageUploader({
   value,
   onChange,
   addLabel,
+  addIcon,
+  selectionOnly,
   onAdd,
   max = 9,
   single = false,
@@ -125,7 +129,7 @@ export default function ImageUploader({
             className="image-uploader-add is-gallery"
             onClick={onAdd ?? (() => setPickerOpen(true))}
           >
-            <IconGallery />
+            {addIcon ?? <IconGallery />}
             <span>{t(addLabel || '素材中心')}</span>
           </button>
         )}
@@ -133,10 +137,11 @@ export default function ImageUploader({
       {!single ? (
         <div className="image-uploader-tip">
           <span className="image-count">{value.length} / {limit}</span>
-          {t('支持 JPG / PNG / WebP / SVG，可拖动或使用箭头调整顺序。')}
+          {t(selectionOnly ? '首张为主图，拖动可排序。' : '支持 JPG / PNG / WebP / SVG，可拖动或使用箭头调整顺序。')}
         </div>
       ) : null}
       <GalleryPickerModal
+        selectionOnly={selectionOnly}
         visible={pickerOpen}
         multiple={!single}
         limit={Math.max(remaining, 0)}

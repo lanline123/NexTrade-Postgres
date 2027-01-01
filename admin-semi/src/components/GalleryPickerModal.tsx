@@ -52,6 +52,7 @@ interface GalleryTreeNode {
 
 interface GalleryPickerModalProps {
   visible: boolean;
+  selectionOnly?: boolean;
   mediaType?: 'image' | 'video';
   multiple?: boolean;
   limit?: number;
@@ -86,6 +87,7 @@ const filterTree = (nodes: GalleryTreeNode[], keyword: string): GalleryTreeNode[
 
 export default function GalleryPickerModal({
   visible,
+  selectionOnly = false,
   mediaType = 'image',
   multiple = true,
   limit,
@@ -485,6 +487,7 @@ export default function GalleryPickerModal({
 
   // 上传落点：默认当前选中文件夹；拖到某个文件夹行上则落该文件夹（原版 GalleryPicker 拖拽/上传均带 topGalleryId）
   const upload = async (files: FileList | null, targetGalleryId: number = galleryId) => {
+    if (selectionOnly) return;
     if (!files?.length) return;
     if (isDemo()) {
       Toast.warning({ content: t('演示模式不支持上传图片') });
@@ -607,6 +610,7 @@ export default function GalleryPickerModal({
         if (dragFolderId === null && dragId === null && event.dataTransfer.types.includes('Files')) {
           event.preventDefault();
           event.stopPropagation();
+          if (selectionOnly) { event.dataTransfer.dropEffect = 'none'; return; }
           event.dataTransfer.dropEffect = 'copy';
           setDropFolderId(folderId);
         } else if (dragFolderId !== null) {
@@ -784,27 +788,29 @@ export default function GalleryPickerModal({
           </div>
         </aside>
         <section className="gp-main">
-          {imageLimits && !isVideo && <div style={{ padding: '8px 16px', fontSize: 13, color: 'var(--muted)' }}>
+          {!selectionOnly && imageLimits && !isVideo && <div style={{ padding: '8px 16px', fontSize: 13, color: 'var(--muted)' }}>
             {t('新上传的静态图片将按比例优化')} · {imageLimits.maxWidth} × {imageLimits.maxHeight} · {t('目标')} {imageLimits.targetBytes / 1024} KB
           </div>}
           <div className="gp-toolbar">
-            <Button
-              type="primary"
-              theme="solid"
-              icon={isVideo ? <IconVideo /> : <IconGallery />}
-              loading={uploading}
-              onClick={() => fileRef.current?.click()}
-            >
-              {isVideo ? t('上传视频') : t('上传图片')}
-            </Button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept={isVideo ? 'video/mp4' : 'image/*'}
-              multiple={multiple}
-              hidden
-              onChange={(event) => void upload(event.target.files)}
-            />
+            {!selectionOnly && <>
+              <Button
+                type="primary"
+                theme="solid"
+                icon={isVideo ? <IconVideo /> : <IconGallery />}
+                loading={uploading}
+                onClick={() => fileRef.current?.click()}
+              >
+                {isVideo ? t('上传视频') : t('上传图片')}
+              </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept={isVideo ? 'video/mp4' : 'image/*'}
+                multiple={multiple}
+                hidden
+                onChange={(event) => void upload(event.target.files)}
+              />
+            </>}
             <Input
               className="gp-search"
               prefix={<IconSearch />}
@@ -824,6 +830,7 @@ export default function GalleryPickerModal({
             onDragOver={(event) => {
               if (!event.dataTransfer.types.includes('Files')) return;
               event.preventDefault();
+              if (selectionOnly) { event.dataTransfer.dropEffect = 'none'; return; }
               event.dataTransfer.dropEffect = 'copy';
               setFileDragOver(true);
             }}

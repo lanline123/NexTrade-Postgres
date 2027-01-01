@@ -21,7 +21,7 @@ const root = path.resolve(__dirname, '..');
  import {ruleOf,presaleIssue} from './src/components/PresaleEditor';
  Object.assign(window,{model,saveProduct,appendRoutes,buyerDraft,ruleOf,presaleIssue});
  const app=createRoot(document.getElementById('root'));
- window.show=(productId)=>app.render(<Editor visible productId={productId} categories={[{id:1,name:'数码'}]} brands={[]} onSaved={()=>window.saved=true} onCancel={()=>{}}/>);
+ window.show=(productId)=>app.render(<Editor visible productId={productId} categories={[{id:1,name:'数码'},{id:2,name:'数码 / 耳机'},{id:3,name:'数码 / 耳机 / 蓝牙耳机'},{id:4,name:'数码 / 耳机 / 头戴式耳机'},{id:5,name:'生活 / 厨房 / 厨具'}]} brands={[{id:12,name:'Sony'},{id:14,name:'Bose'},{id:15,name:'小米'},{id:16,name:'Apple'}]} onSaved={()=>window.saved=true} onCancel={()=>{}}/>);
  window.listProducts=()=>app.render(<Products/>);
  window.show();
  `,
@@ -295,8 +295,77 @@ const root = path.resolve(__dirname, '..');
       return tests;
     });
     assert.equal(results.length, 8);
+    await p.locator('[data-section=overview] [data-field=productPrice] input').fill('26');
+    await p.locator('.pwManagePrice').click();
+    assert.equal(
+      Number(await p.locator('[data-section=price] [data-field=productPrice] input').inputValue()),
+      26,
+    );
+    await tab('商品信息');
+
+    for (const [trigger, kind] of [
+      [p.locator('.pw-media .image-uploader-add').first(), '图片'],
+      [p.getByLabel('添加透明图'), '图片'],
+      [p.getByLabel('选择商品视频'), '视频'],
+    ]) {
+      await trigger.click();
+      const picker = p.locator('[role=dialog]:has(.gp-footer)');
+      await picker.getByText('从素材中心选择' + kind, { exact: true }).waitFor();
+      if (await picker.locator('input[type=file]').count()) throw Error('不应提供本地上传');
+      await picker.locator('.gp-footer').getByText('取消').click();
+      await picker.waitFor({ state: 'hidden' });
+    }
     await p.getByRole('combobox', { name: '商品类目' }).fill('shuma');
-    await p.locator('.pw-results button').first().click();
+    await p.locator('.idHits button').first().click();
+    const snap = async (name) => {
+      if (process.env.OUTPUT_DIR)
+        await p.screenshot({
+          path: path.join(process.env.OUTPUT_DIR, 'identity-' + name + '.png'),
+        });
+    };
+    await p.locator('.idBrowse').first().click();
+    assert.equal(await p.locator('.idTree>div').count(), 3);
+    await p.waitForTimeout(500);
+    await snap('tree');
+    const cards = await p
+      .locator('.idCard')
+      .evaluateAll((nodes) => nodes.map((el) => el.getBoundingClientRect().toJSON()));
+    const panel = await p.locator('.idList').boundingBox();
+    assert.equal(cards[0].y, cards[1].y);
+    assert(
+      panel.y >= cards[0].bottom && Math.abs(panel.width - (cards[1].right - cards[0].left)) < 2,
+    );
+    await p.locator('.idTree').getByText('蓝牙耳机', { exact: true }).click();
+    assert.equal(await p.locator('.idTrail>span').count(), 3);
+    await p.locator('.idBrowse').last().click();
+    await p.locator('.idLetters').getByText('S', { exact: true }).click();
+    assert.equal(await p.locator('.idBrands .idOption').count(), 1);
+    await p.locator('.idBrands .idOption').first().click();
+    await p.getByLabel('搜索商品品牌').fill('xiaomi');
+    await p.getByLabel('搜索商品品牌').press('Enter');
+    assert.equal(await p.locator('.idCurrent strong').innerText(), '小米');
+    await p.locator('.pw-kind').click();
+    assert.equal(await p.locator('dialog[open] .pe-types button').count(), 8);
+    await snap('dialog');
+    const popup = await p.locator('dialog[open]').boundingBox();
+    assert.equal(popup.width, 700);
+    assert.equal(popup.x + popup.width / 2, 720);
+    assert.equal(
+      await p
+        .locator('.pe-types')
+        .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
+      2,
+    );
+    await p.keyboard.press('Escape');
+    await p.locator('dialog[open]').waitFor({ state: 'detached' });
+    await p.locator('.pw-screen').waitFor();
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.locator('.idBrowse').last().click();
+    await p.waitForTimeout(450);
+    await snap('mobile');
+    assert(await p.locator('.pw-scroll').evaluate((el) => el.scrollWidth <= el.clientWidth + 2));
+    await p.getByLabel('收起选择').click();
+    await p.setViewportSize({ width: 1440, height: 940 });
     await tab('服务说明');
     await p.getByText('恢复默认', { exact: true }).click();
     assert.equal(await p.locator('.pw-selected-services>div').count(), 1);
@@ -453,7 +522,13 @@ const root = path.resolve(__dirname, '..');
       console.log(i, name, 'OK');
     }
     await p.evaluate(() => window.show(42));
-    await tab('货源与交付');
+    await p.locator('.pwSupplyLink').waitFor();
+    await p.waitForTimeout(700);
+    await snap('edit');
+    await p.locator('.pw-kind').click();
+    assert.equal(await p.locator('dialog[open] .pe-types button:disabled').count(), 8);
+    await p.locator('dialog[open] header button').click();
+    await p.locator('.pwSupplyLink').click();
     await p
       .locator('.scRow')
       .filter({ hasText: '会员本地月卡' })

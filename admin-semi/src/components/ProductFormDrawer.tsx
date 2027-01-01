@@ -21,11 +21,13 @@ import {
 } from '@douyinfe/semi-ui';
 import { createPortal } from 'react-dom';
 import {
-  Box,
+  Tag as PriceTag,
+  KeyRound,
+  ChevronRight,
   Info,
   Images,
-  ListTree,
-  BadgeCheck,
+  ImagePlus,
+  Video,
   ArrowLeft,
   Blocks,
   Eye,
@@ -63,7 +65,7 @@ import {
   saleModes,
   type Entry,
 } from './ProductPanels';
-import { QuickChoice, SellingPoints } from './ProductIdentity';
+import { IdentityChoices, SellingPoints } from './ProductIdentity';
 import ProductPublishing from './ProductPublishing';
 import TransparentPicture from './TransparentPicture';
 import ProductStory from './ProductStory';
@@ -76,7 +78,7 @@ import ImageUploader from './ImageUploader';
 import BarcodeScanButton from './BarcodeScanner';
 import ProductVideoField from './ProductVideoField';
 import DeliveryFilesField from './DeliveryFilesField';
-import ProductTypeSelector, { productTypeLabels } from './ProductTypeSelector';
+import ProductTypeSelector, { TypeIcon, productTypeLabels } from './ProductTypeSelector';
 import { DeliveryContent, ProductSourceSelect } from './ProductTypeFields';
 import ProductSources from './ProductSources';
 import PresaleEditor from './PresaleEditor';
@@ -95,7 +97,6 @@ import {
 } from './productEditorModel';
 import { saveProduct, type SavedProduct } from './saveProduct';
 import GalleryPickerModal from './GalleryPickerModal';
-import { uploadGalleryFile } from './galleryUpload';
 import './ProductEditor.css';
 import './ProductWorkspace.css';
 
@@ -125,7 +126,7 @@ const standardTabs = [
 ];
 const icons: Record<string, typeof Package> = {
   library: Blocks,
-  overview: Boxes,
+  overview: PriceTag,
   media: Tags,
   parameters: ClipboardList,
   shipping: Truck,
@@ -246,10 +247,8 @@ function ProductEditor({
   const [active, setActive] = useState('basic');
   const [expanded, setExpanded] = useState(false);
   const [detailBusy, setUploading] = useState(false);
-  const [galleryBusy, uploadGallery] = useState(false);
   const [chooseGallery, openGallery] = useState(false);
-  const galleryFile = useRef<HTMLInputElement>(null);
-  const uploading = detailBusy || galleryBusy;
+  const uploading = detailBusy;
   const [visited, setVisited] = useState(new Set(['basic']));
   const activate = (id: string) => {
     setActive(id);
@@ -285,10 +284,11 @@ function ProductEditor({
         apiGet<Fields[]>('/order/kitchen/recipes', { productId }).catch(() => null),
       ]);
       if (recipes) {
-        const base = recipes.find(r => !r.skuId);
+        const base = recipes.find((r) => !r.skuId);
         values.kitchenGrams = base?.grams;
         values.kitchenStation = base?.station;
-        for (const row of values.skuRows) row.kitchenGrams = recipes.find(r => r.skuId === row.skuId)?.grams;
+        for (const row of values.skuRows)
+          row.kitchenGrams = recipes.find((r) => r.skuId === row.skuId)?.grams;
       } else values.kitchenUnavailable = true;
       if (sale) {
         values.manualSaleStatus = Number(sale.manualSaleStatus ?? 1);
@@ -451,7 +451,11 @@ function ProductEditor({
       if (
         !saved.id &&
         !productId &&
-        (binds || v.recipesChanged || v.skuRows?.some((row: Fields) => row.recipeChanged) || v.scheduleChanged || attachmentParts(v.units).some((u: Fields) => u.pendingFile))
+        (binds ||
+          v.recipesChanged ||
+          v.skuRows?.some((row: Fields) => row.recipeChanged) ||
+          v.scheduleChanged ||
+          attachmentParts(v.units).some((u: Fields) => u.pendingFile))
       ) {
         Toast.warning(t('商品已保存，接口未返回商品 ID，请从列表编辑并完成后续设置。'));
       } else {
@@ -496,11 +500,6 @@ function ProductEditor({
     >
       {label && (
         <div className="pe-label">
-          {key === 'categoryId' ? (
-            <ListTree size={17} />
-          ) : key === 'brandId' ? (
-            <BadgeCheck size={17} />
-          ) : null}
           {t(label)}
           {required && <b> *</b>}
         </div>
@@ -548,6 +547,8 @@ function ProductEditor({
       key,
       label,
       <InputNumber
+        prefix={['productPrice', 'costPrice', 'marketPrice'].includes(key) ? '¥' : undefined}
+        suffix={key === 'productStock' ? v.productUnit || t('件') : undefined}
         min={0}
         precision={precision}
         disabled={disabled}
@@ -583,31 +584,6 @@ function ProductEditor({
       {t(label)}
     </label>
   );
-  async function addGallery(files: File[]) {
-    if (!files.length || galleryBusy) return;
-    if (isDemo()) {
-      Toast.warning(t('演示模式不支持上传'));
-      return;
-    }
-    const free = 9 - v.gallery.length;
-    if (files.length > free) Toast.info(t('商品图片最多 9 张'));
-    uploadGallery(true);
-    const added: string[] = [];
-    try {
-      for (const file of files.slice(0, free)) {
-        try {
-          const url = await uploadGalleryFile(file, false);
-          if (!url) throw new Error();
-          added.push(url);
-        } catch {
-          Toast.error(file.name + ' · ' + t('上传失败'));
-        }
-      }
-      if (added.length) set('gallery', [...v.gallery, ...added]);
-    } finally {
-      uploadGallery(false);
-    }
-  }
   const parameters = v.parameters as Fields[];
   const sections: { id: string; title: string; body: ReactNode; note?: string }[] = [];
   const section = (id: string, title: string, body: ReactNode, note?: string) =>
@@ -625,7 +601,6 @@ function ProductEditor({
               <Button
                 size="small"
                 theme="borderless"
-                disabled={galleryBusy}
                 onClick={() => setErase(true)}
               >
                 {t('AI智能消除')}
@@ -634,7 +609,7 @@ function ProductEditor({
             <Button
               theme="borderless"
               size="small"
-              disabled={v.gallery.length >= 9 || galleryBusy}
+              disabled={v.gallery.length >= 9}
               onClick={() => openGallery(true)}
             >
               <Images size={15} /> {t('从素材中心选择')}
@@ -644,33 +619,24 @@ function ProductEditor({
             'gallery',
             '',
             <>
-              <input
-                ref={galleryFile}
-                hidden
-                type="file"
-                multiple
-                accept="image/png,image/jpeg,image/gif,image/webp,image/avif"
-                onChange={(e) => {
-                  void addGallery(Array.from(e.target.files || []));
-                  e.target.value = '';
-                }}
-              />
               {chooseGallery && (
                 <GalleryPickerModal
+                  selectionOnly
                   visible
                   multiple
                   limit={9 - v.gallery.length}
                   onCancel={() => openGallery(false)}
                   onConfirm={(urls) => {
-                    set('gallery', [...v.gallery, ...urls].slice(0, 9));
+                    set('gallery', [...new Set([...v.gallery, ...urls])].slice(0, 9));
                     openGallery(false);
                   }}
                 />
               )}
               <ImageUploader
-                disabled={galleryBusy}
-                onAdd={() => galleryFile.current?.click()}
-                addLabel={galleryBusy ? '上传中' : '上传图片'}
+                selectionOnly
+                addIcon={<ImagePlus size={21} />}
+                onAdd={() => openGallery(true)}
+                addLabel="素材中心"
                 value={v.gallery}
                 onChange={(urls) => set('gallery', urls)}
               />
@@ -705,6 +671,8 @@ function ProductEditor({
           <div>
             <div className="pe-label">{t('商品视频')}</div>
             <ProductVideoField
+              selectionOnly
+              addIcon={<Video size={21} />}
               addLabel="素材中心"
               value={v.productVideo}
               onChange={(url) => set('productVideo', url)}
@@ -721,84 +689,91 @@ function ProductEditor({
       )}
     </>,
   );
+  const sourceRows = single
+    ? [{ key: '', cardGroupId: v.cardGroupId }]
+    : v.skuRows.filter((r: Fields) => r.isEnabled);
+  const supplied = sourceRows.filter(
+    (r: Fields) =>
+      r.cardGroupId ||
+      v.cardGroupId ||
+      v.bindings.some(
+        (b: UpstreamBindingRow) => b.enabled && !b.removed && (!b.skuKey || b.skuKey === r.key),
+      ),
+  ).length;
   section(
     'classify',
     '类目与品牌',
-    <div className="pe-span-3 pw-classify">
-      {field(
-        'categoryId',
-        '商品类目',
-        <QuickChoice
-          options={categories}
-          name={v.productName}
-          kind="category"
-          value={v.categoryId}
-          onChange={(id) => set('categoryId', id)}
-        />,
-        1,
-        true,
+    <>
+      {type === 3 && (
+        <button
+          type="button"
+          className="pe-span-3 pwSupplyLink"
+          onClick={() => activate('fulfill')}
+        >
+          <KeyRound size={17} />
+          {t('货源与交付')}
+          <span>
+            {t('已绑定')} {supplied} / {sourceRows.length} {t('个规格')}
+          </span>
+          <b>
+            {t(supplied === sourceRows.length ? '管理货源' : '选择货源')}
+            <ChevronRight size={15} />
+          </b>
+        </button>
       )}
-      {field(
-        'brandId',
-        '商品品牌',
-        <QuickChoice
-          options={brands}
-          name={v.productName}
-          kind="brand"
-          value={v.brandId}
-          onChange={(id) => set('brandId', id)}
-        />,
-      )}
-    </div>,
+      <IdentityChoices
+        categories={categories}
+        brands={brands}
+        name={v.productName}
+        categoryId={v.categoryId}
+        brandId={v.brandId}
+        error={errors.categoryId}
+        onChange={set}
+      />
+    </>,
   );
-  const typeSelector =
-    !productId &&
-    field(
-      'type',
-      '商品类型',
-      <ProductTypeSelector
-        value={type}
-        onChange={(next) => {
-          toggleTypes(false);
-          if (next === type) return;
-          const change = () => {
-            const skuRows = v.skuRows
-              .filter((r: Fields) => !r.fromPicker)
-              .map((r: Fields) => ({ ...r, cardGroupId: 0, giftCardGroupsId: 0 }));
-            focus(undefined);
-            requestSource(undefined);
-            tryPrice(undefined);
-            patch({
-              productType: next,
-              giftCardGroupsId: undefined,
-              cardGroupId: 0,
-              saleMode: 0,
-              reservationTplId: undefined,
-              reservationTimes: [],
-              skuType: skuRows.length ? v.skuType : 1,
-              bindings: [],
-              supplyTarget: undefined,
-              skuRows,
-              matrix: readMatrix(skuRows, v.matrix ? specAttributes(v.matrix) : v.attrList?.spe),
-            });
-          };
-          if (v.bindings.length)
-            Modal.confirm({
-              title: t('切换类型将移除待绑定的货源及其生成的规格，继续吗？'),
-              onOk: change,
-            });
-          else change();
-        }}
-      />,
-      3,
-      true,
-      '保存后不能更改商品类型',
-    );
+  const typeSelector = (
+    <ProductTypeSelector
+      value={type}
+      locked={!!productId}
+      close={() => toggleTypes(false)}
+      onChange={(next) => {
+        toggleTypes(false);
+        if (next === type) return;
+        const change = () => {
+          const skuRows = v.skuRows
+            .filter((r: Fields) => !r.fromPicker)
+            .map((r: Fields) => ({ ...r, cardGroupId: 0, giftCardGroupsId: 0 }));
+          focus(undefined);
+          requestSource(undefined);
+          tryPrice(undefined);
+          patch({
+            productType: next,
+            giftCardGroupsId: undefined,
+            cardGroupId: 0,
+            saleMode: 0,
+            reservationTplId: undefined,
+            reservationTimes: [],
+            skuType: skuRows.length ? v.skuType : 1,
+            bindings: [],
+            supplyTarget: undefined,
+            skuRows,
+            matrix: readMatrix(skuRows, v.matrix ? specAttributes(v.matrix) : v.attrList?.spe),
+          });
+        };
+        if (v.bindings.length)
+          Modal.confirm({
+            title: t('切换类型将移除待绑定的货源及其生成的规格，继续吗？'),
+            onOk: change,
+          });
+        else change();
+      }}
+    />
+  );
   section(
     'media',
     '编码、条码与更多信息',
     <>
-      {select('shopCategoryId', '店铺商品分类')}
       {input('productSn', '商品编码', '新建时留空自动生成，编辑时留空保留原编码')}
       {field(
         'productTsn',
@@ -831,25 +806,76 @@ function ProductEditor({
         </div>,
       )}
       {input('productUnit', '计量单位', '如 件、盒、套')}
+      {select('shopCategoryId', '店铺商品分类')}
     </>,
   );
 
   const totals = summary(v);
+  const singlePrices = (
+    <div className="pe-span-3 pe-single-prices">
+      {number('productPrice', '销售价', 2, !!v.isInquiry)}
+      {![3, 5, 6].includes(type) && number('productStock', '库存')}
+      {number('marketPrice', '市场价', 2, !!v.isInquiry)}
+      {number('costPrice', '成本价', 2)}
+    </div>
+  );
+  const prices = single
+    ? []
+    : sourceRows
+        .filter((r: Fields) => !r.isInquiry && !v.isInquiry)
+        .map((r: Fields) => Number(r.skuPrice))
+        .filter(Number.isFinite);
+  const minPrice = Math.min(...prices),
+    maxPrice = Math.max(...prices);
+  const optionPictures = (v.matrix || [])
+    .flatMap((axis: Fields) =>
+      axis.choices.map((choice: Fields) => choice.meta?.attrPicThumb || choice.meta?.attrPic),
+    )
+    .filter(Boolean)
+    .slice(0, 4);
   section(
     'overview',
     '价格与库存',
-    <div className="pw-summary pe-span-3">
-      <span>{t(single ? '单规格' : '多规格')}</span>
-      <span>
-        {t('售价')} <b>¥{totals.price}</b>
-      </span>
-      <span>
-        {t('库存合计')} <b>{[5, 6].includes(type) ? t('按预约') : totals.stock}</b>
-      </span>
-      <Button theme="borderless" onClick={() => activate('price')}>
-        {t('管理规格')} →
-      </Button>
-    </div>,
+    single ? (
+      active === 'basic' ? (
+        singlePrices
+      ) : null
+    ) : (
+      <button type="button" className="pwPriceSummary pe-span-3" onClick={() => activate('price')}>
+        <span>
+          <small>{t('销售价')}</small>
+          <strong>
+            {prices.length
+              ? '¥' + minPrice + (maxPrice !== minPrice ? ' – ' + maxPrice : '')
+              : sourceRows.length
+                ? t('询价')
+                : '—'}
+          </strong>
+        </span>
+        <span>
+          <small>{t('库存合计')}</small>
+          <strong>{[5, 6].includes(type) ? t('按预约') : totals.stock}</strong>
+        </span>
+        <span>
+          <small>
+            {(v.matrix || [])
+              .map((a: Fields) => a.name)
+              .filter(Boolean)
+              .join(' × ') || t('规格')}
+          </small>
+          <strong>
+            {sourceRows.length} <small>{t('个在售规格')}</small>
+          </strong>
+        </span>
+        {!!optionPictures.length && (
+          <span>
+            {optionPictures.map((url: string, i: number) => (
+              <img key={i} alt="" src={url} />
+            ))}
+          </span>
+        )}
+      </button>
+    ),
   );
   if (type === 5 || type === 6)
     section(
@@ -925,14 +951,7 @@ function ProductEditor({
         3,
       )}
 
-      {single && (
-        <div className="pe-span-3 pe-single-prices">
-          {number('productPrice', '销售价', 2, !!v.isInquiry)}
-          {number('marketPrice', '市场价', 2, !!v.isInquiry)}
-          {number('costPrice', '成本价', 2)}
-          {![3, 5, 6].includes(type) && number('productStock', '库存')}
-        </div>
-      )}
+      {single && active === 'price' && singlePrices}
       {special && (
         <button type="button" className="pe-span-3 pw-go-type" onClick={() => activate('fulfill')}>
           {t(special)} ·{' '}
@@ -1242,12 +1261,37 @@ function ProductEditor({
           3,
         )}
         {number('productWeight', '商品重量 (kg)', 3)}
-        {v.productType === 1 && !v.kitchenUnavailable && <>
-          {field('kitchenGrams', '菜品净重（克/份）', <InputNumber min={1} max={99999} precision={0} value={v.kitchenGrams ?? ''}
-            onChange={n => setValues(prev => ({ ...prev, kitchenGrams:n, recipesChanged:true }))} />, 1, false, '不含包装，规格净重优先。')}
-          {field('kitchenStation', '后厨档口', <Input value={v.kitchenStation || ''} maxLength={64}
-            onChange={n => setValues(prev => ({ ...prev, kitchenStation:n, recipesChanged:true }))} />)}
-        </>}
+        {v.productType === 1 && !v.kitchenUnavailable && (
+          <>
+            {field(
+              'kitchenGrams',
+              '菜品净重（克/份）',
+              <InputNumber
+                min={1}
+                max={99999}
+                precision={0}
+                value={v.kitchenGrams ?? ''}
+                onChange={(n) =>
+                  setValues((prev) => ({ ...prev, kitchenGrams: n, recipesChanged: true }))
+                }
+              />,
+              1,
+              false,
+              '不含包装，规格净重优先。',
+            )}
+            {field(
+              'kitchenStation',
+              '后厨档口',
+              <Input
+                value={v.kitchenStation || ''}
+                maxLength={64}
+                onChange={(n) =>
+                  setValues((prev) => ({ ...prev, kitchenStation: n, recipesChanged: true }))
+                }
+              />,
+            )}
+          </>
+        )}
         {number('productVolume', '商品体积 (m³)', 5)}
         {field(
           'service',
@@ -1470,16 +1514,28 @@ function ProductEditor({
                     <header>
                       <Icon size={18} />
                       <h3>{t(s.title)}</h3>
-                      {s.id === 'basic' && !productId && (
-                        <Button
+                      {s.id === 'basic' && (
+                        <button
+                          type="button"
                           className="pw-kind"
-                          type="tertiary"
+                          aria-haspopup="dialog"
                           aria-expanded={typesOpen}
-                          onClick={() => toggleTypes(!typesOpen)}
+                          onClick={() => toggleTypes(true)}
                         >
+                          <TypeIcon value={type} />
                           {t(productTypeLabels[type])}
-                          <ChevronDown size={14} />
-                        </Button>
+                          {productId ? <Info size={14} /> : <ChevronDown size={14} />}
+                        </button>
+                      )}
+                      {s.id === 'overview' && (
+                        <button
+                          type="button"
+                          className="pwManagePrice"
+                          onClick={() => activate('price')}
+                        >
+                          {t(single ? '设置多规格' : '管理规格')}
+                          <ChevronRight size={15} />
+                        </button>
                       )}
                       {s.id === 'media' && (
                         <button
@@ -1534,20 +1590,8 @@ function ProductEditor({
                         </div>
                       )}
                       {s.note && <span className="pe-muted">{t(s.note)}</span>}
-                      {s.id === 'basic' && productId && (
-                        <span
-                          className="pw-existing"
-                          title={t('保存后不可更改商品类型') + ' · #' + productId}
-                        >
-                          <Box size={15} />
-                          {t(productTypeLabels[type])}
-                          <Info size={14} />
-                        </span>
-                      )}
                     </header>
-                    {s.id === 'basic' && typesOpen && (
-                      <div className="pw-kind-picker">{typeSelector}</div>
-                    )}
+                    {s.id === 'basic' && typesOpen && typeSelector}
                     <div className="pe-grid" hidden={s.id === 'media' && !moreOpen}>
                       {s.body}
                     </div>

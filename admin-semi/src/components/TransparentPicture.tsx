@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScanLine, RefreshCw, X } from 'lucide-react';
+import { ImagePlus, RefreshCw, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import GalleryPickerModal from './GalleryPickerModal';
 
@@ -30,8 +30,8 @@ export default function TransparentPicture({
           </>
         ) : (
           <>
-            <ScanLine size={22} />
-            <span>{t('透明图')}</span>
+            <ImagePlus size={22} />
+            <span>{t('添加透明图')}</span>
           </>
         )}
       </button>
@@ -47,6 +47,7 @@ export default function TransparentPicture({
       )}
       {open && (
         <GalleryPickerModal
+          selectionOnly
           visible
           multiple={false}
           mediaType="image"

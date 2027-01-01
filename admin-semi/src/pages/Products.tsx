@@ -268,7 +268,7 @@ export default function Products() {
     // 分类/品牌设置页保存后自动失效（见 refData 的失效规则）
     getRefData(
       'catAndBrand',
-      () => apiGet<{ catList: Array<{ categoryId: number; categoryName: string; parentId?: number }>; brandList: Array<{ brandId: number; brandName: string }> }>(
+      () => apiGet<{ catList: Array<{ categoryId: number; categoryName: string; parentId?: number }>; brandList: Array<{ brandId: number; brandName: string; firstWord?: string; brandLogo?:string }> }>(
         '/product/product/catAndBrandList',
       ),
       { persist: true },
@@ -288,7 +288,7 @@ export default function Products() {
           }
           return { id: item.categoryId, name: names.join(' / ') };
         }));
-        setBrands((result.brandList || []).map((item) => ({ id: item.brandId, name: item.brandName })));
+        setBrands((result.brandList || []).map((item) => ({ id: item.brandId, name: item.brandName, firstWord:item.firstWord, brandLogo:item.brandLogo })));
       })
       .catch(error => alive && Toast.error({ content: error.message || t('加载商品类目与品牌失败') }));
     return () => {

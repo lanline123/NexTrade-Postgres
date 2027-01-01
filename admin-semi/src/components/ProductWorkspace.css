@@ -850,17 +850,12 @@ body[theme-mode='dark'] .pw-screen {
 .pw-points > div,
 .pw-points footer,
 .pw-points button,
-.pw-quick > div:first-child,
-.pw-quick footer,
-.pw-quick button,
 .pw-extra-media {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.pw-publish button:not(.semi-button, .semi-switch, .semi-datepicker button),
-.pw-points button,
-.pw-quick button {
+.pw-publish button:not(.semi-button, .semi-switch, .semi-datepicker button), .pw-points button {
   padding: 0;
   border: none;
   background: none;
@@ -1103,8 +1098,7 @@ body[theme-mode='dark'] .pw-screen {
   border-radius: 50%;
   padding: 0;
 }
-.pw-points > div,
-.pw-quick > div:first-child {
+.pw-points > div {
   border: 1px solid var(--pw-line);
   border-radius: 9px;
   min-height: 40px;
@@ -1112,8 +1106,7 @@ body[theme-mode='dark'] .pw-screen {
   gap: 10px;
   color: var(--pw-muted);
 }
-.pw-points > div:focus-within,
-.pw-quick > div:first-child:focus-within {
+.pw-points > div:focus-within {
   box-shadow: 0 0 0 3px #365bfa12;
   border-color: var(--pw-blue);
 }
@@ -1129,8 +1122,7 @@ body[theme-mode='dark'] .pw-screen {
   text-align: center;
   padding: 1px 0;
 }
-.pw-points textarea,
-.pw-quick input {
+.pw-points textarea {
   font: inherit;
   line-height: 22px;
   resize: none;
@@ -1157,58 +1149,10 @@ body[theme-mode='dark'] .pw-screen {
   color: var(--pw-muted);
   font-size: 12px;
 }
-.pw-classify {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-.pw-quick {
-  position: relative;
-}
-.pw-quick button:hover,
 .pw-points button:hover:not(:disabled) {
   color: var(--pw-blue);
 }
-.pw-quick footer {
-  flex-wrap: wrap;
-  margin-top: 8px;
-}
-.pw-quick footer button {
-  font-size: 12px;
-  color: var(--pw-blue);
-  background: var(--semi-color-primary-light-default);
-  padding: 4px 9px;
-  border-radius: 6px;
-}
-.pw-quick .pw-results {
-  width: 100%;
-  display: grid;
-  gap: 3px;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 5px 0 0;
-  background: var(--pw-paper);
-  box-shadow: 0 8px 26px #152b5620;
-  border: 1px solid var(--pw-line);
-  border-radius: 10px;
-  padding: 6px;
-  max-height: 236px;
-  overflow-y: auto;
-  position: absolute;
-  z-index: 6;
-}
-.pw-results small,
-.pw-results button {
-  padding: 9px 10px;
-  text-align: left;
-  justify-content: space-between;
-  border-radius: 6px;
-  font-size: 13px;
-}
-.pw-results button:is([data-current='true'], :hover) {
-  background: var(--pw-bg);
-  color: var(--pw-blue);
-}
-.pw-screen [data-invalid='true'] :is(.pw-quick > div:first-child, .pw-points > div, .pw-note) {
+.pw-screen [data-invalid='true'] :is(.pw-points > div, .pw-note) {
   border-color: var(--semi-color-danger);
 }
 @media (max-width: 760px) {
@@ -1219,9 +1163,6 @@ body[theme-mode='dark'] .pw-screen {
   .pw-extra-media {
     padding: 0;
     border: none;
-  }
-  .pw-classify {
-    grid-template-columns: minmax(0, 1fr);
   }
   .pw-statusline {
     gap: 8px;
@@ -1241,9 +1182,6 @@ body[theme-mode='dark'] .pw-screen {
   }
   .pw-time-panel {
     padding: 10px;
-  }
-  .pw-quick .pw-results {
-    position: relative;
   }
 }
 
@@ -1307,9 +1245,6 @@ body[theme-mode='dark'] .pw-screen {
 .pw-gallery > .pe-label button {
   margin-left: auto;
 }
-.pw-kind-picker {
-  padding: 0 0 20px;
-}
 .pw-screen .pw-gallery > .pe-label {
   display: flex;
   align-items: center;
@@ -1355,29 +1290,6 @@ body[theme-mode='dark'] .pw-screen {
 .pw-screen .pe-sections > section[data-section='price'] > header {
   display: none;
 }
-.pw-classify > .pe-field {
-  padding: 21px 23px 23px;
-  background: var(--pw-paper);
-  border-radius: 16px;
-  border: 1px solid var(--pw-line);
-  min-width: 0;
-}
-.pw-screen .pw-classify .pe-label {
-  font-size: 16px;
-  font-weight: 600;
-  margin-bottom: 8px;
-  color: inherit;
-}
-.pw-quick .pw-browse {
-  position: absolute;
-  right: 0;
-  top: -37px;
-  font-size: 12px;
-  gap: 4px;
-  color: var(--pw-muted);
-}
-.pw-current,
-.pw-index,
 .pw-lib-actions,
 .pw-summary,
 .pw-sku-trial,
@@ -1389,35 +1301,6 @@ body[theme-mode='dark'] .pw-screen {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.pw-current {
-  background: var(--pw-bg);
-  padding: 10px 12px;
-  border-radius: 8px;
-  margin-top: 12px;
-  justify-content: space-between;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.pw-current button {
-  color: var(--pw-muted);
-}
-.pw-index {
-  flex-wrap: wrap;
-  margin-top: 10px;
-  gap: 6px;
-  max-height: 120px;
-  overflow: auto;
-}
-.pw-index button {
-  font-size: 12px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--pw-bg);
-}
-.pw-index button[aria-pressed='true'] {
-  color: white;
-  background: var(--pw-blue);
 }
 .pw-screen .pe-sections > section[data-section='media'] {
   padding: 16px 23px;
@@ -1874,15 +1757,11 @@ body[theme-mode='dark'] .pw-screen {
   .pw-studio aside button {
     gap: 4px;
   }
-  .pw-screen .pw-classify > .pe-field {
-    padding: 17px;
-  }
   .pw-lib-actions {
     max-width: 62%;
   }
 }
 @media (max-width: 760px) {
-  .pw-classify,
   .pw-screen .pw-library {
     grid-template-columns: 1fr;
   }
@@ -1975,9 +1854,6 @@ body[theme-mode='dark'] .pw-screen {
   }
   .pw-screen .pe-sections > section[data-section='service'] header button {
     margin-left: 0;
-  }
-  .pw-screen .pw-quick .pw-browse {
-    top: -34px;
   }
   .pw-screen .pw-points footer small {
     font-size: 10px;
@@ -2150,10 +2026,6 @@ body[theme-mode='dark'] .pw-screen {
     right: 14px;
   }
 }
-
-.pw-screen .pw-existing,.pw-brand-mark{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;background:var(--pw-bg);padding:7px 12px;font-size:13px;font-weight:500}
-.pw-brand-mark{font-style:normal;color:var(--pw-blue);background:#e8efff;padding:2px 8px;margin-right:8px}
-.pw-classify .pe-label>svg{color:var(--pw-blue);margin-right:6px}
 .pw-screen [data-field='productName'] .pe-muted{white-space:nowrap}
 .pw-screen .pw-gallery .image-main-badge{top:auto;bottom:0;left:0;border-radius:0 7px 0 0}
 .pw-screen .pw-gallery .image-uploader-item.is-main{outline:2px solid var(--pw-blue);outline-offset:2px}
@@ -2161,5 +2033,3 @@ body[theme-mode='dark'] .pw-screen {
 .pw-screen [data-field='brief'] .pw-points footer{left:0;justify-content:flex-start;pointer-events:none}
 .pw-screen [data-field='brief'] .pw-points footer button{pointer-events:auto}
 @media(max-width:620px){.pw-screen .pw-points footer small span{display:none}.pw-screen [data-field='brief'] .pw-points footer small{left:68px}}
-
-.pw-screen .pw-existing{margin-left:auto}
