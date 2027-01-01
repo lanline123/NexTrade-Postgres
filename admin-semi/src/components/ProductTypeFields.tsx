@@ -1,3 +1,4 @@
+import {paidIssue} from './paidUnits';
 import { useEffect, useState } from 'react';
 import { Button, Select, Space, Typography } from '@douyinfe/semi-ui';
 import { apiGet } from '../api';
@@ -113,7 +114,8 @@ export function prepareProductType(payload: Record<string, any>, upstreamDeliver
     if (!upstreamDelivery && !hasBody(payload.virtualSample)) return '请填写虚拟商品信息';
   } else delete payload.virtualSample;
   if (type === 4) {
-    if (!paidBlocks(payload.paidContent).some(block => block.pic || block.videoUrl || hasBody(block.html))) return '请填写付费内容详情';
+    if (payload.units) return paidIssue(payload);
+    if (!paidBlocks(payload.paidContent).some(block => block.type==='unit'||block.pic || block.videoUrl || hasBody(block.html))) return '请填写付费内容详情';
   } else delete payload.paidContent;
   if (type === 7 || type === 8) {
     if (!payload.giftCardGroupsId) return '请选择默认礼品卡组';

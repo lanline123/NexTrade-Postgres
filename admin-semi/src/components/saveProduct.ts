@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from '../api';
+import { apiGet, apiPost, apiUpload } from '../api';
 import { bindingPayload, hasSupply, productPayload, type Fields, type UpstreamBindingRow } from './productEditorModel';
 
 export interface SaveStep {
@@ -16,15 +16,17 @@ export interface SavedProduct {
 export async function saveProduct(v: Fields, productId?: number): Promise<SavedProduct> {
   const changes = hasSupply(v) ? (v.bindings as UpstreamBindingRow[]).filter(row => row.changed) : [];
   const payload = productPayload(v, productId);
-  const held = !!v.productStatus && (changes.length > 0 || (!productId && v.scheduleChanged));
+  const files:Fields[]=v.productType===4?(v.units||[]).filter((u:Fields)=>u.pendingFile):[];
+  const held = !!v.productStatus && (files.length>0 || changes.length > 0 || (!productId && v.scheduleChanged));
   if (held) payload.productStatus = 0;
-  const needsId = changes.length > 0 || !!v.scheduleChanged;
+  const needsId = files.length>0 || changes.length > 0 || !!v.scheduleChanged;
   const url = productId ? '/product/product/update' : '/product/product/create' + (needsId ? '?returnProductId=true' : '');
   const response = await apiPost<string>(url, payload);
   const id = productId || Number(response) || 0;
   const steps: SaveStep[] = [];
   if (!id && needsId) return { id: 0, steps, held };
 
+  for(const unit of files) steps.push({label:unit.file,run:()=>apiUpload('/product/product/uploadDeliveryFile',unit.pendingFile,{productId:String(id),unitRef:unit.fileRef})});
   // 用户尚未保存的规格没有 skuId。按唯一规格值核对回读数据，不依赖返回顺序。
   const skuIds = new Map<string, number>();
   for (const sku of v.skuRows) if (sku.skuId) skuIds.set(sku.key, sku.skuId);

@@ -1,3 +1,4 @@
+import { ownedContent } from "./src/PaidReading";
 import { bannerKind, bannerStyle, type PriceBanners } from "../../../../shared/product-detail/priceBanner";
 import DetailBody from "@/pages/product/DetailBody";
 import { readBlocks, resolveDetailStyle } from "../../../../shared/product-detail/layout";
@@ -1365,7 +1366,7 @@ export default function ProductIndex() {
                     <DescriptionCard
                         modelValue={cards || descShowMore}
                         onUpdateModelValue={setDescShowMore}
-                        isBuy={product.isBuy}
+                        skuId={Number(skuId)||undefined} isBuy={product.isBuy}
                         paidContent={product.paidContent as any}
                         deliveryFiles={(product as any).deliveryFiles}
                         productType={product.productType}
@@ -1380,7 +1381,7 @@ export default function ProductIndex() {
                 <DescriptionCard
                     modelValue={cards || descShowMore}
                     onUpdateModelValue={setDescShowMore}
-                    isBuy={product.isBuy}
+                    skuId={Number(skuId)||undefined} isBuy={product.isBuy}
                     paidContent={product.paidContent as any}
                     deliveryFiles={(product as any).deliveryFiles}
                     productType={product.productType}
@@ -1391,7 +1392,7 @@ export default function ProductIndex() {
         ) : (
             <View className="product-detail-area">
                 <ProductContent
-                    isBuy={product.isBuy}
+                    skuId={Number(skuId)||undefined} isBuy={product.isBuy}
                     paidContent={product.paidContent as any}
                     deliveryFiles={(product as any).deliveryFiles}
                     productType={product.productType}
@@ -1540,7 +1541,7 @@ export default function ProductIndex() {
                             collected={isCollectState}
                             onCollect={() => titleInfoRef.current?.addCollect()}
                             ref={actionBarRef}
-                            product={product}
+                            product={product.productType===4 && product.isBuy===1 && !ownedContent(product.paidContent as any, Number(skuId)).length ? {...product,isBuy:0} : product}
                             layoutStyle={productStyle}
                             decorateConfig={actionBarDecorate as any}
                             productStock={productStock}

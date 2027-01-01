@@ -13,6 +13,7 @@ pub mod price_inquiry;
 mod card_promotion;
 pub mod product;
 pub mod product_delivery;
+pub(crate) mod paid_units;
 pub mod product_batch;
 pub mod product_feed;
 pub mod upstream_source;

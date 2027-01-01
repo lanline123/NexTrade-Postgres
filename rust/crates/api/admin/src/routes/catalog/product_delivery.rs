@@ -100,6 +100,7 @@ async fn upload(
     mut multipart: Multipart,
 ) -> ApiResult<DeliveryFileVO> {
     let mut product_id: Option<i32> = None;
+    let mut unit_ref=None;
     let mut payload: Option<(String, Vec<u8>)> = None;
     while let Some(field) = multipart.next_field().await.map_err(|e| {
         AppError(nextrade_core::Error::Validation(format!(
@@ -107,6 +108,7 @@ async fn upload(
         )))
     })? {
         match field.name() {
+            Some("unitRef") => unit_ref=Some(field.text().await.unwrap_or_default()),
             Some("productId") => {
                 let text = field.text().await.unwrap_or_default();
                 product_id = text.trim().parse::<i32>().ok();
@@ -136,7 +138,7 @@ async fn upload(
     ok(state
         .catalog
         .product_delivery
-        .admin_upload(product_id, auth.scoped_shop_id(), &file_name, bytes)
+        .admin_upload(product_id, auth.scoped_shop_id(), &file_name, bytes,unit_ref.as_deref())
         .await?)
 }
 

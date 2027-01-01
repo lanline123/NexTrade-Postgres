@@ -94,7 +94,7 @@ impl ProductDeliveryService {
         let product = self.load_product(product_id).await?;
         Self::ensure_scope(&product, scope)?;
         let rows = self.repo().list_by_product(product_id).await?;
-        Ok(rows.iter().map(row_to_vo).collect())
+        Ok(rows.iter().filter(|row|super::paid_units::file_ref(&row.4).is_none()).map(row_to_vo).collect())
     }
 
     /// 商家上传附件：类型门 + 扩展名/大小校验 + 每商品上限，对象落
@@ -105,19 +105,33 @@ impl ProductDeliveryService {
         scope: Option<i32>,
         file_name: &str,
         bytes: Vec<u8>,
+        unit_ref: Option<&str>,
     ) -> Result<DeliveryFileVO> {
         let product = self.load_product(product_id).await?;
         Self::ensure_scope(&product, scope)?;
         Self::ensure_deliverable_type(&product)?;
         let ext = validate_delivery_file(file_name, bytes.len() as i64)?;
+        if let Some(tag)=unit_ref {
+            let exists=product.paid_content.as_deref().and_then(|s|serde_json::from_str::<serde_json::Value>(s).ok())
+                .is_some_and(|data|data.as_array().is_some_and(|rows|rows.iter().any(|u|u["type"]=="unit"&&u["k"]==2&&u["fileRef"]==tag)));
+            if !exists{return Err(Error::Validation("请先保存对应的付费内容".into()))}
+            if let Some(file)=self.repo().list_by_product(product_id).await?.iter().find(|f|super::paid_units::file_ref(&f.4)==Some(tag)){
+                return Ok(row_to_vo(file));
+            }
+        }
         let count = self.repo().count_by_product(product_id).await?;
         if count >= MAX_FILES_PER_PRODUCT {
             return Err(Error::Validation(format!(
                 "每件商品最多添加 {MAX_FILES_PER_PRODUCT} 个附件"
             )));
         }
+        let prefix=match unit_ref {
+            Some(tag) if product.product_type==Some(4) && tag.len()==32 && tag.bytes().all(|c|c.is_ascii_hexdigit()) =>format!("unit-{tag}-"),
+            Some(_)=>return Err(Error::Validation("附件内容标识无效".into())),
+            None=>String::new(),
+        };
         let key = format!(
-            "delivery/{product_id}/{}.{}",
+            "delivery/{product_id}/{prefix}{}.{}",
             random_hex(16),
             ext
         );
@@ -145,6 +159,28 @@ impl ProductDeliveryService {
             file_size: bytes.len() as i64,
             add_time: now,
         })
+    }
+
+    // Only retire managed files removed by this exact product edit. A concurrent
+    // save may have attached a new file, so never sweep unrelated uploads.
+    pub(crate) async fn retire_removed(&self,id:i32,before:&str,after:&str)->Result<()> {
+        let refs=|raw:&str|->std::collections::HashSet<String>{
+            serde_json::from_str::<serde_json::Value>(raw).ok().and_then(|v|v.as_array().cloned())
+                .unwrap_or_default().into_iter().filter_map(|u|u["fileRef"].as_str().map(str::to_owned)).collect()
+        };
+        let old=refs(before);
+        let current=refs(after);
+        if old.is_subset(&current){return Ok(())}
+        for f in self.repo().list_by_product(id).await? {
+            if let Some(tag)=super::paid_units::file_ref(&f.4) {
+                if old.contains(tag)&&!current.contains(tag){
+                    let retired=sqlx::query("UPDATE product_delivery_file SET is_del=1 WHERE id=$1 AND product_id=$2 AND is_del=0 AND EXISTS (SELECT 1 FROM product WHERE product_id=$2 AND strpos(coalesce(paid_content,''),$3)=0)")
+                        .bind(f.0).bind(id).bind(tag).execute(&self.repos.pool).await.map_err(|e|Error::Database(e.to_string()))?;
+                    if retired.rows_affected()==1{storage::delete_delivery_object(&f.4).await;}
+                }
+            }
+        }
+        Ok(())
     }
 
     /// 商家删除附件（软删 + 尽力清理存储对象）。
@@ -193,7 +229,12 @@ impl ProductDeliveryService {
         let product = self.load_product(row.1).await?;
         let product_type = Self::ensure_deliverable_type(&product)?;
 
-        let order_id = if let Some(oid) = dto.order_id.filter(|v| *v > 0) {
+        let scoped = if super::paid_units::file_ref(&row.4).is_some(){
+            let orders=super::paid_units::orders(&self.repos.pool,user_id,row.1,dto.order_id.filter(|id|*id>0)).await?;
+            Some(orders.into_iter().find(|o|super::paid_units::file_allowed(product.paid_content.as_deref(),&row.4,o.1))
+                .ok_or_else(|| Error::Forbidden("所购规格不含此附件".into()))?.0)
+        }else{None};
+        let order_id = if let Some(oid) = scoped.or(dto.order_id).filter(|v| *v > 0) {
             let ctx = self
                 .repo()
                 .find_order_context(oid, row.1)
@@ -286,6 +327,11 @@ impl ProductDeliveryService {
             .find_file(existing.4)
             .await?
             .ok_or_else(|| Error::NotFound("附件已被删除".into()))?;
+        if super::paid_units::file_ref(&file.4).is_some(){
+            let product=self.load_product(file.1).await?;
+            let orders=super::paid_units::orders(&self.repos.pool,existing.3,file.1,Some(existing.2)).await?;
+            if !orders.iter().any(|o|super::paid_units::file_allowed(product.paid_content.as_deref(),&file.4,o.1)){return Err(Error::Forbidden("附件权限已变更".into()))}
+        }
         if let Some(url) =
             storage::delivery_signed_url(&file.4, i64::from(now) + SIGNED_URL_TTL_SECONDS)
         {

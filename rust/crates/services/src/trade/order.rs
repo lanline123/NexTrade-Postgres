@@ -2653,9 +2653,10 @@ child.order_id,
         // 买家侧遮蔽）：待发货时 type=2/3 不下发，发货后（含部分发货）下发。
         // 本 detail() 仅买家侧调用（后台走 order_admin 独立路径），无需管理员豁免判断。
         let eff_shipping_status = vo.shipping_status;
+        let mut paid_rules = std::collections::HashMap::new();
         for (idx, item) in items.iter().enumerate() {
             let sample = match self.repos.catalog.product.find_by_id(item.product_id).await {
-                Ok(Some(p)) => p.virtual_sample.filter(|s| !s.trim().is_empty()),
+                Ok(Some(p)) => { paid_rules.insert(item.product_id,p.paid_content); p.virtual_sample.filter(|s| !s.trim().is_empty()) },
                 _ => None,
             };
             vo.items[idx]["virtualSample"] =
@@ -2686,7 +2687,8 @@ child.order_id,
                 if delivery_access(item.product_type, order.pay_status, eff_shipping_status) {
                     delivery_files
                         .iter()
-                        .filter(|f| f.1 == item.product_id)
+                        .filter(|f| f.1 == item.product_id && crate::catalog::paid_units::file_allowed(
+                            paid_rules.get(&item.product_id).and_then(|v|v.as_deref()),&f.4,item.sku_id))
                         .map(|f| {
                             serde_json::json!({
                                 "fileId": f.0,

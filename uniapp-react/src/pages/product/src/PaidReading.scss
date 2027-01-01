@@ -1,0 +1,44 @@
+.paid-lock {
+    padding: 72rpx 20rpx;
+    text-align: center;
+    color: #728198;
+    font-size: 26rpx;
+    background: #f7f9fc;
+    border-radius: 20rpx;
+}
+.paid-reading {
+    color: #27364c;
+    font-size: 28rpx;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+    .paid-unit {
+        border-bottom: 1px solid #eef0f4;
+    }
+    .paid-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16rpx;
+        padding: 26rpx 8rpx;
+        font-weight: 600;
+    }
+    .paid-body {
+        padding: 0 8rpx 24rpx;
+    }
+    .paid-paragraph {
+        white-space: pre-wrap;
+        margin: 12rpx 0;
+    }
+    .paid-photo {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 14rpx;
+    }
+    .paid-caption {
+        text-align: center;
+        color: #7e899a;
+        font-size: 23rpx;
+        padding: 10rpx;
+    }
+}

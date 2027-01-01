@@ -1153,9 +1153,7 @@ impl AftersalesClientService {
                     product_stock: product.map(|p| p.product_stock),
                     product_weight: product.map(|p| p.product_weight),
                     virtual_sample: None, // 售后列表不交付虚拟内容。
-                    paid_content: product
-                        .and_then(|p| p.paid_content.as_deref())
-                        .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok()),
+                    paid_content: None, // 售后记录不交付付费正文。
                     card_group_id: product.map(|p| p.card_group_id),
                     // Java `AfterSalesClientVO.Item.aftersalesItem` 在该链路
                     // 从未被赋值，故恒为 null；此处保持一致

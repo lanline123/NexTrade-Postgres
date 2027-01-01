@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Image, RichText, Text, View } from "@tarojs/components";
 
-import { formatRichText, isPro, staticResource } from "@/utils";
+import { formatRichText } from "@/utils";
 import { imageFormat } from "@/utils/format";
 import { t } from "@/utils/i18n";
-import DeliveryLinks from "@/components/deliveryLinks";
+import ProductContent from "../productContent";
 import DeliveryFiles from "@/components/deliveryFiles";
 import type { DeliveryFileItem } from "@/api/product/product";
 
@@ -14,6 +14,7 @@ interface Props {
     descArr?: Array<any>;
     productId?: number;
     productType?: number;
+    skuId?: number;
     isBuy?: number;
     paidContent?: Array<any> | string;
     deliveryFiles?: DeliveryFileItem[];
@@ -31,6 +32,7 @@ interface Props {
  */
 export default function DescriptionCard({
     descArr = [],
+    skuId,
     productType = 1,
     isBuy = 0,
     paidContent = [],
@@ -48,6 +50,7 @@ export default function DescriptionCard({
         onUpdateModelValue?.(next);
     };
 
+    if(productType===4)return <ProductContent {...{skuId,productType,isBuy,paidContent,deliveryFiles,descArr}}/>;
     return (
         <View className={`description-card-box ${overseas ? "description-card-box--overseas" : ""}`}>
             <View className="description-card">
@@ -57,32 +60,6 @@ export default function DescriptionCard({
                 </View>
                 {/* 旧 v-show → display 控制 */}
                 <View className="description-content" style={{ display: showMore ? undefined : "none" }}>
-                    {isPro() && productType === 4 ? (
-                        isBuy === 1 && paidContent ? (
-                            <>
-                                {(paidContent as Array<any>).map((item, index) => (
-                                    <View key={index}>
-                                        {item.type == "pic" && (
-                                            <View className="desc-pic-item">
-                                                <Image lazyLoad src={imageFormat(item?.pic || "")} className="slide-image" mode="widthFix" />
-                                            </View>
-                                        )}
-                                        {item.type == "text" && (
-                                            <>
-                                                <RichText className="desc-text-item" nodes={formatRichText(item.html)} />
-                                                {/* 交付链接行（打开/复制），不依赖 RichText 锚点 */}
-                                                <DeliveryLinks html={item.html} />
-                                            </>
-                                        )}
-                                    </View>
-                                ))}
-                            </>
-                        ) : (
-                            <Image className="img" src={staticResource("product/paid_content_bg.png")} mode="widthFix" />
-                        )
-                    ) : null}
-
-                    {/* 交付附件（文件型交付，我方新增）：后端按 isBuy 门控下发，未购恒空 */}
                     {isBuy === 1 ? <DeliveryFiles files={deliveryFiles} /> : null}
 
                     {descArr.map((item, index) => (

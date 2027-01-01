@@ -85,8 +85,8 @@ pub fn routes(state: &AdminState) -> Router<AdminState> {
         .route("/product/product/findByBarcode", get(product_find_by_barcode))
         .route("/product/product/detail", get(product_detail))
         .route("/product/product/catAndBrandList", get(cat_and_brand_list))
-        .route("/product/product/create", post(product_create))
-        .route("/product/product/update", post(product_update))
+        .route("/product/product/create", post(product_create).layer(axum::extract::DefaultBodyLimit::max(32 * 1024 * 1024)))
+        .route("/product/product/update", post(product_update).layer(axum::extract::DefaultBodyLimit::max(32 * 1024 * 1024)))
         .route("/product/product/del", post(product_del))
         .route(
             "/product/product/saleStatus",

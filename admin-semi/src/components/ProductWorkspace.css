@@ -2150,3 +2150,16 @@ body[theme-mode='dark'] .pw-screen {
     right: 14px;
   }
 }
+
+.pw-screen .pw-existing,.pw-brand-mark{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;background:var(--pw-bg);padding:7px 12px;font-size:13px;font-weight:500}
+.pw-brand-mark{font-style:normal;color:var(--pw-blue);background:#e8efff;padding:2px 8px;margin-right:8px}
+.pw-classify .pe-label>svg{color:var(--pw-blue);margin-right:6px}
+.pw-screen [data-field='productName'] .pe-muted{white-space:nowrap}
+.pw-screen .pw-gallery .image-main-badge{top:auto;bottom:0;left:0;border-radius:0 7px 0 0}
+.pw-screen .pw-gallery .image-uploader-item.is-main{outline:2px solid var(--pw-blue);outline-offset:2px}
+.pw-screen .pw-points footer small{position:absolute;right:auto;left:85px;white-space:nowrap}
+.pw-screen [data-field='brief'] .pw-points footer{left:0;justify-content:flex-start;pointer-events:none}
+.pw-screen [data-field='brief'] .pw-points footer button{pointer-events:auto}
+@media(max-width:620px){.pw-screen .pw-points footer small span{display:none}.pw-screen [data-field='brief'] .pw-points footer small{left:68px}}
+
+.pw-screen .pw-existing{margin-left:auto}

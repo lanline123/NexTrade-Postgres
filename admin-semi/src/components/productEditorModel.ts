@@ -1,3 +1,4 @@
+import {readPaid,paidPayload} from './paidUnits';
 import {presaleIssue,ruleOf} from './PresaleEditor';
 import { readMatrix, matrixError, specAttributes } from './skuMatrix';
 import { descHtmlToEditorHtml, editorHtmlToDescHtml } from '../utils/descHtml';
@@ -163,6 +164,7 @@ export function fromDetail(detail: Fields): Fields {
   values.productVideo ||= detail.productVideoInfo?.[0]?.videoUrl || '';
   values.productDesc = descHtmlToEditorHtml(detail.productDesc || '');
   values.paidContent = paidBlocks(detail.paidContent);
+  if(values.productType===4)Object.assign(values,readPaid(detail.paidContent));
   values.gallery = (detail.imgList || []).map((item: Fields) => item.picUrl).filter(Boolean);
   if (!values.gallery.length && detail.picUrl) values.gallery.push(detail.picUrl);
   values.freight = Number(detail.fixedShippingType) === 2 ? 'template'
@@ -384,6 +386,7 @@ export function productPayload(v: Fields, productId?: number) {
   const totals = summary(v);
   data.productPrice = totals.price || 0;
   data.productStock = totals.stock || 0;
+  if(v.productType===4)data.paidContent=paidPayload(v);
   prepareProductType(data, coveredBySupply(v));
   return data;
 }

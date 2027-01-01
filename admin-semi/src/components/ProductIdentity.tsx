@@ -64,7 +64,12 @@ export function SellingPoints({ value, onChange }: PointProps) {
           />
           {points.length > 1 && (
             <>
-              <button type="button" disabled={!i} aria-label={t('上移')} onClick={() => move(i, i - 1)}>
+              <button
+                type="button"
+                disabled={!i}
+                aria-label={t('上移')}
+                onClick={() => move(i, i - 1)}
+              >
                 <ArrowUp size={14} />
               </button>
               <button
@@ -94,7 +99,13 @@ export function SellingPoints({ value, onChange }: PointProps) {
           </button>
         )}
         <small>
-          {points.length} / 4 · {Array.from(value).length} / 255 {t('字')}
+          {points.length} / 4{' '}
+          {value.length > 220 && (
+            <span>
+              {' '}
+              · {Array.from(value).length} / 255 {t('字')}
+            </span>
+          )}
         </small>
       </footer>
     </div>
@@ -144,7 +155,9 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
         return word.length > 1 && text.includes(word);
       })
       .sort((a, b) => leaf(b.name).length - leaf(a.name).length);
-    const previous = history.map((n) => options.find((o) => o.id === n)).filter((o): o is Option => !!o);
+    const previous = history
+      .map((n) => options.find((o) => o.id === n))
+      .filter((o): o is Option => !!o);
     return [...new Set([...matches, ...previous])].filter((o) => o.id !== value).slice(0, 4);
   }, [history, options, value, name]);
   const [browse, setBrowse] = useState(false),
@@ -174,7 +187,8 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
       .map((x) => x.option)
       .sort(
         (a, b) =>
-          Number(normalize(leaf(b.name)).startsWith(q)) - Number(normalize(leaf(a.name)).startsWith(q)),
+          Number(normalize(leaf(b.name)).startsWith(q)) -
+          Number(normalize(leaf(a.name)).startsWith(q)),
       );
   }, [options, suggested, query, index, browse, group]);
   const [limit, setLimit] = useState(60);
@@ -219,7 +233,9 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
           aria-expanded={open}
           aria-activedescendant={open ? id + '-' + cursor : undefined}
           autoComplete="off"
-          placeholder={t(kind === 'category' ? '搜索类目名称、拼音或编号' : '搜索品牌中英文名、拼音或编号')}
+          placeholder={t(
+            kind === 'category' ? '搜索类目名称、拼音或编号' : '搜索品牌中英文名、拼音或编号',
+          )}
           value={query}
           onFocus={() => show(true)}
           onClick={() => show(true)}
@@ -243,7 +259,10 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
               show(true);
-              const n = Math.max(0, Math.min(hits.length - 1, cursor + (e.key === 'ArrowDown' ? 1 : -1)));
+              const n = Math.max(
+                0,
+                Math.min(hits.length - 1, cursor + (e.key === 'ArrowDown' ? 1 : -1)),
+              );
               setCursor(n);
               setLimit((l) => Math.max(l, n + 1));
             }
@@ -273,7 +292,12 @@ export function QuickChoice({ options, kind, value, onChange, name }: QuickProps
       </button>
       {value != null && !!value && (
         <div className="pw-current">
-          <span>{selected?.name || '#' + value}</span>
+          <span>
+            {kind === 'brand' && (
+              <i className="pw-brand-mark">{selected?.name.slice(0, 1).toUpperCase()}</i>
+            )}
+            {selected?.name.split(' / ').join('  ›  ') || '#' + value}
+          </span>
           <button
             type="button"
             aria-label={t('清除') + label}

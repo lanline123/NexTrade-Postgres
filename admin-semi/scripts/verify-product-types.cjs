@@ -130,7 +130,17 @@ const root = path.resolve(__dirname, '..');
           ],
           total: 1,
         };
-      if (u.endsWith('/reservationTpl/list')) data = [{ reservationTplId: 1, templateName: '标准时段' }];
+      if (u.endsWith('/reservationTpl/list'))
+        data = [
+          {
+            reservationTplId: 1,
+            templateName: '标准时段',
+            reservationType: 1,
+            advanceNumber: 2,
+            advanceUnit: 'h',
+            maxDays: 14,
+          },
+        ];
       if (u.endsWith('/getGiftCardGroups'))
         data = [
           {
@@ -140,7 +150,9 @@ const root = path.resolve(__dirname, '..');
           },
         ];
       if (req.method() === 'POST') {
-        const body = req.postDataJSON();
+        const body = u.endsWith('/uploadDeliveryFile')
+          ? req.postDataBuffer().toString()
+          : req.postDataJSON();
         writes.push({ u, body });
         if (u.endsWith('/product/update')) item = { ...item, ...body };
         if (u.endsWith('/binding/save'))
@@ -158,7 +170,8 @@ const root = path.resolve(__dirname, '..');
     const tab = (n) => p.locator('.pw-bar nav').getByText(n, { exact: true }).click();
     await p.waitForSelector('.pw-screen');
     const results = await p.evaluate(() => {
-      const { emptyValues, validateProduct, productPayload, fromDetail, bindingFromApi } = window.model;
+      const { emptyValues, validateProduct, productPayload, fromDetail, bindingFromApi } =
+        window.model;
       const base = {
         ...emptyValues,
         productName: '测试商品',
@@ -169,6 +182,45 @@ const root = path.resolve(__dirname, '..');
         productStatus: 1,
         remark: '私密备注',
       };
+      const restricted = {
+        ...base,
+        productType: 4,
+        skuType: 2,
+        skuRows: [
+          { key: 'sku-91', skuId: 91, skuValue: '基础', isEnabled: 1, skuPrice: 10, skuStock: 2 },
+          { key: 'draft', skuValue: '进阶', isEnabled: 1, skuPrice: 20, skuStock: 3 },
+        ],
+        units: [
+          { id: 1, title: '公开给已购用户', k: 0, body: '正文', scope: null },
+          {
+            id: 2,
+            title: '限定图文',
+            k: 0,
+            parts: [{ text: '保密' }, { pic: true, src: 'pic.png' }],
+            scope: ['draft'],
+          },
+        ],
+      };
+      const restrictedData = productPayload(restricted);
+      if (restrictedData.paidContent[1].scope?.[0] !== 'pending:1')
+        throw Error('new SKU must stay restricted');
+      if (productPayload({ ...restricted, split: false }).paidContent[1].scope !== null)
+        throw Error('shared mode');
+      if (!validateProduct({ ...restricted, units: restricted.units.slice(1) }).content)
+        throw Error('missing SKU coverage');
+      const reload = fromDetail({
+        ...restrictedData,
+        paidContent: [
+          restrictedData.paidContent[0],
+          { ...restrictedData.paidContent[1], scope: ['sku-92'] },
+        ],
+        productList: [
+          restrictedData.productList[0],
+          { ...restrictedData.productList[1], skuId: 92 },
+        ],
+      });
+      if (productPayload(reload).paidContent[1].scope[0] !== 'sku-92')
+        throw Error('SKU round trip');
       const tests = [];
       for (let i = 1; i <= 8; i++) {
         const v = {
@@ -296,11 +348,54 @@ const root = path.resolve(__dirname, '..');
         await tab('价格与库存');
         await p.locator('.pe-spec-mode').getByText('多规格', { exact: true }).click();
         await p.locator('.pe-route-add').first().click();
-        await p.locator('.pw-bar nav [aria-current=page]').filter({ hasText: '货源与交付' }).waitFor();
+        await p
+          .locator('.pw-bar nav [aria-current=page]')
+          .filter({ hasText: '货源与交付' })
+          .waitFor();
         await tab('价格与库存');
         await p.locator('.pe-spec-mode').getByText('单规格', { exact: true }).click();
       }
-      if (i === 5 || i === 6) await p.locator('[data-section=source] input[type=time]').first().waitFor();
+      if (i === 4) {
+        await p.locator('.padd button').first().click();
+        await p.locator('.iwTitle').fill('示例正文');
+        await p.locator('.pageFlow textarea').fill('买家专属');
+        await p.locator('.mixView').getByText('买家专属').waitFor();
+        const [chooser] = await Promise.all([
+          p.waitForEvent('filechooser'),
+          p.locator('.flowBar button').first().click(),
+        ]);
+        await chooser.setFiles({
+          name: 'demo.png',
+          mimeType: 'image/png',
+          buffer: Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFgAI/ScL6WQAAAABJRU5ErkJggg==',
+            'base64',
+          ),
+        });
+        await p.locator('.flowFigure img').waitFor();
+        await p.locator('.pageFlow textarea').last().fill('图片后继续写');
+        await p.locator('.mixView').getByText('图片后继续写').waitFor();
+        await p.locator('.iwDone').click();
+        await p.locator('.padd button').last().click();
+        await p.locator('.iw input[type=file]').setInputFiles({
+          name: 'course.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.from('example'),
+        });
+        await p.locator('.iwDone').click();
+        assert.equal(await p.locator('.punit').count(), 2);
+      }
+      if (i === 5 || i === 6) {
+        await p.locator('.btemps button').first().click();
+        await p.locator('.bbottom button').first().click();
+        await p.locator('.ntDur button').nth(2).click();
+        await p.locator('.ntOk').click();
+        await p.locator('.ntRange').first().waitFor();
+        await p.getByText('批量生成时段', { exact: true }).click();
+        await p.getByText(/替换为 .*个时段/).click();
+        await p.getByText('撤销上次修改', { exact: true }).click();
+        assert.equal(await p.locator('.ntRange').count(), 1);
+      }
       if (i >= 7) await p.locator('[data-field=source] .semi-select').first().waitFor();
       console.log(i, name, 'OK');
     }
@@ -320,7 +415,11 @@ const root = path.resolve(__dirname, '..');
     await p.evaluate(() => window.show(42));
     await tab('货源与交付');
     await p.locator('.scRow').getByText('已绑定', { exact: true }).waitFor();
-    await p.locator('.scRow').filter({ hasText: '远程会员' }).getByRole('button', { name: '换绑' }).click();
+    await p
+      .locator('.scRow')
+      .filter({ hasText: '远程会员' })
+      .getByRole('button', { name: '换绑' })
+      .click();
     await p.locator('.semi-modal-footer .semi-button-primary').last().click();
     await p.getByText('撤销', { exact: true }).first().click();
     await p.locator('.scRow').getByText('已绑定', { exact: true }).waitFor();
@@ -340,6 +439,40 @@ const root = path.resolve(__dirname, '..');
         true,
       );
     }
+    const saveStart = writes.length;
+    await p.evaluate(async () => {
+      const v = {
+        ...window.model.emptyValues,
+        productName: '付费课',
+        productType: 4,
+        categoryId: 1,
+        productPrice: 20,
+        productStock: 50,
+        productStatus: 1,
+        gallery: ['a.png'],
+        units: [
+          {
+            id: 1,
+            k: 2,
+            title: '练习',
+            file: 'demo.pdf',
+            fileRef: 'ab'.repeat(16),
+            scope: null,
+            pendingFile: new File(['example'], 'demo.pdf'),
+          },
+        ],
+      };
+      const saved = await window.saveProduct(v, 42);
+      for (const step of saved.steps) await step.run();
+    });
+    const paidWrites = writes.slice(saveStart);
+    assert.deepEqual(
+      paidWrites.map((x) => x.u.split('/').pop()),
+      ['update', 'uploadDeliveryFile', 'batch'],
+    );
+    assert.equal(paidWrites[0].body.productStatus, 0);
+    assert.equal(paidWrites[0].body.paidContent[0].pendingFile, undefined);
+    assert(paidWrites[1].body.includes('ab'.repeat(16)));
     assert.deepEqual(errors, []);
     console.log('PASS');
   } finally {

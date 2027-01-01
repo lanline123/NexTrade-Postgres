@@ -23,7 +23,7 @@ export function formatFileSize(bytes: number): string {
   return `${(size / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
-const ACCEPT_EXTS =
+export const ACCEPT_EXTS =
   '.zip,.rar,.7z,.tar,.gz,.bz2,.xz,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.md,.csv,.epub,.mp3,.wav,.mp4,.mov,.exe,.msi,.dmg,.pkg,.apk,.iso,.json';
 
 /**
@@ -31,7 +31,13 @@ const ACCEPT_EXTS =
  * （对齐 saleStatus 的侧端点模式）。买家购买后凭短时效令牌下载，
  * 附件永不直链公开。仅编辑态可用，新建商品先保存再添加。
  */
-export default function DeliveryFilesField({ productId }: { productId?: number }) {
+export default function DeliveryFilesField({
+  productId,
+  legacyOnly = false,
+}: {
+  productId?: number;
+  legacyOnly?: boolean;
+}) {
   const { t } = useI18n();
   const [files, setFiles] = useState<DeliveryFileItem[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -48,6 +54,7 @@ export default function DeliveryFilesField({ productId }: { productId?: number }
     load();
   }, [load]);
 
+  if (legacyOnly && !files.length) return null;
   if (!productId) {
     return (
       <Text type="tertiary" size="small">
@@ -93,7 +100,10 @@ export default function DeliveryFilesField({ productId }: { productId?: number }
   };
 
   return (
-    <div style={{ width: 420 }}>
+    <div style={{ width: 'min(100%, 520px)' }}>
+      {legacyOnly && (
+        <Text type="tertiary">{t('历史交付附件 · 所有已购规格可下载，删除立即生效')}</Text>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {files.map((item) => (
           <div
@@ -133,20 +143,32 @@ export default function DeliveryFilesField({ productId }: { productId?: number }
           </Text>
         )}
       </div>
-      <input ref={inputRef} type="file" accept={ACCEPT_EXTS} style={{ display: 'none' }} onChange={onPick} />
-      <Button
-        size="small"
-        loading={uploading}
-        style={{ marginTop: 8 }}
-        onClick={() => inputRef.current?.click()}
-      >
-        {t('上传附件')}
-      </Button>
-      <div style={{ marginTop: 6 }}>
-        <Text type="tertiary" size="small">
-          {t('支持压缩包、文档、电子书、音视频与常见安装包，单个不超过 200MB，每件商品最多 10 个。买家购买后凭限时链接下载。')}
-        </Text>
-      </div>
+      {!legacyOnly && (
+        <>
+          <input
+            ref={inputRef}
+            type="file"
+            accept={ACCEPT_EXTS}
+            style={{ display: 'none' }}
+            onChange={onPick}
+          />
+          <Button
+            size="small"
+            loading={uploading}
+            style={{ marginTop: 8 }}
+            onClick={() => inputRef.current?.click()}
+          >
+            {t('上传附件')}
+          </Button>
+          <div style={{ marginTop: 6 }}>
+            <Text type="tertiary" size="small">
+              {t(
+                '支持压缩包、文档、电子书、音视频与常见安装包，单个不超过 200MB，每件商品最多 10 个。买家购买后凭限时链接下载。',
+              )}
+            </Text>
+          </div>
+        </>
+      )}
     </div>
   );
 }

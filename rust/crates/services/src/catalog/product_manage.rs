@@ -559,6 +559,7 @@ impl ProductManageService {
             .product_list
             .as_ref()
             .is_none_or(|l| l.is_empty());
+        let previous_content=db.paid_content.clone();
         apply_dto_to_product(&mut db, dto.clone(), false);
         if single_spec {
             if let Some(stock) = dto.product_stock {
@@ -601,6 +602,12 @@ impl ProductManageService {
 
         // 5. 子表
         self.sync_skus(&db, dto.product_list.as_deref()).await?;
+        if db.product_type==Some(4) && dto.paid_content.is_some() {
+            if let (Some(before),Some(after))=(previous_content.as_deref(),db.paid_content.as_deref()) {
+                super::product_delivery::ProductDeliveryService::new(self.repos.clone())
+                    .retire_removed(product_id,before,after).await?;
+            }
+        }
         if !single_spec && matches!(db.product_type, Some(2 | 3)) {
             self.repos.catalog.upstream_source.summarize_supply_stock(product_id, db.product_stock).await?;
         }
@@ -1316,7 +1323,11 @@ impl ProductManageService {
         // 付费内容已购判定（对应 Java `ProductServiceImpl#isBuy`，详情路径
         // 对全部商品计算）：登录用户存在该商品的已支付未删订单 → 1。
         // 匿名不查库恒 0；未购时 paid_content 置空下发（堵全文泄露）。
-        let paid_exists = match user_id.filter(|v| *v > 0) {
+        let purchased = match user_id.filter(|v| *v > 0 && product.product_type==Some(4)) {
+            Some(uid)=>super::paid_units::orders(&self.repos.pool,uid,product_id,None).await?,
+            None=>Vec::new(),
+        };
+        let paid_exists = if product.product_type==Some(4){!purchased.is_empty()}else{match user_id.filter(|v| *v > 0) {
             Some(uid) => {
                 self.repos
                     .trade
@@ -1325,7 +1336,7 @@ impl ProductManageService {
                     .await?
             }
             None => false,
-        };
+        }};
         let is_buy = resolve_is_buy(user_id, paid_exists);
         let mut item = to_client_info(&product, &inquiry);
         if matches!(product.sale_mode, 1 | 2) {
@@ -1334,17 +1345,27 @@ impl ProductManageService {
             }
         }
         item.is_buy = is_buy;
-        item.paid_content = apply_buy_gate(is_buy, item.paid_content);
+        item.paid_content = apply_buy_gate(is_buy, item.paid_content)
+            .map(|data| super::paid_units::filter(data,&purchased));
         // 文件型交付（我方新增）：已购才下发附件列表，与 paid_content 同门；
         // 未购恒空列表，不泄漏文件名。下载另走令牌申领接口强校验。
         if is_buy == 1 {
-            item.delivery_files = self
+            let all_files = self
                 .repos
                 .catalog
                 .product_delivery
                 .list_by_product(product_id)
-                .await?
-                .iter()
+                .await?;
+            let allowed_files: Vec<_> = all_files.iter()
+                .filter(|f| purchased.iter().any(|o| super::paid_units::file_allowed(product.paid_content.as_deref(),&f.4,o.1)) || super::paid_units::file_ref(&f.4).is_none())
+                .collect();
+            if let Some(units)=item.paid_content.as_mut().and_then(serde_json::Value::as_array_mut) {
+                for unit in units.iter_mut().filter(|u|u["type"]=="unit" && u["k"]==2) {
+                    let file=unit["fileRef"].as_str().and_then(|tag|allowed_files.iter().find(|f|super::paid_units::file_ref(&f.4)==Some(tag)));
+                    unit["fileId"]=serde_json::json!(file.map(|f|f.0));
+                }
+            }
+            item.delivery_files = allowed_files.into_iter()
                 .map(crate::catalog::product_delivery::row_to_vo)
                 .collect();
         }
@@ -1566,6 +1587,7 @@ impl ProductManageService {
         let now = utils::now_seconds() as i32;
 
         // — 新增 —
+        let mut created_ids = Vec::new();
         let adds: Vec<&ProductSkuSaveDTO> = list.iter().filter(|s| s.sku_id.is_none()).collect();
         if !adds.is_empty() {
             if adds.iter().any(|s| {
@@ -1578,6 +1600,7 @@ impl ProductManageService {
             for item in adds {
                 let mut sku = build_sku_from_dto(item, product_id, None)?;
                 let sku_id = self.repos.catalog.product_manage.insert_sku(&sku).await?;
+                created_ids.push(sku_id);
                 if sku.is_default != 0 {
                     default_intent.push(sku_id);
                 }
@@ -1713,6 +1736,17 @@ impl ProductManageService {
                 .await?;
         }
 
+        if product.product_type == Some(4) {
+            if let Some(raw)=product.paid_content.as_deref() {
+                let mut new_ids=created_ids.into_iter();
+                let ids:Vec<i32>=list.iter().map(|s|s.sku_id.or_else(||new_ids.next()).unwrap_or_default()).collect();
+                if let Some(bound)=super::paid_units::bind_new(raw,&ids)? {
+                    let updated=sqlx::query("UPDATE product SET paid_content=$1 WHERE product_id=$2 AND paid_content=$3")
+                        .bind(bound).bind(product_id).bind(raw).execute(&self.repos.pool).await.map_err(|e|Error::Database(e.to_string()))?;
+                    if updated.rows_affected()!=1{return Err(Error::Validation("付费内容已变更，请刷新后核对规格".into()))}
+                }
+            }
+        }
         // — 汇总回写（Java `updateProductSkuSummary`）—
         let saved = self.repos.catalog.product_manage.find_skus(product_id, true).await?;
         if let Some((stock, price)) = summary_from_entities(&saved) {

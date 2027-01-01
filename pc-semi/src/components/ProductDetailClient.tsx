@@ -285,7 +285,7 @@ export default function ProductDetailClient({
   const [commentEnabled, setCommentEnabled] = useState(1);
 
   // —— 评价 / 咨询 ——
-  const [tab, setTab] = useState<'detail' | 'comment' | 'consult' | 'service'>('detail');
+  const [tab, setTab] = useState<'detail' | 'paid' | 'comment' | 'consult' | 'service'>('detail');
   const [commentStat, setCommentStat] = useState<Record<string, any>>({});
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentTotal, setCommentTotal] = useState(0);
@@ -1983,11 +1983,16 @@ export default function ProductDetailClient({
   const paidBlocks: Array<Record<string, any>> = Array.isArray((item as any).paidContent)
     ? ((item as any).paidContent as Array<Record<string, any>>)
     : [];
+  const paidProduct=Number((item as any).productType)===4;
+  const paidSku=Number(selectedSku?.skuId||skuId);
+  const permitted=paidBlocks.filter(b=>b.type!=='unit'||!paidSku||b.ownedSkuIds?.includes(paidSku));
   const showPaidContent =
-    Number((item as any).productType) === 4 && Number((item as any).isBuy) === 1 && paidBlocks.length > 0;
+    Number((item as any).productType) === 4 && Number((item as any).isBuy) === 1 && permitted.length > 0;
   const paidContentBlock = showPaidContent ? (
     <div className="paid-content">
-      {paidBlocks.map((block, index) =>
+      {permitted.map((unit, index) => {
+        const block=unit.legacy||unit;
+        return block.type==='unit'? (block.k===2?null:<details key={unit.id||index} style={{padding:"16px 0",borderBottom:"1px solid #eee"}}><summary style={{cursor:"pointer",fontWeight:600}}>{unit.title}</summary>{(unit.parts||[]).map((part:any,i:number)=>part.pic?<figure key={i} style={{margin:"12px 0"}}><img src={part.src} alt={part.caption||""} style={{maxWidth:"100%"}}/><figcaption>{part.caption}</figcaption></figure>:<p key={i} style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{part.text}</p>)}</details>):block.videoUrl?<video key={index} controls src={block.videoUrl}/>:
         block.type === 'pic' || block.pic ? (
           <img className="el-img" key={index} src={String(block.pic || '')} alt={item.productName || ''} />
         ) : block.html ? (
@@ -1995,8 +2000,8 @@ export default function ProductDetailClient({
             <div className="desc-text-item" dangerouslySetInnerHTML={{ __html: String(block.html) }} />
             <DeliveryLinkRows html={String(block.html)} />
           </div>
-        ) : null,
-      )}
+        ) : null;
+      })}
     </div>
   ) : null;
 
@@ -2006,7 +2011,7 @@ export default function ProductDetailClient({
    * 内容下方呈现附件行，下载点击走令牌申领（接口层强校验）。
    */
   const deliveryFiles = Array.isArray((item as any).deliveryFiles)
-    ? ((item as any).deliveryFiles as Array<Record<string, any>>)
+    ? ((item as any).deliveryFiles as Array<Record<string, any>>).filter(file=>!paidBlocks.some(b=>b.fileId===file.fileId)||permitted.some(b=>b.fileId===file.fileId))
     : [];
   const deliveryFilesBlock = deliveryFiles.length ? (
     <div className="delivery-files">
@@ -2149,9 +2154,10 @@ export default function ProductDetailClient({
           <ul className="flex">
             <li onClick={() => setTab('detail')}>
               <a href="javascript:;" tab-data="info" className={`tab_a${tab === 'detail' ? ' current' : ''}`}>
-                <span>{t('产品详情')}</span>
+                <span>{t(paidProduct?'商品介绍':'产品详情')}</span>
               </a>
             </li>
+            {paidProduct&&<li onClick={()=>setTab('paid')}><a className={'tab_a'+(tab==='paid'?' current':'')}><span>{t('付费内容')}</span></a></li>}
             {commentEnabled === 1 ? (
               <li onClick={() => setTab('comment')}>
                 <a href="javascript:;" tab-data="com" className={`tab_a${tab === 'comment' ? ' current' : ''}`}>
@@ -2173,11 +2179,10 @@ export default function ProductDetailClient({
         </div>
       </div>
 
+      {paidProduct&&tab==='paid'&&<div className="goods_desc paidcontent">{showPaidContent?paidContentBlock:<p className="pds-empty">{t('购买对应规格后可查看')}</p>}{deliveryFilesBlock}</div>}
       {tab === 'detail' ? (
         <div className="goods_desc paidcontent" id="xiangqing">
-          {/* 原版顺序：付费内容（已购）→ 属性 → 富文本详情 */}
-          {paidContentBlock}
-          {deliveryFilesBlock}
+          {!paidProduct&&deliveryFilesBlock}
           {detail.attrList?.normal?.length ? (
             <ul className="shuxin flex">
               {detail.attrList.normal.map((attr: any, index: number) => (
