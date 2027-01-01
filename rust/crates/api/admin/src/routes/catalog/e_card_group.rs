@@ -149,6 +149,10 @@ async fn e_card_group_list(
         ));
     }
     let shop_id = shop_id_from_headers(&headers);
+    if q.stock_filter.is_some() {
+        let snapshot = state.catalog.e_card_group.inventory(&q, shop_id).await?;
+        return Ok(axum::response::IntoResponse::into_response(ok(snapshot)?));
+    }
     let page = state.catalog.e_card_group.list(&q, shop_id).await?;
     Ok(axum::response::IntoResponse::into_response(ok(page)?))
 }

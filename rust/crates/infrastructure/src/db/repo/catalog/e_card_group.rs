@@ -123,6 +123,20 @@ impl ECardGroupRepository {
         Ok(row.0)
     }
 
+    pub async fn inventory(&self, q: &ECardGroupListQuery, shop_id: i32) -> Result<serde_json::Value> {
+        let (limit, offset) = q.page_query().limit_offset();
+        sqlx::query_scalar(include_str!("e_card_inventory.sql"))
+            .bind(shop_id)
+            .bind(q.effective_keyword().unwrap_or(""))
+            .bind(q.stock_filter.as_deref().unwrap_or("all"))
+            .bind(q.sort_field.as_deref().unwrap_or("groupId"))
+            .bind(limit as i64)
+            .bind(offset as i64)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(map_err)
+    }
+
     /// 分组分页（对应 Java `ECardGroupServiceImpl#list`）。
     ///
     /// - `shop_id = ?`：**恒定**归属过滤（Java `eq(shopId, getShopId())`）

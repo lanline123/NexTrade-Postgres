@@ -103,7 +103,7 @@ function parsePasteText(text: string): { rows: PasteRow[]; emptyCount: number } 
   return { rows, emptyCount };
 }
 
-function CardImport({ group, onClose, onChanged }: { group: Group; onClose: () => void; onChanged: () => void }) {
+export function CardImport({ group, onClose, onChanged }: { group: Group; onClose: () => void; onChanged: () => void }) {
   const { t } = useI18n();
   const [paste, setPaste] = useState(false);
   const [text, setText] = useState('');

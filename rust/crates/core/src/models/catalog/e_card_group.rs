@@ -126,6 +126,8 @@ pub const EXCEL_IMPORT_UNMIGRATED_MSG: &str =
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ECardGroupListQuery {
+    /// 管理页专用库存筛选。未传时保留商品编辑器等调用方的原分页契约。
+    pub stock_filter: Option<String>,
     /// 卡券分组 ID（Java DTO 有该字段，但 list 未使用）
     pub group_id: Option<i32>,
     /// 分组名称（Java DTO 有该字段，但 list 未使用；`clientList` 不存在于本域）

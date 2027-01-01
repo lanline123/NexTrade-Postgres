@@ -97,6 +97,10 @@ impl ECardGroupService {
         Ok(PageResult::new(total, list, &page))
     }
 
+    pub async fn inventory(&self, q: &ECardGroupListQuery, shop_id: i32) -> Result<serde_json::Value> {
+        self.repos.catalog.e_card_group.inventory(q, shop_id).await
+    }
+
     /// 分组详情（对应 Java `ECardGroupServiceImpl#detail`）。
     pub async fn detail(&self, group_id: i32) -> Result<ECardGroupVO> {
         let group = self

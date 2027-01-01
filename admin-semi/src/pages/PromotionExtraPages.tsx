@@ -12,9 +12,9 @@ import {
 import { apiGet, apiPost } from '../api';
 import { getCachedPlatformMode } from '../platformMode';
 import { useI18n } from '../i18n';
-import { ArrowDownWideNarrow, CircleAlert, FileText, KeyRound, LayoutGrid, List, Pencil, Plus, RefreshCw, Search, Tickets, Trash2, X } from 'lucide-react';
+import { ArrowDownWideNarrow, ChevronRight, TriangleAlert, CircleAlert, FileText, KeyRound, LayoutGrid, List, Pencil, Plus, RefreshCw, Search, Tickets, Trash2, X } from 'lucide-react';
 import { ListPager } from '../framework/ListControls';
-import { ECardInventory, ECardSwitch } from './ECardInventory';
+import { CardImport, ECardInventory, ECardSwitch } from './ECardInventory';
 import './ecard-manager.css';
 import ECardGroupDrawer from './ECardGroupDrawer';
 import ListPage from '../framework/ListPage';
@@ -395,7 +395,14 @@ export function SignInSetting() {
  * labels: 分组ID, 分组名称, 是否使用, 备注, 创建时间, 修改时间, 操作
  * props: groupId, groupName, isUse, remark, addTime, upTime
  * ========================================================================= */
+const stockFilters = ['all', 'available', 'empty', 'unbound', 'fixed'] as const;
+type StockFilter = typeof stockFilters[number];
+type StockSummary = Record<StockFilter | 'affected', number>;
 type CardGroupRow = {
+  products: { id: number; name: string }[];
+  remaining: number | null;
+  used: number;
+  cardTotal: number | null;
   groupId: number;
   groupName: string;
   deliveryType: 'code' | 'link';
@@ -411,6 +418,10 @@ export function ECard() {
   const [editor, setEditor] = useState<number | 'new' | null>(null);
   const [activeGroup, setActiveGroup] = useState<CardGroupRow | null>(null);
   const [rows, setRows] = useState<CardGroupRow[]>([]);
+  const [summary, setSummary] = useState<StockSummary>();
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
+  const [detail, setDetail] = useState<CardGroupRow>();
+  const [refill, setRefill] = useState<CardGroupRow>();
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -443,10 +454,12 @@ export function ECard() {
     let current = true;
     setLoading(true);
     setFailed(false);
-    apiGet<{ records: CardGroupRow[]; total: number }>('/product/eCardGroup/list', {
-      page, size: pageSize, keyword, sortField: sort, sortOrder: sort === 'groupName' ? 'asc' : 'desc',
+    apiGet<{ records: CardGroupRow[]; total: number; summary: StockSummary }>('/product/eCardGroup/list', {
+      page, size: pageSize, stockFilter, keyword, sortField: sort, sortOrder: sort === 'groupName' ? 'asc' : 'desc',
     }).then(result => {
       if (!current) return;
+      if (!result.summary) throw new Error(t('库存数据不可用'));
+      setSummary(result.summary);
       const last = Math.max(1, Math.ceil(result.total / pageSize));
       if (page > last) { setPage(last); return; }
       setRows(result.records ?? []);
@@ -454,7 +467,7 @@ export function ECard() {
     }).catch(() => { if (current) setFailed(true); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [keyword, sort, page, revision]);
+  }, [keyword, sort, page, revision, stockFilter]);
 
   const find = (value: string) => {
     setSearch(value);
@@ -473,6 +486,19 @@ export function ECard() {
     }
   };
 
+  const chooseFilter = (value: StockFilter) => { setStockFilter(value); setPage(1); };
+  const clearFilters = () => { chooseFilter('all'); find(''); };
+  const renderNumbers = (row: CardGroupRow) => {
+    const fixed = row.deliveryType === 'link';
+    return <div className="ec-numbers" data-empty={row.remaining === 0}>
+      <div><span>{t('剩余')}</span><b>{row.remaining ?? '∞'}</b></div>
+      <div><span>{fixed ? t('已发放') : t('已用')}</span><b>{row.used}</b></div>
+      <div><span>{t('总数')}</span><b>{row.cardTotal ?? '—'}</b></div>
+      {fixed ? <small>{t('重复发放相同内容，不消耗卡密')}</small> :
+        <div className="ec-meter"><i style={{width: ((row.remaining ?? 0) / (row.cardTotal || 1) * 100) + '%'}} /></div>}
+    </div>;
+  };
+
   const renderGroup = (row: CardGroupRow) => {
     const shared = row.deliveryType === 'link';
     const Icon = shared ? FileText : KeyRound;
@@ -480,46 +506,74 @@ export function ECard() {
     return <article className="ec-ticket" key={row.groupId} data-kind={shared ? 'link' : 'code'}>
       <div className="ec-name">
         <span className="ec-symbol"><Icon size={20} /></span>
-        <div><h3 title={row.groupName}>{row.groupName}</h3><small>ID {row.groupId}</small></div>
+        <div><h3 title={row.groupName}>{row.groupName}</h3>
+          <small>ID {row.groupId} · {shared ? t('固定内容') : t('独立卡密')}</small></div>
       </div>
-      <span className="ec-kind">{shared ? t('固定内容') : t('独立卡密')}</span>
+      <span className="ec-kind" data-empty={row.remaining === 0}>
+        {shared ? t('不限量') : row.remaining === 0 ? t('无货') : t('有货')}
+      </span>
       <div className="ec-toggle">
-        <span>{enabled ? t('已启用') : t('已停用')}</span>
-        <ECardSwitch group id={row.groupId} value={row.isUse} disabled={readOnly || loading} onSaved={refresh} />
-      </div>
-      <div className="ec-note" title={row.remark || ''}>{row.remark || t('暂无备注')}</div>
-      <div className="ec-dates">
-        <span title={row.addTime}><span>{t('创建时间')}</span>{row.addTime || '—'}</span>
-        <span title={row.upTime}><span>{t('修改时间')}</span>{row.upTime || '—'}</span>
-      </div>
-      <div className="ec-actions">
-        {!shared && <Button theme="light" size="small" icon={<Tickets size={15} />}
-          data-open-group={row.groupId} onClick={() => {
-            returnTo.current = { top: container.current?.closest('.page-content')?.scrollTop ?? 0, id: row.groupId };
-            setActiveGroup(row);
-          }}>{t('查看卡列表')}</Button>}
         {!readOnly && <>
-          <Button size="small" theme={shared ? 'light' : 'borderless'} type={shared ? 'primary' : 'tertiary'}
-            icon={<Pencil size={14} />} onClick={() => setEditor(row.groupId)}>{shared ? t('编辑内容') : t('编辑')}</Button>
+          <Button size="small" theme="borderless" type={shared ? 'primary' : 'tertiary'}
+            title={t('编辑')} aria-label={t('编辑')} icon={<Pencil size={14} />} onClick={() => setEditor(row.groupId)} />
           <Popconfirm title={t('确定删除分组「{name}」？', { name: row.groupName })} okType="danger"
             okText={t('删除')} cancelText={t('取消')} onConfirm={() => removeGroup(row.groupId)}>
             <Button className="ec-delete" theme="borderless" type="tertiary" size="small"
               icon={<Trash2 size={15} />} aria-label={t('删除') + ' ' + row.groupName} title={t('删除')} />
           </Popconfirm>
         </>}
-        {readOnly && shared && <span>{t('只读')}</span>}
+        <span>{enabled ? t('已启用') : t('已停用')}</span>
+        <ECardSwitch group id={row.groupId} value={row.isUse} disabled={readOnly || loading} onSaved={refresh} />
+      </div>
+      <div className="ec-note">
+        <span>{t('绑定商品')}</span>
+        {row.products.length ? <button onClick={() => setDetail(row)}>
+          <span>{row.products[0].name}</span>
+          {row.products.length > 1 && t('等 {count} 件', { count: row.products.length })}<ChevronRight size={14}/>
+        </button> : t('暂未绑定')}
+      </div>
+      <div className="ec-dates">{renderNumbers(row)}</div>
+      <div className="ec-actions">
+        <Button size="small" theme="borderless" onClick={() => setDetail(row)}>{t('查看详情')}</Button>
+        {!shared && <Button theme="borderless" size="small" icon={<Tickets size={15} />}
+          data-open-group={row.groupId} onClick={() => {
+            returnTo.current = { top: container.current?.closest('.page-content')?.scrollTop ?? 0, id: row.groupId };
+            setActiveGroup(row);
+          }}>{t('卡列表')}</Button>}
+        {!readOnly && <>
+          {!shared && <Button size="small" theme={row.remaining === 0 ? 'solid' : 'light'}
+            type={row.remaining === 0 ? 'danger' : 'primary'} icon={<Plus size={14}/>}
+            onClick={() => setRefill(row)}>{row.remaining === 0 ? t('立即补货') : t('补货')}</Button>}
+        </>}
+        {shared && !readOnly && <Button theme="light" size="small" onClick={() => setEditor(row.groupId)}>{t('编辑内容')}</Button>}
       </div>
     </article>;
   };
 
   if (activeGroup) return <section className="ec-manager" ref={container}>
-    <ECardInventory group={activeGroup} readOnly={readOnly} onBack={() => setActiveGroup(null)} />
+    <ECardInventory group={activeGroup} readOnly={readOnly} onBack={() => { setActiveGroup(null); refresh(); }} />
   </section>;
 
   return <section className="ec-manager" ref={container}>
+    <div className="ec-heading">
+      <h2>{t('电子卡券')}</h2>
+      <span aria-live="polite">{failed ? t('加载失败') : loading ? t('加载中') : t('共 {total} 个分组', { total })}</span>
+      {readOnly ? <Tag>{t('只读')}</Tag> :
+        <Button theme="solid" icon={<Plus size={16} />} onClick={() => setEditor('new')}>{t('添加卡券分组')}</Button>}
+    </div>
+    {!failed && summary && summary.empty > 0 && <div className="ec-warning" role="status">
+      <TriangleAlert size={18}/><b>{t('{count} 个分组无货', { count: summary.empty })}</b>
+      <span>{summary.affected ? t('涉及 {count} 件绑定商品，请及时补货。', { count: summary.affected }) : t('无货分组均未绑定商品。')}</span>
+      <button onClick={() => chooseFilter('empty')}>{t('查看无货')} ›</button>
+    </div>}
     <div className="ec-toolbar">
+      <div className="ec-filters">
+        {stockFilters.map((key, index) => <button key={key} aria-pressed={stockFilter === key}
+          onClick={() => chooseFilter(key)}>{[t('全部'),t('有货'),t('无货'),t('未绑定'),t('固定内容')][index]}
+          <span>{failed ? '—' : summary?.[key] ?? '…'}</span></button>)}
+      </div>
       <div className="ec-controls">
-        <Input prefix={<Search size={16} />} placeholder={t('搜索分组名称')} aria-label={t('分组名称')}
+        <Input prefix={<Search size={16} />} placeholder={t('搜索分组、商品名称或 ID')} aria-label={t('分组名称')}
           value={search} showClear onChange={v => { setSearch(v); if (!v && keyword) find(''); }}
           onEnterPress={() => find(search)} />
         <Button onClick={() => find(search)}>{t('搜索')}</Button>
@@ -540,35 +594,42 @@ export function ECard() {
           <button type="button" aria-pressed={list} aria-label={t('列表视图')} title={t('列表视图')}
             onClick={() => changeView(true)}><List size={17} /></button>
         </div>
-        {!readOnly && <Button theme="solid" icon={<Plus size={16} />} onClick={() => setEditor('new')}>{t('添加卡券分组')}</Button>}
       </div>
     </div>
-    <div className="ec-meta">
-      <span aria-live="polite">{failed ? t('加载失败') : loading ? t('加载中') : t('共 {total} 个分组', { total })}</span>
-      {keyword && <button type="button" onClick={() => find('')}>{t('清空筛选')} <X size={13} /></button>}
-      {readOnly && <Tag>{t('只读')}</Tag>}
-    </div>
+    {keyword && <div className="ec-meta"><button type="button" onClick={clearFilters}>{t('清空筛选')} <X size={13} /></button></div>}
     <Spin spinning={loading}>
       {failed || !rows.length ? <div className="ec-empty">
         {!loading && <>
           {failed ? <CircleAlert size={36} /> : <Tickets size={40} />}
-          <strong>{failed ? t('卡券分组加载失败') : keyword ? t('没有匹配的分组') : t('暂无卡券分组')}</strong>
-          {failed ? <Button onClick={refresh}>{t('重新加载')}</Button> : keyword ?
-            <Button onClick={() => find('')}>{t('清空筛选')}</Button> : !readOnly &&
+          <strong>{failed ? t('卡券分组加载失败') : keyword || stockFilter !== 'all' ? t('没有匹配的分组') : t('暂无卡券分组')}</strong>
+          {failed ? <Button onClick={refresh}>{t('重新加载')}</Button> : keyword || stockFilter !== 'all' ?
+            <Button onClick={clearFilters}>{t('清空筛选')}</Button> : !readOnly &&
             <Button theme="solid" icon={<Plus size={16} />} onClick={() => setEditor('new')}>{t('添加卡券分组')}</Button>}
         </>}
       </div> : <div className={list ? 'ec-groups ec-list' : 'ec-groups ec-grid'}>
         {list && <div className="ec-labels">
-          <span>{t('分组名称')}</span><span>{t('发放方式')}</span><span>{t('启用分组')}</span>
-          <span>{t('备注')}</span><span>{t('创建时间')} / {t('修改时间')}</span><span>{t('操作')}</span>
+          <span>{t('分组名称')}</span><span>{t('库存状态')}</span><span>{t('启用分组')}</span>
+          <span>{t('绑定商品')}</span><span>{t('剩余')} / {t('已用')} / {t('总数')}</span><span>{t('操作')}</span>
         </div>}
         {rows.map(renderGroup)}
       </div>}
     </Spin>
     {!failed && total > pageSize && <ListPager page={page} total={total} pageSize={pageSize} onChange={setPage} />}
+    {detail && <Modal visible title={detail.groupName} width="min(480px,95vw)" onCancel={() => setDetail(undefined)}
+      footer={<><Button onClick={() => setDetail(undefined)}>{t('关闭')}</Button>
+        {!readOnly && detail.deliveryType !== 'link' && <Button theme="solid" onClick={() => { setRefill(detail); setDetail(undefined); }}>{t('补货')}</Button>}</>}>
+      {renderNumbers(detail)}
+      <h4>{t('绑定商品')}（{detail.products.length}）</h4>
+      <div className="ec-products">{detail.products.length ? detail.products.map(p =>
+        <div key={p.id}><span>{p.name}</span><small>{t('商品')} ID {p.id}</small></div>) : t('暂未绑定')}</div>
+      {detail.products.length > 1 && detail.deliveryType === 'code' && <p>{t('以上商品共用本组库存。')}</p>}
+      <p>{t('备注')}　{detail.remark || '—'}</p>
+      <div>{t('创建时间')}　{detail.addTime || '—'}</div><div>{t('修改时间')}　{detail.upTime || '—'}</div>
+    </Modal>}
+    {!readOnly && refill && <CardImport group={refill} onClose={() => setRefill(undefined)} onChanged={refresh} />}
     {!readOnly && <ECardGroupDrawer groupId={editor} onClose={() => setEditor(null)}
       onSaved={() => {
-        if (editor === 'new') { setSearch(''); setKeyword(''); setSort('groupId'); setPage(1); }
+        if (editor === 'new') { setStockFilter('all'); setSearch(''); setKeyword(''); setSort('groupId'); setPage(1); }
         setEditor(null); refresh();
       }} />}
   </section>;
