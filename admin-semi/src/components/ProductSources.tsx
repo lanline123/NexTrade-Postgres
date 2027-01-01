@@ -116,8 +116,9 @@ export default function ProductSources({
     [keyword, search] = useState(''),
     [page, paginate] = useState(1),
     [source, vendor] = useState(0),
-    [only, stockOnly] = useState(true),
+    [stockFilter, stockOnly] = useState<boolean>(),
     [sort, order] = useState('match');
+  const only = stockFilter ?? (!card || mode === 2 || source > 0);
   const [reload, refresh] = useState(0),
     [groups, setGroups] = useState<Fields[]>([]),
     [products, setProducts] = useState<UpstreamPickerProduct[]>([]),
@@ -601,7 +602,7 @@ export default function ProductSources({
             </div>
             <button
               className="scAction"
-              disabled={!targets.length || x.disabled || current || !x.stock}
+              disabled={!targets.length || x.disabled || current || (!x.local && !x.stock)}
               onClick={() => bind(x)}
             >
               {t(
