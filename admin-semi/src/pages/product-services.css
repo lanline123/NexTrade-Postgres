@@ -1,0 +1,80 @@
+.psvc-page {
+  container: services / inline-size;
+  color: var(--text);
+}
+.psvc-toolbar, .psvc-card, .psvc-page > .list-pager, .psvc-page > .framework-empty {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.psvc-toolbar, .psvc-meta, .psvc-line, .psvc-actions, .psvc-setting, .psvc-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.psvc-toolbar { padding: 16px 18px; flex-wrap: wrap; }
+.psvc-toolbar :is(.semi-input-wrapper, .semi-button, .semi-select) { height: 36px; border-radius: 8px; }
+.psvc-toolbar :is(.semi-input-wrapper, .semi-select) { background: var(--surface); border: 1px solid var(--action-border); }
+.psvc-toolbar .semi-input-wrapper { width: min(340px, 42%); }
+.psvc-toolbar .semi-input-prefix { padding-inline: 10px 4px; color: var(--muted); }
+.psvc-toolbar .semi-select { min-width: 144px; }
+.psvc-toolbar > button:last-child, .psvc-line > .semi-checkbox { margin-inline-start: auto; }
+.psvc-meta { min-height: 36px; margin: 10px 3px; flex-wrap: wrap; gap: 16px; }
+.psvc-meta > span, .psvc-actions > span, .psvc-line small, .psvc-editor small, .psvc-foot small {
+  color: color-mix(in srgb, var(--text) 63%, var(--surface));
+  font-size: 13px;
+}
+.psvc-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin-bottom: 16px; }
+.psvc-card { padding: 20px 20px 0; min-width: 0; display: flex; flex-direction: column; }
+.psvc-card:hover { box-shadow: 0 4px 16px rgb(21 42 79 / 6%); border-color: var(--action-border); }
+.psvc-card[data-selected="true"] { border-color: var(--accent-ink); background: color-mix(in srgb,var(--accent-soft) 40%,var(--surface)); }
+.psvc-line { gap: 14px; align-items: flex-start; }
+.psvc-line > div { min-width: 0; align-self: center; overflow-wrap: anywhere; }
+.psvc-line strong { display: block; font-size: 16px; line-height: 1.45; font-weight: 600; }
+.psvc-line small { display: block; margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.psvc-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 72px;
+  height: 48px;
+  border-radius: 10px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+.psvc-icon[data-image="true"] { background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); }
+.psvc-icon img { width: 68px; height: 42px; object-fit: contain; }
+.psvc-card p, .psvc-preview p { font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; color: color-mix(in srgb,var(--text) 72%,var(--surface)); }
+.psvc-card p { margin: 16px 0; min-height: 3.3em; }
+.psvc-actions { margin-top: auto; border-top: 1px solid var(--border); padding: 12px 0; gap: 7px; flex-wrap: wrap; }
+.psvc-actions > span { margin-inline-end: auto; }
+.psvc-actions > button:last-child:hover { color: var(--semi-color-danger); background: var(--semi-color-danger-light-default); }
+.psvc-editor { display: grid; grid-template-columns: minmax(0,1fr); gap: 22px; color: var(--text); }
+.psvc-editor label { display: block; margin-bottom: 9px; font-weight: 500; }
+.psvc-editor [role="alert"] { color: var(--semi-color-danger); font-size: 13px; }
+.psvc-preview { background: var(--bg); padding: 18px; border-radius: 12px; }
+.psvc-preview .psvc-line { margin-top: 12px; }
+.psvc-preview p { margin: 4px 0 0; }
+.psvc-setting { justify-content: space-between; border-top: 1px solid var(--border); padding-top: 18px; }
+.psvc-foot small { margin-inline-end: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .psvc-card { transition: box-shadow .18s, border-color .18s, background-color .18s; }
+}
+@container services (min-width: 1480px) {
+  .psvc-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+@container services (max-width: 960px) {
+  .psvc-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container services (max-width: 670px) {
+  .psvc-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .psvc-toolbar { padding: 12px; gap: 8px; }
+  .psvc-toolbar .semi-input-wrapper { width: 100%; }
+  .psvc-toolbar .semi-select { flex: 1; min-width: 98px; }
+  .psvc-card { padding: 16px 16px 0; }
+  .psvc-card p { min-height: 0; }
+  .psvc-meta { gap: 8px; }
+}
+.psvc-page > :is(.list-pager, .framework-empty, .admin-skeleton) { margin-top: 16px; padding: 16px; }
+.psvc-meta .list-selection { flex: 1 1 350px; margin: 0; }
