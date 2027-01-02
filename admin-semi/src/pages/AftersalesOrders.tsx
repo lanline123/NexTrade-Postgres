@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Button,
-  Card,
+  SideSheet,
   Checkbox,
   Input,
   InputNumber,
@@ -9,20 +9,23 @@ import {
   Select,
   Space,
   Spin,
-  Table,
   Tag,
   TextArea,
   Toast,
-  Typography,
 } from '@douyinfe/semi-ui';
-import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
+import { ArrowLeftRight, ChevronDown, ChevronRight, Copy, Flag, Inbox, Package, RefreshCw, Search, SearchX, Truck } from 'lucide-react';
+import { ListPager } from '../framework/ListControls';
+import './aftersales-orders.css';
 import { apiGet, apiPost } from '../api';
 import { formatMoney } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { confirmAction } from '../framework/confirm';
 
-const { Text } = Typography;
+const emptyFilters = { keyword: '', aftersalesSn: '', outTradeNo: '', aftersaleType: '', status: '' };
+const quickStatuses = [['', '全部'], ['1', '待审核'], ['5', '待收货'], ['8', '待重发'], ['6', '已完成']] as const;
+const fallbackStatuses = { 1: '审核处理中', 2: '审核通过', 3: '审核未通过', 4: '待回寄', 5: '待商家收货', 6: '已完成', 7: '已取消', 8: '待商家重发', 9: '待买家确认收货' };
+const fallbackTypes = { 1: '退货退款', 2: '仅退款', 3: '换货' };
 
 interface AftersalesItem {
   itemId?: number;
@@ -70,6 +73,7 @@ interface AftersalesRow {
   statusName?: string;
   returnAddress?: string;
   mark?: number;
+  adminNote?: string;
   aftersalesItems: AftersalesItem[];
   /** 后端建议退款金额（VO suggestRefundAmount），同意退款时作前端上限校验 */
   suggestRefundAmount?: number | string;
@@ -89,22 +93,6 @@ interface HandleTarget {
   status: 2 | 3;
 }
 
-const STATUS_COLORS: Record<number, 'orange' | 'black' | 'grey' | 'green' | 'blue'> = {
-  0: 'orange',
-  1: 'black',
-  2: 'black',
-  3: 'grey',
-  4: 'black',
-  5: 'green',
-  // 后端枚举补齐：6 已完成 / 7 已取消 / 21 待供应商审核 / 22 待供应商收货（原表缺失恒落默认蓝）
-  6: 'green',
-  7: 'grey',
-  8: 'blue',
-  9: 'blue',
-  21: 'orange',
-  22: 'orange',
-};
-
 /** 单独退运费单判定：refundScope=2 为准（aftersaleType 同为 2=仅退款，不可单凭类型区分） */
 const isShippingRefund = (row: AftersalesRow) => Number(row.refundScope ?? 0) === 2;
 const applyAmountOf = (row: AftersalesRow) =>
@@ -121,13 +109,14 @@ export default function AftersalesOrders() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
-  const [filters, setFilters] = useState<Record<string, any>>({
-    keyword: '',
-    outTradeNo: '',
-    aftersalesSn: '',
-    aftersaleType: '',
-    status: '',
-  });
+  const [filters, setFilters] = useState(emptyFilters);
+  const [query, setQuery] = useState(emptyFilters);
+  const [size, setSize] = useState(10);
+  const [failed, setFailed] = useState(false);
+  const [expanded, setExpanded] = useState<number[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const detailRequest = useRef(0);
+  const filtered = Object.values(query).some(Boolean);
   const [typeOptions, setTypeOptions] = useState<Array<{ label: string; value: number }>>([]);
   const [statusOptions, setStatusOptions] = useState<Array<{ label: string; value: number }>>([]);
   const [detailId, setDetailId] = useState<number | undefined>();
@@ -152,43 +141,52 @@ export default function AftersalesOrders() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setFailed(false);
+    setExpanded([]);
     apiGet<{ records: AftersalesRow[]; total: number }>('/order/aftersales/list', {
       page,
-      size: 10,
-      // 原先传的 sortField/sortOrder 后端 AftersalesListQuery 根本不接收（死参数），已删除
-      ...filters,
+      size,
+      ...Object.fromEntries(Object.entries(query).filter(([, value]) => value !== '')),
     })
       .then((result) => {
         if (!alive) return;
+        const last = Math.max(1, Math.ceil(result.total / size));
+        if (page > last) { setPage(last); return; }
         setRows(result.records || []);
         setTotal(result.total || 0);
       })
-      .catch((error) => alive && Toast.error({ content: error.message }))
+      .catch(() => {
+        if (!alive) return;
+        setFailed(true);
+        setRows([]);
+        setTotal(0);
+      })
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, reloadKey]);
+  }, [page, size, query, reloadKey]);
 
   useEffect(() => {
     apiGet<Record<string, string>>('/order/aftersales/applyType')
-      .then((result) => setTypeOptions(toOptions(result)))
+      .then((result) => setTypeOptions(toOptions({ ...fallbackTypes, ...result })))
       .catch(() => undefined);
     apiGet<Record<string, string>>('/order/aftersales/returnGoodsStatus')
-      .then((result) => setStatusOptions(toOptions(result)))
+      .then((result) => setStatusOptions(toOptions({ ...fallbackStatuses, ...result })))
       .catch(() => undefined);
   }, []);
 
-  const search = () => {
+  const search = (status = filters.status) => {
+    const next = { ...filters, status, keyword: filters.keyword.trim(), aftersalesSn: filters.aftersalesSn.trim(), outTradeNo: filters.outTradeNo.trim() };
+    setFilters(next);
+    setQuery(next);
     setPage(1);
-    setReloadKey((key) => key + 1);
   };
 
   const reset = () => {
-    setFilters({ keyword: '', outTradeNo: '', aftersalesSn: '', aftersaleType: '', status: '' });
+    setFilters(emptyFilters);
+    setQuery({ ...emptyFilters });
     setPage(1);
-    setReloadKey((key) => key + 1);
   };
 
   const reload = () => setReloadKey((key) => key + 1);
@@ -327,6 +325,7 @@ export default function AftersalesOrders() {
   const receiveAction = (row: AftersalesRow, title: string) => {
     confirmAction({
       title,
+      content: t('售后编号：') + row.aftersalesSn + ' · ' + (row.userName || row.orderSn),
       onOk: async () => {
         try {
           await apiPost('/order/aftersales/receive', { id: row.aftersaleId });
@@ -367,281 +366,144 @@ export default function AftersalesOrders() {
     }
   };
 
-  const renderRow = (row: AftersalesRow): ReactNode => {
-    const canHandle = row.status === 1;
-    const canConfirmReceipt = (row.aftersaleType === 1 || row.aftersaleType === 3) && row.status === 5;
-    const canReship = row.aftersaleType === 3 && row.status === 8;
+  const showDetail = async (row: AftersalesRow) => {
+    const request = ++detailRequest.current;
+    setAftersaleDetail(row);
+    setAftersaleDetailOpen(true);
+    setDetailLoading(true);
+    try {
+      const detail = await apiGet<AftersalesRow>('/order/aftersales/detail', { id: row.aftersaleId });
+      if (request === detailRequest.current && detail) setAftersaleDetail({ ...row, ...detail });
+    } catch {
+      if (request === detailRequest.current) Toast.error(t('详情加载失败，当前仅显示列表信息'));
+    } finally {
+      if (request === detailRequest.current) setDetailLoading(false);
+    }
+  };
+
+  const copyNumber = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      Toast.success(t('已复制'));
+    } catch { Toast.error(t('复制失败，请手动复制')); }
+  };
+
+  const types = typeOptions.length ? typeOptions : toOptions(fallbackTypes);
+  const statuses = statusOptions.length ? statusOptions : toOptions(fallbackStatuses);
+  const moreStatuses = statuses.filter(option => !quickStatuses.some(([key]) => key === String(option.value)));
+  const extra = moreStatuses.find(option => String(option.value) === query.status);
+  const typeName = (row: AftersalesRow) => isShippingRefund(row) ? t('退运费') :
+    row.aftersalesTypeName || t(types.find(option => option.value === row.aftersaleType)?.label || '其他');
+  const statusName = (row: AftersalesRow) =>
+    row.statusName || t(statuses.find(s => s.value === row.status)?.label || '未知状态');
+  const renderRow = (row: AftersalesRow) => {
+    const id = row.aftersaleId;
+    const items = row.aftersalesItems || [];
+    const open = expanded.includes(id);
+    const shipping = isShippingRefund(row);
+    const reviewing = row.status === 1 && [1, 2, 3].includes(row.aftersaleType);
+    const receiving = row.status === 5 && [1, 3].includes(row.aftersaleType);
+    const reship = row.status === 8 && row.aftersaleType === 3;
+    const amount = row.applyAmount ?? (shipping ? applyAmountOf(row) : row.refundAmount);
     return (
-      <Card className="aftersales-card" key={row.aftersaleId} shadows="hover">
-        <div className="aftersales-head">
-          <span className="aftersales-sn aftersales-sn-main">{t('订单编号：')}{row.orderSn}</span>
-          {row.outTradeNo ? <span className="aftersales-sn">{t('交易单号：')}{row.outTradeNo}</span> : null}
-          <span className="aftersales-sn">{t('售后编号：')}{row.aftersalesSn}</span>
-          <span className="aftersales-sn">{t('申请时间：')}{row.addTime}</span>
-          {row.shippingTime ? <span className="aftersales-sn">{t('发货时间：')}{row.shippingTime}</span> : null}
-          {row.userName ? <span className="aftersales-sn">{t('申请人：')}{row.userName}</span> : null}
-          <div className="aftersales-head-actions">
-            <Button
-              theme="borderless"
-              size="small"
-              onClick={async () => {
-                try {
-                  const detail = await apiGet<AftersalesRow>('/order/aftersales/detail', {
-                    id: row.aftersaleId,
-                  });
-                  setAftersaleDetail(detail || row);
-                  setAftersaleDetailOpen(true);
-                } catch (error) {
-                  Toast.error({ content: error instanceof Error ? error.message : t('加载失败') });
-                }
-              }}
-            >
-              {t('售后详情')}
-            </Button>
-            {row.orderId ? (
-              <Button
-                theme="borderless"
-                size="small"
-                onClick={() => {
-                  setDetailId(row.orderId);
-                  setDetailOpen(true);
-                }}
-              >
-                {t('订单详情')}
-              </Button>
-            ) : null}
-            {row.orderId ? (
-              <Button
-                theme="borderless"
-                size="small"
-                onClick={() => {
-                  setMarkForm({ mark: row.mark || 0, adminNote: '' });
-                  setMarkTarget(row.orderId!);
-                }}
-              >
-                {t('标记')}
-              </Button>
-            ) : null}
+      <article key={id} className="afs-record">
+        <header>
+          <span className="afs-state" data-state={row.status}>{statusName(row)}</span>
+          <span className="afs-number">{t('售后编号')} <button onClick={() => showDetail(row)}>{row.aftersalesSn || id}</button>
+            {row.aftersalesSn && <button className="afs-copy" title={t('复制售后编号')} aria-label={t('复制售后编号')} onClick={() => copyNumber(row.aftersalesSn)}><Copy size={13} /></button>}
+          </span>
+          <time title={t('申请时间')}>{row.addTime}</time>
+          {row.orderId ? <button className="afs-flag" data-mark={row.mark || 0} title={row.adminNote || t('标记')}
+            onClick={() => { setMarkForm({ mark: row.mark || 0, adminNote: row.adminNote || '' }); setMarkTarget(row.orderId!); }}>
+            <Flag size={14} fill={row.mark ? 'currentColor' : 'none'} />{t('标记')}
+          </button> : null}
+        </header>
+        <div className="afs-body">
+          <div className="afs-products">
+            {items.length ? items.slice(0, open ? items.length : 1).map((item, index) => (
+              <div className="afs-product" key={item.itemId ?? index}>
+                <span className="afs-image"><Package size={20} />{item.picThumb && <img alt="" src={item.picThumb} loading="lazy"
+                  onError={event => { event.currentTarget.hidden = true; }} />}</span>
+                <div><strong title={item.productName}>{item.productName}</strong>
+                  <small>{formatMoney(item.price)} × {item.quantity} · {t('申请数量')} {item.number ?? item.quantity}</small>
+                  {!!item.exchangeSkuId && <small>{t('换货至：')}{item.exchangeSkuValue || '#' + item.exchangeSkuId}</small>}
+                </div>
+              </div>
+            )) : <div className="afs-product"><span className="afs-image">{shipping ? <Truck size={22} /> : <Package size={22} />}</span>
+              <strong>{shipping ? t('单独退运费') : t('暂无商品明细')}</strong></div>}
+            {items.length > 1 && <button className="afs-expand" aria-expanded={open} onClick={() => setExpanded(prev => open ? prev.filter(n => n !== id) : [...prev, id])}>
+              {open ? t('收起商品') : t('查看全部 {n} 件商品', { n: items.length })}<ChevronDown size={14} /></button>}
+          </div>
+          <div className="afs-reason"><strong title={row.aftersaleReason}>{row.aftersaleReason || t('未填写原因')}</strong>
+            <small>{t('申请人')} · {row.userName || '—'}</small></div>
+          <div className="afs-money">
+            <strong>{row.aftersaleType === 3 ? <><ArrowLeftRight size={15} />{t('换货')}</> : amount != null ? formatMoney(amount) : '—'}</strong>
+            <small>{row.aftersaleType === 3 ? t('等价交换') : typeName(row) + ' · ' + (row.applyAmount != null || shipping ? t('申请金额') : t('退款金额'))}</small>
           </div>
         </div>
-        <div className="aftersales-body">
-          <Table
-            size="small"
-            pagination={false}
-            rowKey={(item?: AftersalesItem) => String(item?.itemId || item?.productId)}
-            dataSource={row.aftersalesItems || []}
-            columns={[
-              {
-                title: t('退换货商品'),
-                dataIndex: 'productName',
-                render: (_: unknown, item: AftersalesItem) => (
-                  <div className="aftersales-product">
-                    {item.picThumb ? <img src={item.picThumb} alt="" width={48} height={48} /> : null}
-                    <span>
-                      {item.productName}
-                      {item.exchangeSkuId ? (
-                        <Text type="tertiary" size="small" style={{ display: 'block' }}>
-                          {t('换货至：')}{item.exchangeSkuValue || `#${item.exchangeSkuId}`}
-                        </Text>
-                      ) : null}
-                    </span>
-                  </div>
-                ),
-              },
-              {
-                title: t('价格/数量'),
-                dataIndex: 'price',
-                width: 220,
-                render: (_: unknown, item: AftersalesItem) => (
-                  <div className="aftersales-right">
-                    <div>{formatMoney(item.price)}</div>
-                    <Text type="tertiary" size="small">
-                      × {item.quantity}
-                      <span className="aftersales-return-count">({t('退货数量：')}{item.number ?? item.quantity})</span>
-                    </Text>
-                  </div>
-                ),
-              },
-            ]}
-          />
-          <div className="aftersales-info">
-            <div className="aftersales-cell">
-              <span>{row.aftersaleReason || '-'}</span>
-            </div>
-            <div className="aftersales-cell">
-              <span>{row.aftersalesTypeName || '-'}</span>
-              {isShippingRefund(row) ? (
-                <>
-                  <Tag color="orange" style={{ marginLeft: 6 }}>{t('退运费')}</Tag>
-                  <Text type="tertiary" size="small" style={{ display: 'block' }}>
-                    {t('买家申请')} {formatMoney(applyAmountOf(row))}
-                  </Text>
-                </>
-              ) : null}
-            </div>
-            <div className="aftersales-cell">
-              <Tag color={(STATUS_COLORS[row.status] || 'blue') as never}>{row.statusName || '-'}</Tag>
-            </div>
-            <div className="aftersales-cell aftersales-actions">
-              {row.aftersaleType === 1 && canHandle ? (
-                <Button type="danger" theme="borderless" size="small" onClick={() => openHandle(row, 2)}>
-                  {t('同意退货退款')}
-                </Button>
-              ) : null}
-              {row.aftersaleType === 1 && canHandle ? (
-                <Button theme="borderless" size="small" onClick={() => openHandle(row, 3)}>
-                  {t('拒绝退货退款')}
-                </Button>
-              ) : null}
-              {row.aftersaleType === 2 && canHandle ? (
-                <Button type="danger" theme="borderless" size="small" onClick={() => openHandle(row, 2)}>
-                  {isShippingRefund(row) ? t('同意退运费') : t('同意仅退款')}
-                </Button>
-              ) : null}
-              {row.aftersaleType === 2 && canHandle ? (
-                <Button theme="borderless" size="small" onClick={() => openHandle(row, 3)}>
-                  {isShippingRefund(row) ? t('拒绝退运费') : t('拒绝仅退款')}
-                </Button>
-              ) : null}
-              {row.aftersaleType === 3 && canHandle ? (
-                <Button type="danger" theme="borderless" size="small" onClick={() => openHandle(row, 2)}>
-                  {t('同意换货')}
-                </Button>
-              ) : null}
-              {row.aftersaleType === 3 && canHandle ? (
-                <Button theme="borderless" size="small" onClick={() => openHandle(row, 3)}>
-                  {t('拒绝换货')}
-                </Button>
-              ) : null}
-              {canReship ? (
-                <Button
-                  type="danger"
-                  theme="borderless"
-                  size="small"
-                  onClick={() => {
-                    setReshipForm({ logisticsName: '', trackingNo: '' });
-                    setReshipTarget(row);
-                  }}
-                >
-                  {t('换货重发')}
-                </Button>
-              ) : null}
-              {canConfirmReceipt ? (
-                <Button
-                  type="danger"
-                  theme="borderless"
-                  size="small"
-                  onClick={() => receiveAction(row, t('确认收货'))}
-                >
-                  {t('确认收货')}
-                </Button>
-              ) : null}
-              {canConfirmReceipt ? (
-                <Button
-                  theme="borderless"
-                  size="small"
-                  onClick={() => {
-                    setRejectReply('');
-                    setRejectTarget(row);
-                  }}
-                >
-                  {t('拒收')}
-                </Button>
-              ) : null}
-            </div>
+        <footer>
+          <div className="afs-order">
+            {row.orderId ? <button title={t('订单详情')} onClick={() => { setDetailId(row.orderId); setDetailOpen(true); }}>
+              {t('订单号')} {row.orderSn || row.orderId}<ChevronRight size={13} /></button> : <span>{t('订单号')} {row.orderSn || '—'}</span>}
+            {row.outTradeNo && <span>{t('交易单号')} {row.outTradeNo}</span>}
+            {row.shippingTime && <span>{t('发货时间')} {row.shippingTime}</span>}
           </div>
-        </div>
-      </Card>
+          <div className="afs-actions">
+            <Button theme="borderless" onClick={() => showDetail(row)}>{t('售后详情')}</Button>
+            {reviewing && <>
+              <Button type="danger" theme="borderless" onClick={() => openHandle(row, 3)}>{t('拒绝')}</Button>
+              <Button theme="solid" onClick={() => openHandle(row, 2)}>{shipping ? t('同意退运费') : row.aftersaleType === 3 ? t('同意换货') : row.aftersaleType === 1 ? t('同意退货退款') : t('同意退款')}</Button>
+            </>}
+            {receiving && <>
+              <Button type="danger" theme="borderless" onClick={() => { setRejectReply(''); setRejectTarget(row); }}>{t('拒收')}</Button>
+              <Button theme="solid" onClick={() => receiveAction(row, t('确认收货'))}>{t('确认收货')}</Button>
+            </>}
+            {reship && <Button theme="solid" onClick={() => { setReshipForm({ logisticsName: '', trackingNo: '' }); setReshipTarget(row); }}>{t('换货重发')}</Button>}
+          </div>
+        </footer>
+      </article>
     );
   };
 
   return (
-    <div className="aftersales-page">
-      <Card shadows="hover">
-        <Space wrap>
-          <Input
-            prefix={<IconSearch />}
-            placeholder={t('订单号')}
-            value={filters.keyword}
-            onChange={(next) => setFilters((c) => ({ ...c, keyword: next }))}
-            onEnterPress={search}
-            style={{ width: 200 }}
-          />
-          <Input
-            placeholder={t('交易单号')}
-            value={filters.outTradeNo}
-            onChange={(next) => setFilters((c) => ({ ...c, outTradeNo: next }))}
-            onEnterPress={search}
-            style={{ width: 180 }}
-          />
-          <Input
-            placeholder={t('售后编号')}
-            value={filters.aftersalesSn}
-            onChange={(next) => setFilters((c) => ({ ...c, aftersalesSn: next }))}
-            onEnterPress={search}
-            style={{ width: 180 }}
-          />
-          <Select
-            placeholder={t('申请类型')}
-            value={filters.aftersaleType === '' ? undefined : filters.aftersaleType}
-            optionList={typeOptions}
-            onChange={(next) => setFilters((c) => ({ ...c, aftersaleType: next ?? '' }))}
-            style={{ width: 140 }}
-            showClear
-          />
-          <Select
-            placeholder={t('退换状态')}
-            value={filters.status === '' ? undefined : filters.status}
-            optionList={statusOptions}
-            onChange={(next) => setFilters((c) => ({ ...c, status: next ?? '' }))}
-            style={{ width: 140 }}
-            showClear
-          />
-          <Button theme="solid" type="primary" icon={<IconSearch />} onClick={search}>
-            {t('搜索')}
-          </Button>
-          <Button onClick={reset}>{t('重置')}</Button>
-          <Button icon={<IconRefresh />} onClick={reload}>
-            {t('刷新')}
-          </Button>
-        </Space>
-
-        <Spin spinning={loading}>
-          {rows.map((row) => renderRow(row))}
-          {rows.length === 0 && !loading ? (
-            <div className="aftersales-empty">
-              {filters.keyword || filters.outTradeNo || filters.aftersalesSn || filters.aftersaleType !== '' || filters.status !== '' ? (
-                <>
-                  <div>{t('未找到符合条件的售后单')}</div>
-                  <Button size="small" style={{ marginTop: 12 }} onClick={reset}>
-                    {t('清空筛选')}
-                  </Button>
-                </>
-              ) : (
-                t('暂无数据')
-              )}
-            </div>
-          ) : null}
-        </Spin>
-
-        <div className="aftersales-pagination">
-          <Space>
-            <Button disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              {t('上一页')}
-            </Button>
-            <span>
-              {t('第 {page} / {pages} 页，共 {total} 条', {
-                page,
-                pages: Math.max(1, Math.ceil(total / 10)),
-                total,
-              })}
-            </span>
-            <Button disabled={page >= Math.ceil(total / 10)} onClick={() => setPage((p) => p + 1)}>
-              {t('下一页')}
-            </Button>
-          </Space>
+    <div className="afs-page">
+      <section className="afs-filters">
+        <div className="afs-heading">
+          <h1>{t('售后申请')}</h1>
+          <div className="afs-tabs" role="group" aria-label={t('售后状态')}>
+            {quickStatuses.map(([value, name]) => <button key={value} aria-pressed={query.status === value}
+              onClick={() => search(value)}>{t(name)}</button>)}
+            <Select className={extra ? 'afs-selected' : ''} aria-label={t('更多状态')} placeholder={t('更多状态')}
+              value={extra?.value} optionList={moreStatuses.map(o => ({ ...o, label: t(o.label) }))}
+              onChange={value => search(String(value ?? ''))} showClear />
+          </div>
+          <Button className="afs-reload" theme="borderless" type="tertiary" icon={<RefreshCw size={16} />}
+            aria-label={t('刷新')} title={t('刷新')} disabled={loading} onClick={reload} />
         </div>
-      </Card>
+        <form onSubmit={event => { event.preventDefault(); search(); }}>
+          {(['keyword', 'aftersalesSn', 'outTradeNo'] as const).map(field => {
+            const label = t(field === 'keyword' ? '订单号' : field === 'aftersalesSn' ? '售后编号' : '交易单号');
+            return <Input key={field} aria-label={label} placeholder={label} prefix={field === 'keyword' ? <Search size={15} /> : undefined}
+              value={filters[field]} onChange={value => setFilters(prev => ({ ...prev, [field]: value }))} showClear />;
+          })}
+          <Select aria-label={t('申请类型')} placeholder={t('申请类型')} optionList={types.map(o => ({ ...o, label: t(o.label) }))}
+            value={filters.aftersaleType === '' ? undefined : Number(filters.aftersaleType)}
+            onChange={value => setFilters(prev => ({ ...prev, aftersaleType: String(value ?? '') }))} showClear />
+          <Button theme="solid" htmlType="submit">{t('查询')}</Button>
+          <Button type="tertiary" onClick={reset}>{t('重置')}</Button>
+        </form>
+      </section>
+      <section className="afs-results" aria-busy={loading}>
+        {loading ? <div className="afs-message"><Spin /></div> : failed ?
+          <div className="afs-message" role="alert">{t('售后申请加载失败')}<Button onClick={reload}>{t('重试')}</Button></div> :
+          rows.length ? rows.map(renderRow) :
+          <div className="afs-message" role="status">{filtered ? <SearchX size={32} /> : <Inbox size={32} />}
+            {filtered ? t('未找到符合条件的售后单') : t('暂无售后申请')}
+            {filtered && <Button onClick={reset}>{t('清空筛选')}</Button>}
+          </div>}
+      </section>
+      {!loading && total > 0 && <ListPager page={page} pageSize={size} total={total} onChange={setPage}
+        onSizeChange={next => { setPage(1); setSize(next); }} />}
 
       <OrderDetailModal
         visible={detailOpen}
@@ -650,15 +512,23 @@ export default function AftersalesOrders() {
         onChanged={reload}
       />
 
-      <Modal
+      <SideSheet
+        closeOnEsc
+        className="afs-sheet"
         title={aftersaleDetail ? `${t('售后详情')} ${aftersaleDetail.aftersalesSn}` : t('售后详情')}
         visible={aftersaleDetailOpen}
-        footer={null}
-        onCancel={() => setAftersaleDetailOpen(false)}
-        width={640}
+        onCancel={() => { detailRequest.current++; setAftersaleDetailOpen(false); }}
+        width="min(540px, 100vw)"
       >
+        {detailLoading && <Spin />}
         {aftersaleDetail ? (
           <div className="aftersales-detail">
+            <div className="aftersales-detail-row"><label>{t('申请人')}</label><span>{aftersaleDetail.userName || '—'}</span></div>
+            <div className="aftersales-detail-row"><label>{t('申请时间')}</label><span>{aftersaleDetail.addTime}</span></div>
+            {!isShippingRefund(aftersaleDetail) && aftersaleDetail.aftersaleType !== 3 && (
+              <div className="aftersales-detail-row"><label>{aftersaleDetail.applyAmount != null ? t('申请金额') : t('退款金额')}</label>
+                <span>{formatMoney(aftersaleDetail.applyAmount ?? aftersaleDetail.refundAmount)}</span></div>
+            )}
             <div className="aftersales-detail-row">
               <label>{t('订单编号')}</label>
               <span>{aftersaleDetail.orderSn}</span>
@@ -670,7 +540,7 @@ export default function AftersalesOrders() {
             <div className="aftersales-detail-row">
               <label>{t('服务类型')}</label>
               <span>
-                {aftersaleDetail.aftersalesTypeName || '-'}
+                {aftersaleDetail.aftersalesTypeName || typeName(aftersaleDetail)}
                 {isShippingRefund(aftersaleDetail) ? (
                   <Tag color="orange" style={{ marginLeft: 6 }}>{t('单独退运费')}</Tag>
                 ) : null}
@@ -684,7 +554,7 @@ export default function AftersalesOrders() {
             ) : null}
             <div className="aftersales-detail-row">
               <label>{t('售后状态')}</label>
-              <span>{aftersaleDetail.statusName || '-'}</span>
+              <span>{statusName(aftersaleDetail)}</span>
             </div>
             <div className="aftersales-detail-row">
               <label>{t('售后原因')}</label>
@@ -748,9 +618,10 @@ export default function AftersalesOrders() {
             ) : null}
           </div>
         ) : null}
-      </Modal>
+      </SideSheet>
 
       <Modal
+        className="afs-dialog"
         title={t('换货重发')}
         visible={Boolean(reshipTarget)}
         confirmLoading={saving}
@@ -775,6 +646,7 @@ export default function AftersalesOrders() {
       </Modal>
 
       <Modal
+        className="afs-dialog"
         title={t('添加标记')}
         visible={Boolean(markTarget)}
         confirmLoading={saving}
@@ -807,6 +679,7 @@ export default function AftersalesOrders() {
       </Modal>
 
       <Modal
+        className="afs-dialog"
         title={t('拒收商品')}
         visible={Boolean(rejectTarget)}
         confirmLoading={saving}
@@ -824,6 +697,7 @@ export default function AftersalesOrders() {
       </Modal>
 
       <Modal
+        className="afs-dialog"
         title={
           handleTarget
             ? handleTarget.status === 2
@@ -846,6 +720,11 @@ export default function AftersalesOrders() {
         onOk={submitHandle}
         onCancel={() => setHandleTarget(null)}
       >
+        {handleTarget && <div className="afs-summary">
+          <strong>{typeName(handleTarget.row)} · {handleTarget.row.aftersalesSn}</strong>
+          <div>{handleTarget.row.userName} · {handleTarget.row.aftersaleReason || t('未填写原因')}</div>
+          {handleTarget.row.description && <div>{handleTarget.row.description}</div>}
+        </div>}
         {handleTarget?.status === 2 ? (
           <div className="aftersales-form">
             {handleTarget.row.aftersaleType !== 3 ? (
@@ -896,7 +775,9 @@ export default function AftersalesOrders() {
                 ? t('同意后按该金额退运费（余额/原路退回），审核时后端按当前可退额度复核。')
                 : handleTarget.row.aftersaleType === 3
                   ? t('换货为等价交换，不产生退款；提交后用户将收到退货地址，寄回后请确认收货并重发。')
-                  : t('提交后按"同意并发送退货地址"处理，用户将收到退货地址与退款金额。')}
+                  : handleTarget.row.aftersaleType === 2
+                ? t('请核对退款金额，提交后将按仅退款流程处理。')
+                : t('提交后，买家将收到退货地址与退款金额。')}
             </p>
           </div>
         ) : (
