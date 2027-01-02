@@ -1,0 +1,67 @@
+.user-order-info-order-info {
+    .cd-hero, .cd-progress {
+        line-height: 1.45;
+        .cd-top {
+            position: relative;
+            isolation: isolate;
+            overflow: hidden;
+            padding: 34rpx 32rpx 30rpx;
+            background: linear-gradient(114deg, #fff8ef, #ffefdf 73%, #ffe4cd);
+            &::after {
+                content: "";
+                position: absolute;
+                width: 110%;
+                height: 300rpx;
+                right: -27%;
+                bottom: -192rpx;
+                z-index: -2;
+                background: repeating-radial-gradient(ellipse at center, transparent 0 10rpx, rgba(255,255,255,.62) 11rpx 12rpx);
+                transform: rotate(-17deg);
+            }
+        }
+        .cd-art { position: absolute; width: 36%; height: 206rpx; top: 0; right: 6rpx; z-index: -1; }
+        .cd-title { font-size: 46rpx; line-height: 1.28; margin: 12rpx 0 7rpx; font-weight: 650; color: #38251b; }
+        .cd-desc { font-size: 25rpx; color: #815e49; width: 68%; }
+        .cd-status, .cd-actions, .cd-button, .cd-notice, .cd-step, .cd-node, .cd-tools, .cd-field, .cd-text-btn {
+            display: flex;
+            align-items: center;
+        }
+        .cd-status { color: #b6501c; font-size: 23rpx; gap: 9rpx; font-weight: 500; }
+        .cd-notice { padding: 22rpx 28rpx; gap: 10rpx; font-size: 23rpx; color: #74747b; }
+        .cd-notice > :last-child { flex: 1; }
+        .cd-actions { gap: 20rpx; margin-top: 32rpx; }
+        .cd-button {
+            flex: 1;
+            box-sizing: border-box;
+            justify-content: center;
+            gap: 10rpx;
+            min-height: 76rpx;
+            padding: 10rpx 12rpx;
+            border-radius: 48rpx;
+            color: #c5511b;
+            background: #fffcf8;
+            border: 2rpx solid #f4ae80;
+            font-weight: 500;
+            &:active { opacity: .7; }
+        }
+        .cd-primary { color: white; border: 0; background: linear-gradient(104deg,#f58b36,#ef641e); box-shadow: 0 6rpx 14rpx rgba(217,103,32,.11); }
+        .cd-wish { margin-top: 24rpx; background: white; padding: 18rpx; border-radius: 16rpx; font-size: 26rpx; }
+        .cd-share, .cd-codes { padding: 22rpx 26rpx 0; }
+        .cd-share { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18rpx; word-break: break-all; }
+        .cd-share .cd-button { width: 100%; }
+        .cd-code + .cd-code { margin-top: 24rpx; }
+        .cd-tools { justify-content: space-between; font-weight: 600; gap: 16rpx; }
+        .cd-field { margin-top: 14rpx; padding: 12rpx 20rpx; gap: 16rpx; background: #f7f7f9; border-radius: 15rpx; font-size: 25rpx; }
+        .cd-value { flex: 1; min-width: 0; font-family: monospace; font-size: 27rpx; word-break: break-all; white-space: pre-wrap; }
+        .cd-text-btn { color: #b94d16; font-size: 25rpx; flex: none; gap: 8rpx; font-weight: 400; padding: 10rpx 0 10rpx 12rpx; }
+        .cd-all { margin-top: 20rpx; min-height: 66rpx; }
+        .cd-heading { font-size: 31rpx; font-weight: 600; }
+        .cd-step { position: relative; margin-top: 23rpx; min-height: 43rpx; gap: 16rpx; }
+        .cd-step:not(:last-child)::after { content: ""; position: absolute; background: #e1e2e5; width: 2rpx; left: 15rpx; top: 41rpx; height: 29rpx; }
+        .cd-current { color: #df641e; font-weight: 600; }
+        .cd-node { flex: none; width: 32rpx; height: 32rpx; justify-content: center; color: #a1a5ac; }
+        .cd-dot { width: 16rpx; height: 16rpx; border: 8rpx solid #ffebdb; border-radius: 50%; background: #ee742c; box-sizing: content-box; }
+        .cd-time { margin-left: auto; font-size: 23rpx; color: #85858b; font-weight: 400; }
+    }
+    .cd-progress { padding: 28rpx 26rpx; }
+}

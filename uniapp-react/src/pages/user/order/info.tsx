@@ -23,7 +23,8 @@ import TigLayout from "@/components/tig/tig-layout/TigLayout";
 import TigNavbar from "@/components/tig/tig-navbar/TigNavbar";
 import PresaleCard from "./src/PresaleCard";
 import { getOrder, confirmReceipt, getShippingInfo, getOrderShipments, cancelPaidRefund, type OrderShipment } from "@/api/user/order";
-import { DigitalPanel } from "@/pages/order/src/DigitalGift";
+import { CardDelivery, CardProgress, cardState } from "./src/CardDelivery";
+import { DigitalPanel, useDigitalDecision, type DigitalAccess } from "@/pages/order/src/DigitalGift";
 import { giftClaimUrl } from "@/pages/order/src/checkoutDelivery";
 import { baseUrl } from "@/utils/requestBaseUrl";
 import { regenerateGiftShareToken, cancelGiftOrder } from "@/api/order/gift";
@@ -663,6 +664,17 @@ export default function OrderInfo() {
         !isLotteryOrder;
 
     const hasOrder = Object.keys(orderInfo).length > 0;
+    const access = (orderInfo as OrderInfoResponseItem & { digitalAccess?: DigitalAccess }).digitalAccess;
+    const decision = useDigitalDecision({ access, orderId: orderInfo.orderId, refresh: () => void __getOrder() });
+    // 仅替换已付的纯卡密订单。退款、预售与混合订单保留原状态和交付入口。
+    const cardOrder = ordinary && !refunded && !refunding && !orderInfo.paidCancelRefundStatusName &&
+        !isMeituanDelivery && !showPresaleCard && !isOfflineClaimRejected && !showTracking &&
+        orderInfo.payStatus === 2 && [1, 2, 5].includes(orderInfo.orderStatus) &&
+        [0, 1, 8].includes(Number(orderInfo.orderType ?? 0)) && (!access || access.paid) &&
+        !!orderInfo.items?.length && orderInfo.items.every(item => Number(item.productType) === 3);
+    const deliveryState = cardOrder ? cardState(orderInfo, decision.link) : null;
+    const paidByBalance = cardOrder && Number(orderInfo.balance) > 0;
+
 
     return (
         <TigLayout>
@@ -681,7 +693,9 @@ export default function OrderInfo() {
                     <>
                         {!isMeituanDelivery ? (
                             <View className="order-info-steps">
-                                {showPresaleCard ? (
+                                {deliveryState ? (
+                                    <CardDelivery order={orderInfo} state={deliveryState} decision={decision} refresh={() => void __getOrder()} />
+                                ) : showPresaleCard ? (
                                     <PresaleCard presaleInfo={productPresale} total={orderInfo} />
                                 ) : (
                                     <View className="order-info-header">
@@ -708,8 +722,8 @@ export default function OrderInfo() {
                                     </View>
                                 )}
 
-                                <Destination order={orderInfo} pickup={isPickupOrder} local={isLocalDeliveryOrder}
-                                    service={isReserveOrder} call={handleCallPhone} visit={handleToShop} />
+                                {!cardOrder && <Destination order={orderInfo} pickup={isPickupOrder} local={isLocalDeliveryOrder}
+                                    service={isReserveOrder} call={handleCallPhone} visit={handleToShop} />}
                                 {!refunded && !refunding && orderInfo.cancelRemark?.trim() ? (
                                     <View className="cancel-reason user-order-info-card-space">
                                         {t("取消原因")}：{orderInfo.cancelRemark}
@@ -745,7 +759,7 @@ export default function OrderInfo() {
                                         ) : null}
                                     </View>
                                 ) : null}
-                                <DigitalPanel access={(orderInfo as any)?.digitalAccess} orderId={orderInfo.orderId} refresh={() => void __getOrder()} />
+                                {!cardOrder && <DigitalPanel access={access} orderId={orderInfo.orderId} refresh={() => void __getOrder()} />}
                                 {/* 送礼物面板（我方新增）：状态/赠言/分享/取消 */}
                                 {(orderInfo as any)?.isGiftOrder && (orderInfo as any)?.giftInfo ? (
                                     <View className="user-order-info-card-space um-card-space" >
@@ -1028,7 +1042,7 @@ export default function OrderInfo() {
                                 ))}
                             </View>
 
-                            {hasECardInfo ? (
+                            {!cardOrder && hasECardInfo && (!access || access.mode === "opened") ? (
                                 <View className="product-card1 user-order-info-card-space">
                                     {orderInfo.items.map((item) => {
                                         const cardKeyBase = item.itemId || item.productId;
@@ -1124,7 +1138,8 @@ export default function OrderInfo() {
                             ))}
 
                             {/* 上游货源交付（我方新增）：含上游行时展示处理状态/交付内容/履约链接，无则不渲染 */}
-                            {(!(orderInfo as any).digitalAccess || (orderInfo as any).digitalAccess.mode === "opened") && <UpstreamDelivery orderId={Number(orderInfo.orderId || 0)} />}
+                            {(!access || access.mode === "opened") && <UpstreamDelivery orderId={Number(orderInfo.orderId || 0)}
+                                    deliveredItems={cardOrder ? orderInfo.items.filter(item => item.eCard?.length).map(item => item.itemId) : undefined} />}
 
                             <View className="money-card user-order-info-card-space">
                                 <View className="money-title-box" aria-label={feesOpen ? t("收起金额明细") : t("展开金额明细")} onClick={() => setFeesOpen((prev) => !prev)}>
@@ -1301,9 +1316,11 @@ export default function OrderInfo() {
                                         </View></View>}
                                         {productCardShopId != null && !isPickupOrder && !isLocalDeliveryOrder && !isReserveOrder &&
                                             <View className="od-pair" onClick={() => handleToShop(productCardShopId)}>{t("店铺")}<View>{productCardShopTitle} ›</View></View>}
-                                        {orderInfo.shippingTypeName && <View className="od-pair">{t("配送方式")}<View>{t(orderInfo.shippingTypeName)}</View></View>}
-                                        {(isGiftCardExchangeOrder || orderInfo.payTypeId > 0) && <View className="od-pair">{t("支付方式")}<View>
-                                            {isGiftCardExchangeOrder ? t("礼品卡兑换") : orderInfo.payTypeId === 1 ? t("在线支付") :
+                                        {cardOrder ? <View className="od-pair">{t("交付方式")}<View>{t("电子卡密 · 自动发货")}</View></View> :
+                                            orderInfo.shippingTypeName && <View className="od-pair">{t("配送方式")}<View>{t(orderInfo.shippingTypeName)}</View></View>}
+                                        {(paidByBalance || isGiftCardExchangeOrder || orderInfo.payTypeId > 0) && <View className="od-pair">{t("支付方式")}<View>
+                                            {paidByBalance ? (Number(orderInfo.balance) >= Number(orderInfo.totalAmount) ? t("账户余额") : t("组合支付")) :
+                                                isGiftCardExchangeOrder ? t("礼品卡兑换") : orderInfo.payTypeId === 1 ? t("在线支付") :
                                                 orderInfo.payTypeId === 2 ? t("货到付款") : t("线下支付")}
                                         </View></View>}
                                     </View>}
@@ -1313,7 +1330,8 @@ export default function OrderInfo() {
                                 </View>
                             </View>
 
-                            {deliveryProgress && (deliveryProgress.staffName || deliveryProgress.steps?.length > 0) ? (
+                            {deliveryState && <CardProgress order={orderInfo} state={deliveryState} />}
+                                {deliveryProgress && (deliveryProgress.staffName || deliveryProgress.steps?.length > 0) ? (
                                 <View className="expressage-card user-order-info-card-space">
                                     <View className="shippingInfo-title">
                                         {deliveryProgress.type === 2 ? t("服务进度") : t("配送进度")}

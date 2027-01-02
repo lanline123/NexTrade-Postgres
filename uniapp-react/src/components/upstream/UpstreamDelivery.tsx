@@ -12,7 +12,7 @@ import "./UpstreamDelivery.scss";
  * link 模式行另展示履约链接入口（打开 + 复制，凭链接填单消耗额度）。
  * 无上游行时不渲染，与虚拟商品/电子卡交付区共存不冲突。
  */
-export default function UpstreamDelivery({ orderId }: { orderId: number }) {
+export default function UpstreamDelivery({ orderId, deliveredItems = [] }: { orderId: number; deliveredItems?: number[] }) {
     const [rows, setRows] = useState<UpstreamDeliveryRow[]>([]);
 
     useEffect(() => {
@@ -30,7 +30,10 @@ export default function UpstreamDelivery({ orderId }: { orderId: number }) {
         };
     }, [orderId]);
 
-    if (!rows.length) return null;
+    // 直接发卡的本地货源也有交付日志，略过没有额外内容的已完成记录。
+    const visibleRows = rows.filter(row => !deliveredItems.includes(row.orderItemId) ||
+        upstreamStatusKind(row.status, row) !== "done" || row.items?.length || row.resultText || row.fulfillUrl || row.errorZh);
+    if (!visibleRows.length) return null;
 
     const copy = (text: string) => {
         Taro.setClipboardData({ data: text })
@@ -51,7 +54,7 @@ export default function UpstreamDelivery({ orderId }: { orderId: number }) {
     return (
         <View className="upstream-delivery user-order-info-card-space">
             <View className="upstream-delivery__title">{t("上游货源交付")}</View>
-            {rows.map((row, index) => {
+            {visibleRows.map((row, index) => {
                 const kind = upstreamStatusKind(row.status, row);
                 const statusText = row.status === "wait_stock" ? t("等待补货") : row.status === "wait_admin" ? t("等待商家确认发卡") : row.status === "wait_date" ? t("等待定时发卡") : kind === "done" ? t("已完成") : kind === "failed" ? t("采购失败") : t("服务处理中");
                 return (

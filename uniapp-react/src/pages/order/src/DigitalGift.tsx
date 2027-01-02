@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { View, Text, Input, Image, RichText } from "@tarojs/components";
 import Taro, { useDidHide } from "@tarojs/taro";
 import request, { baseUrl } from "@/utils/request";
@@ -41,17 +41,23 @@ export function IdentityFields({ contact, password, setContact, setPassword, gif
 export interface DigitalAccess {
     rootId: number; mode: "sealed" | "opened" | "gift"; paid: boolean; ready: boolean; giftStatus?: number;
 }
-export function DigitalPanel({ access, orderId, grant, refresh }: {
+export function useDigitalDecision({ access, orderId, grant, refresh }: {
     access?: DigitalAccess; orderId: number; grant?: string; refresh: () => void;
 }) {
     const [link, setLink] = useState("");
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
-    if (!access?.paid || access.mode === "opened") return null;
-    const sealed = access.mode === "sealed" && !link;
-    const pending = access.giftStatus === 1 || (access.mode === "sealed" && link);
+    useEffect(() => {
+        setLink("");
+        setMessage("");
+    }, [orderId]);
+    useEffect(() => {
+        if (access?.mode === "opened" || (access?.mode === "gift" && access.giftStatus !== 1)) setLink("");
+    }, [access?.mode, access?.giftStatus]);
+    const sealed = access?.mode === "sealed" && !link;
+    const pending = access?.giftStatus === 1 || (access?.mode === "sealed" && link);
     async function decide(share: boolean) {
-        if (busy) return;
+        if (busy || !access?.paid || (share ? !sealed && !pending : !sealed || !access.ready)) return;
         setBusy(true);
         try {
             const confirm = await Taro.showModal({
@@ -68,6 +74,14 @@ export function DigitalPanel({ access, orderId, grant, refresh }: {
         } catch (e: any) { Taro.showToast({ title: e?.message || e?.msg || "操作失败，请刷新重试", icon: "none" }); }
         finally { setBusy(false); }
     }
+    return { link, busy, message, setMessage, sealed, pending, decide };
+}
+
+export function DigitalPanel({ access, orderId, grant, refresh }: {
+    access?: DigitalAccess; orderId: number; grant?: string; refresh: () => void;
+}) {
+    const { link, busy, message, setMessage, sealed, pending, decide } = useDigitalDecision({ access, orderId, grant, refresh });
+    if (!access?.paid || access.mode === "opened") return null;
     return <GiftCover title={sealed ? "这份心意，留给谁？" : pending ? "把礼物分享给好友" : access.giftStatus === 2 ? "好友已领取" : "礼物暂不可领取"}
         subtitle={sealed ? "确认查看后，整单将不能再转赠。" : "仅收礼人可以提取内容，请勿公开分享。"}>
         {sealed && <Input className="dg-note" maxlength={200} value={message} placeholder="送礼时可附一句祝福（选填）" onInput={e => setMessage(e.detail.value)} />}
