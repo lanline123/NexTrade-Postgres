@@ -8,10 +8,7 @@ import FormatPrice from "@/components/format-price/FormatPrice";
 import { useThemeStore } from "@/store/theme";
 import { useConfigStore } from "@/store/config";
 import { checkPayStatus, getPayLog } from "@/api/order/pay";
-import request from "@/utils/request";
-import { guestGrant } from "@/utils/guest";
-import { DigitalPanel, type DigitalAccess } from "./src/DigitalGift";
-import Animation from "./src/Animation";
+import PayDelivery from "./src/PayDelivery";
 // 旧 components/recommend 共享组件（含 Masonry 瀑布流与 titleBg prop）
 import Recommend from "@/components/recommend";
 import { redirect } from "@/utils";
@@ -39,7 +36,6 @@ export default function PayStatus() {
     const [isLoading, setIsLoading] = useState(true);
     const [resultState, setResultState] = useState<PayResultState>("loading");
     const currentOrderIdRef = useRef<number | null>(null);
-    const [access, setAccess] = useState<DigitalAccess>();
     const [info, setInfo] = useState<PayLogData>({} as PayLogData);
 
     const getPayLogData = async (id: number) => {
@@ -56,11 +52,6 @@ export default function PayStatus() {
             if (result.state === "success") {
                 setInfo(result.info);
                 setResultState("success");
-                const grant = Taro.getStorageSync("token") ? "" : guestGrant();
-                void request<any>({ url: (grant ? "guest/" : "") + "user/order/detail", params: { id },
-                    header: grant ? { Authorization: "Guest " + grant } : undefined, noSkipLogin: true })
-                    .then(detail => setAccess(detail?.digitalAccess)).catch(() => {});
-
             } else {
                 if (result.error) {
                     console.error("获取支付结果失败:", result.error);
@@ -97,17 +88,16 @@ export default function PayStatus() {
 
     // 旧 v-bind(primaryBg) 转内联 style（active 态背景）
     const primaryBg = useMemo(() => {
-        return hexToRgba(themeStyle["--general"], 0.1);
+        return hexToRgba(themeStyle["--general"] || "#ff4444", 0.1);
     }, [themeStyle, hexToRgba]);
 
     return (
         <TigLayout>
             {!isLoading && (
-                <View className="pay-status" style={{ "--pay-status-primary-bg": primaryBg } as any}>
+                <View className="order-pay-status" style={{ "--pay-status-primary-bg": primaryBg } as any}>
                     {resultState === "success" && (
                         <View className="pay-status-content">
                             <View className="status-content">
-                                <Animation />
                                 <View className="status-text">{t(info.orderReservation ? "预约成功" : "支付成功")}</View>
                             </View>
                             {!info.orderReservation ? (
@@ -145,8 +135,7 @@ export default function PayStatus() {
                                 </View>
                             )}
 
-                            {access?.mode === "gift" && <DigitalPanel access={access} orderId={currentOrderIdRef.current!}
-                                grant={Taro.getStorageSync("token") ? undefined : guestGrant()} refresh={retryPayResult} />}
+                            {currentOrderIdRef.current && <PayDelivery orderId={currentOrderIdRef.current} />}
                             <View className="status-btns">
                                 <View className="btn-item" onClick={() => redirect({ url: Taro.getStorageSync("token") ? "/pages/user/order/list" : "/pages/order/guestOrders" })}>
                                     {t("查看订单")}

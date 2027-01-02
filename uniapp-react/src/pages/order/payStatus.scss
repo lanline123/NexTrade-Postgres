@@ -1,17 +1,16 @@
 // 自旧 pages/order/payStatus.vue <style lang="scss" scoped> 原样拷出（去 scoped；v-bind() 已转内联 style 并注明原位置）
-.pay-status {
+.order-pay-status {
     .pay-status-content {
-        padding: 110rpx 0 80rpx;
+        padding: 72rpx 0 60rpx;
         background: linear-gradient(203.18deg, hsla(0, 0%, 100%, 0.9), #fff 85.01%), var(--general);
         display: flex;
         flex-direction: column;
         align-items: center;
-        row-gap: 38rpx;
+        row-gap: 30rpx;
 
         .status-content {
-            display: flex;
-            align-items: center;
-            column-gap: 12rpx;
+            width: 100%;
+            text-align: center;
             .status-text {
                 font-size: 40rpx;
                 font-weight: 600;
@@ -163,3 +162,27 @@
         }
     }
 }
+
+.order-pay-status .pay-delivery {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 28rpx;
+    .dg-cover { margin: 0; }
+    .pay-card {
+        padding: 24rpx 28rpx;
+        background: #fff;
+        border: 1px solid var(--pay-status-primary-bg);
+        border-radius: 20rpx;
+        color: #333;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+        & + .pay-card { margin-top: 18rpx; }
+    }
+    .pay-card-title { font-size: 28rpx; font-weight: 600; }
+    .pay-card-entry { margin-top: 16rpx; padding-top: 12rpx; border-top: 1px solid #eee; }
+    .pay-card-field { display: flex; align-items: baseline; gap: 16rpx; font-size: 26rpx; }
+    .pay-card-label { color: #777; flex-shrink: 0; }
+    .pay-card-value { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-all; user-select: text; }
+    .pay-card-copy { padding: 12rpx 0 12rpx 8rpx; flex-shrink: 0; color: var(--general); }
+}
+.order-pay-status .pay-delivery-retry { font-size: 24rpx; text-align: center; color: var(--general); padding: 16rpx; }
