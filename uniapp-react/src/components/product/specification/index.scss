@@ -918,6 +918,10 @@
         align-items: center;
         justify-content: space-between;
         padding: 66rpx 26rpx 30rpx 32rpx;
+        min-height: 60rpx;
+        box-sizing: content-box;
+        // 报价期间只锁定操作，避免数量控件忽明忽暗。
+        .u-number-box--disabled { opacity: 1; }
         .u-number-box__btn {
             background: transparent;
             width: 68rpx !important;
@@ -939,12 +943,25 @@
         .number-box-input {
             width: 98rpx !important;
             height: 58rpx !important;
+            line-height: 58rpx;
             border-radius: 5rpx;
             margin: 0;
             background: #f8f8f8;
             color: #666;
             font-size: 29rpx;
             font-weight: 400;
+
+            // H5 的原生输入框默认比 Taro 外层矮。
+            .weui-input {
+                display: block;
+                height: 100%;
+                line-height: inherit;
+                padding: 0;
+                text-align: center;
+                box-sizing: border-box;
+                appearance: textfield;
+                &::-webkit-inner-spin-button, &::-webkit-outer-spin-button { appearance: none; margin: 0; }
+            }
         }
     }
 }

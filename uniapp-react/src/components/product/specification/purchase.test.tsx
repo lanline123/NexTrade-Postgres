@@ -2,14 +2,14 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import Taro from "@tarojs/taro";
-import { addToCart } from "@/api/product/product";
+import { addToCart, getProductSkuDetail } from "@/api/product/product";
 import Specification from "./index";
 
 vi.mock("@tarojs/components", () => ({ View: "div", Text: "span", Image: "img", ScrollView: ({ children }: any) => <section>{children}</section> }));
 vi.mock("@/components/tig/tig-popup/TigPopup", () => ({ default: ({ visible, children }: any) => visible ? children : null }));
 vi.mock("@/components/tig/tig-image/TigImage", () => ({ default: () => null }));
 vi.mock("@/components/tig/tig-number-box/TigNumberBox", () => ({
-    default: ({ value, onChange }: any) => <button onClick={() => onChange(value + 1)}>+</button>
+    default: ({ value, onChange, disabled }: any) => <button disabled={disabled} data-count={value} onClick={() => onChange(value + 1)}>+</button>
 }));
 vi.mock("@/components/format-price/FormatPrice", () => ({ default: ({ priceData }: any) => <span>¥{priceData}</span> }));
 const config = vi.hoisted(() => ({ showSkuStock: 1, stock: 100 as number | undefined }));
@@ -34,7 +34,7 @@ vi.mock("@/api/product/product", () => ({
         })) }] },
         skuList: ["黑", "红"].map((color, i) => ({ skuId: i + 10, skuValue: "颜色:" + color, skuStock: 8, skuPrice: i + 1 }))
     }),
-    getProductSkuDetail: async ({ skuId }: any) => ({ price: skuId === 11 ? 2 : 1, stock: skuId === 11 ? 8 : config.stock })
+    getProductSkuDetail: vi.fn(async ({ skuId }: any) => ({ price: skuId === 11 ? 2 : 1, stock: skuId === 11 ? 8 : config.stock }))
 }));
 
 afterEach(() => { config.showSkuStock = 1; config.stock = 100; cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
@@ -89,6 +89,27 @@ it("卡密商品按选中的规格和数量加购，不跳到立即结算", asyn
     fireEvent.click(screen.getByText("加入购物车"));
     await waitFor(() => expect(addToCart).toHaveBeenCalledWith(expect.objectContaining({ id: 33, skuId: 11, number: 2, isQuick: 0 })));
     expect(navigate).not.toHaveBeenCalled();
+});
+
+it("切换规格等待报价时保留同一个数量控件，报价返回后再按库存调整", async () => {
+    render(<Specification productId={5} purchaseSheet quickPurchase grouponEnable={false}>打开</Specification>);
+    fireEvent.click(screen.getByText("打开"));
+    await screen.findByText("库存 100 件");
+    const plus = screen.getByText("+") as HTMLButtonElement;
+    fireEvent.click(plus);
+    let finish!: () => void;
+    vi.mocked(getProductSkuDetail).mockImplementationOnce(() => new Promise(resolve => {
+        finish = () => resolve({ price: 2, stock: 1 } as Awaited<ReturnType<typeof getProductSkuDetail>>);
+    }));
+    fireEvent.click(screen.getByText("红"));
+    expect(screen.getByText("+")).toBe(plus);
+    expect(plus.disabled).toBe(true);
+    expect(plus.dataset.count).toBe("2");
+    finish();
+    await screen.findByText("库存 1 件");
+    expect(screen.getByText("+")).toBe(plus);
+    expect(plus.disabled).toBe(false);
+    expect(plus.dataset.count).toBe("1");
 });
 
 it("开启库存显示后，充足库存和切换规格后的数量都可见", async () => {

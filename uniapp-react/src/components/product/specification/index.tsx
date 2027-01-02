@@ -2038,8 +2038,8 @@ const Specification = forwardRef<SpecificationRef, SpecificationProps>(function 
                     {sheet && (
                         <View className="purchase-quantity">
                             <Text>{t("购买数量")}</Text>
-                            {unavailable ? <Text>{s.current.pricing ? t("加载中") : t("库存不足")}</Text> : (
-                                <TigNumberBox value={productNumber} min={minimum} max={maximum} onOverlimit={handleOverlimit}
+                            {!s.current.pricing && unavailable ? <Text>{t("库存不足")}</Text> : (
+                                <TigNumberBox disabled={s.current.pricing} value={productNumber} min={minimum} max={maximum} onOverlimit={handleOverlimit}
                                     onChange={val => { s.current.productNumber = val; rerender(); }} />
                             )}
                         </View>
