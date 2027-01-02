@@ -149,3 +149,20 @@
 @media (prefers-reduced-motion: reduce) {
   .mpl *, .mpl *::after { transition: none !important; }
 }
+
+.mpl-time-sort {
+  display: inline-flex; gap: 5px; align-items: center; padding: 0;
+  background: none; border: 0; color: inherit; font: inherit; cursor: pointer;
+}
+.mpl-time-sort:hover { color: var(--ml-accent); }
+.mpl-pc .mpl-name .mpl-rename { text-decoration: underline dotted var(--ml-line); text-underline-offset: 4px; }
+.mpl-pc .mpl-name .mpl-rename:hover { text-decoration-color: currentColor; }
+.mpl-pc .mpl-symbol { width: 49px; height: 36px; grid-template-rows: 7px 1fr; padding: 4px; }
+.mpl-pc .mpl-actions .semi-button:nth-child(2) { min-width: 0; }
+.mpl-pc .mpl-actions .semi-button { flex: none; }
+@container (min-width: 951px) {
+  .mpl-pc .mpl-item[data-default=true] .mpl-actions { padding-right: 0; }
+}
+@container (max-width: 950px) {
+  .mpl-pc .mpl-head { grid-template-columns: 18px 1fr auto; }
+}

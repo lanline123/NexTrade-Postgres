@@ -23,7 +23,6 @@ import {
   Popconfirm,
   Badge,
   InputNumber,
-  Tooltip,
   Popover,
   Dropdown,
 } from '@douyinfe/semi-ui';
@@ -44,7 +43,7 @@ import {
   IconInfoCircle,
 } from '@douyinfe/semi-icons';
 import DeleteIcon from '../components/DeleteIcon';
-import { apiGet, apiPost, isDemo } from '../api';
+import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import OptionSelectModal from '../components/OptionSelectModal';
 import TemplateImportModal from '../components/TemplateImportModal';
@@ -57,6 +56,7 @@ import {
 } from '../components/iconpark';
 import ListPage from '../framework/ListPage';
 import { scheduleMobileEmbedPrefetch } from '../components/decorate/prefetchMobileEmbed';
+import { PageLibrary, PageCategories, type PageRow as DecorateRow } from './MobilePageLibrary';
 import { MobileDecoratePages } from './DecorateMobilePages';
 import type { ColumnConfig } from '../framework/types';
 import './decorate-editor.css';
@@ -88,31 +88,21 @@ function formatDecorateTime(value: number | string | undefined): string {
  * 更换首页 POST /decorate/decorate/setHome {id,pageType}。
  * 尚未迁移：保存配置 / 保存风格 / 搜索页画布装修入口。
  */
-interface DecorateRow {
-  decorateId: number;
-  decorateTitle?: string;
-  decorateType?: number;
-  pageType?: number;
-  isHome?: number;
-  status?: number;
-  /** 毫秒时间戳 */
-  updateTime?: number;
-  sortOrder?: number;
-}
+const pcPageTypes = [
+  { key: 'all', label: '全部页面', pageType: undefined },
+  { key: 'home', label: '商城首页', pageType: 1 },
+  { key: 'activity', label: '自定义活动页', pageType: 3 },
+  { key: 'login', label: '登录页', pageType: 5 },
+  { key: 'search', label: '搜索页', pageType: 6 },
+];
 
 export function PcDecorateHome() {
   const { t } = useI18n();
-  // 列表状态（接口 /decorate/decorate/list，decorateType=2 对齐原版 pcDecorate/List.vue）
-  const [rows, setRows] = useState<DecorateRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [size, setSize] = useState(10);
-  const [keyword, setKeyword] = useState('');
-  const [appliedKeyword, setAppliedKeyword] = useState('');
-  const [loading, setLoading] = useState(!isDemo());
-  const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>([]);
-  const [sortField, setSortField] = useState('');
-  const [sortOrder, setSortOrder] = useState('');
+  const [category, setCategory] = useState('all');
+  const currentType = pcPageTypes.find(tab => tab.key === category)?.pageType;
+  const [refreshKey, setRefreshKey] = useState(0);
+  const loadList = () => setRefreshKey(n => n + 1);
+  const [addType, setAddType] = useState(1);
 
   // 添加页面抽屉（原版 DialogForm：页面名称必填 + 排序）
   const [addVisible, setAddVisible] = useState(false);
@@ -136,46 +126,10 @@ export function PcDecorateHome() {
   // 推广弹窗
   const [promoteRow, setPromoteRow] = useState<DecorateRow | null>(null);
 
-  const loadList = async () => {
-    if (isDemo()) return;
-    setLoading(true);
-    try {
-      const res = await apiGet<{ records?: DecorateRow[]; list?: DecorateRow[]; total?: number }>(
-        '/decorate/decorate/list',
-        {
-          decorateType: 2,
-          keyword: appliedKeyword || undefined,
-          page,
-          size,
-          sortField: sortField || undefined,
-          sortOrder: sortOrder || undefined,
-        },
-      );
-      setRows(res.records || res.list || []);
-      setTotal(res.total ?? 0);
-    } catch (e: any) {
-      Toast.error(e?.message || t('加载装修页面列表失败'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // 进入 H5 编辑器前预热：空闲时预取 /mobile/ 入口资源，同会话只跑一次（见 prefetchMobileEmbed）
   useEffect(() => {
     scheduleMobileEmbedPrefetch();
   }, []);
-
-  useEffect(() => {
-    loadList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, size, appliedKeyword, sortField, sortOrder]);
-
-  const formatTime = (ms?: number) => {
-    if (!ms) return '-';
-    const d = new Date(ms);
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-  };
 
   const copyText = async (text: string, tip: string) => {
     try {
@@ -197,13 +151,14 @@ export function PcDecorateHome() {
       await apiPost('/decorate/decorate/create', {
         decorateTitle: addTitle.trim(),
         sortOrder: Number(addSort) || 0,
+        pageType: addType,
         decorateType: 2,
       });
       Toast.success(t('添加成功'));
       setAddVisible(false);
       setAddTitle('');
       setAddSort(0);
-      setPage(1);
+      setCategory(pcPageTypes.find(tab => tab.pageType === addType)?.key ?? 'all');
       loadList();
     } catch (e: any) {
       Toast.error(e?.message || t('添加失败'));
@@ -242,11 +197,12 @@ export function PcDecorateHome() {
     }
   };
 
-  const handleBatchDelete = async () => {
+  const handleBatchDelete = async (rows: DecorateRow[], clear: () => void) => {
+    if (!rows.length || rows.some(row => Number(row.isHome) === 1)) return;
     try {
-      await apiPost('/decorate/decorate/batch', { ids: selectedKeys.map(Number), type: 'del' });
+      await apiPost('/decorate/decorate/batch', { ids: rows.map(row => row.decorateId), type: 'del' });
       Toast.success(t('操作成功'));
-      setSelectedKeys([]);
+      clear();
       loadList();
     } catch (e: any) {
       Toast.error(e?.message || t('批量删除失败'));
@@ -255,12 +211,14 @@ export function PcDecorateHome() {
 
   const openSwitch = async (row: DecorateRow) => {
     setSwitchTarget(row);
+    setSwitchCandidates([]);
     setSwitchChoice(null);
     setSwitchLoading(true);
     try {
       const res = await apiGet<{ records?: DecorateRow[]; list?: DecorateRow[] }>('/decorate/decorate/list', {
         decorateType: 2,
         pageType: row.pageType ?? 1,
+        ...(row.shopId != null ? { shopId: row.shopId } : {}),
         size: 100,
       });
       setSwitchCandidates((res.records || res.list || []).filter((r) => r.decorateId !== row.decorateId));
@@ -275,7 +233,7 @@ export function PcDecorateHome() {
   const handleSwitchHome = async (targetId?: number) => {
     const id = targetId ?? switchChoice;
     if (!id) {
-      Toast.warning(t('请选择要设为首页的页面'));
+      Toast.warning(t('请选择新的默认页'));
       return;
     }
     try {
@@ -333,208 +291,52 @@ export function PcDecorateHome() {
   const canPromote = (row: DecorateRow) =>
     Number(row.status) === 1 && [1, 3].includes(row.pageType ?? 1);
 
-  const columns: (ColumnConfig<DecorateRow> & { sorter?: boolean; sortOrder?: 'ascend' | 'descend' })[] = [
-    {
-      title: t('页面名称'),
-      dataIndex: 'decorateTitle',
-      width: 320,
-      render: (_: unknown, row: DecorateRow) => (
-        <Space>
-          {row.isHome === 1 && (
-            <Tooltip content={t('首页')} position="top">
-              <span
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 'auto',
-                  minWidth: 20,
-                  boxSizing: 'border-box',
-                  padding: '0 6px',
-                  height: 20,
-                  borderRadius: 4,
-                  background: 'var(--semi-color-primary-light-default)',
-                  color: 'var(--semi-color-primary)',
-                  fontSize: 12,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {t('首')}
-              </span>
-            </Tooltip>
-          )}
-          <EditableTitle
-            value={row.decorateTitle || ''}
-            onConfirm={(val) => handleRename(row.decorateId, val)}
-          />
-        </Space>
-      ),
-    },
-    {
-      title: t('发布状态'),
-      dataIndex: 'status',
-      width: 140,
-      sorter: true,
-      sortOrder: sortField === 'status' ? (sortOrder === 'asc' ? 'ascend' : 'descend') : undefined,
-      render: (status: number) => (
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              background: status === 1 ? '#52c41a' : '#929292',
-              display: 'inline-block',
-            }}
-          />
-          {status === 1 ? t('已发布') : t('未发布')}
-        </span>
-      ),
-    },
-    {
-      title: t('更新时间'),
-      dataIndex: 'updateTime',
-      width: 190,
-      sorter: true,
-      sortOrder: sortField === 'updateTime' ? (sortOrder === 'asc' ? 'ascend' : 'descend') : undefined,
-      render: (v: number) => <span>{formatTime(v)}</span>,
-    },
-    {
-      title: t('操作'),
-      dataIndex: 'actions',
-      width: 230,
-      render: (_: unknown, row: DecorateRow) => (
-        <Space spacing={2}>
-          <Button
-            theme="borderless"
-            size="small"
-            onClick={() =>
-              window.open(
-                `${window.location.origin}/admin/?page=pcDecorateEditor&id=${row.decorateId}`,
-                '_blank',
-              )
-            }
-          >
-            {t('编辑')}
-          </Button>
-          {row.isHome === 1 && (row.pageType ?? 1) !== 3 && (
-            <Button theme="borderless" size="small" onClick={() => openSwitch(row)}>
-              {t('更换')}
-            </Button>
-          )}
-          <Dropdown
-            trigger="click"
-            position="bottomRight"
-            render={
+  return (
+    <div className="mpl mpl-pc">
+      <PageCategories tabs={pcPageTypes} current={category} onSelect={setCategory} />
+      <PageLibrary
+        key={category}
+        decorateType={2}
+        pageType={currentType}
+        defaultName={t('未命名页面')}
+        refreshKey={refreshKey}
+        formatTime={formatDecorateTime}
+        onEdit={id => {
+          if (id) {
+            window.open(`/admin/?page=pcDecorateEditor&id=${id}`, '_blank', 'noopener');
+          } else {
+            setAddType(currentType ?? 1);
+            setAddVisible(true);
+          }
+        }}
+        onImport={() => setTplImportVisible(true)}
+        onCopy={handleCopy}
+        onSwitch={openSwitch}
+        onRemove={handleDelete}
+        onBatch={handleBatchDelete}
+        pc={{
+          importLink: () => setImportVisible(true),
+          typeLabel: type => t(pcPageTypes.find(tab => tab.pageType === (type ?? 1))?.label ?? '其他页面'),
+          title: row => <EditableTitle value={row.decorateTitle || ''} onConfirm={val => handleRename(row.decorateId, val)} />,
+          more: row => (
+            <Dropdown trigger="click" position="bottomRight" render={
               <Dropdown.Menu>
-                <Dropdown.Item onClick={() => handleCopy(row)}>{t('复制')}</Dropdown.Item>
-                {row.isHome === 0 && (
-                  <Popconfirm title={t('确定删除该页面？')} onConfirm={() => handleDelete(row)}>
-                    <Dropdown.Item>{t('删除')}</Dropdown.Item>
-                  </Popconfirm>
-                )}
                 <Dropdown.Item onClick={() => handleShare(row)}>{t('分享')}</Dropdown.Item>
                 <Dropdown.Item onClick={() => handleExport(row)}>{t('导出')}</Dropdown.Item>
-                {canPromote(row) && (
-                  <Dropdown.Item onClick={() => setPromoteRow(row)}>{t('推广')}</Dropdown.Item>
-                )}
+                {canPromote(row) && <Dropdown.Item onClick={() => setPromoteRow(row)}>{t('推广')}</Dropdown.Item>}
               </Dropdown.Menu>
-            }
-          >
-            <Button theme="borderless" size="small" icon={<IconMore />} aria-label={t('更多操作')} />
-          </Dropdown>
-        </Space>
-      ),
-    },
-  ];
-
-  return (
-    <div>
-      <Card className="table-card" shadows="hover">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-          <Space>
-            <Input
-              placeholder={t('输入页面名称')}
-              value={keyword}
-              onChange={(v) => setKeyword(v)}
-              onEnterPress={() => {
-                setPage(1);
-                setAppliedKeyword(keyword);
-              }}
-              showClear
-              onClear={() => {
-                setKeyword('');
-                setPage(1);
-                setAppliedKeyword('');
-              }}
-              style={{ width: 220 }}
-            />
-            <Button
-              onClick={() => {
-                setPage(1);
-                setAppliedKeyword(keyword);
-              }}
-            >
-              {t('搜索')}
-            </Button>
-          </Space>
-          <Space>
-            <Button theme="solid" type="primary" onClick={() => setAddVisible(true)}>
-              {t('添加页面')}
-            </Button>
-            <Button onClick={() => setImportVisible(true)}>{t('导入装修模板')}</Button>
-            <Button onClick={() => setTplImportVisible(true)}>{t('从模板导入')}</Button>
-            <Popconfirm title={t('您确认要批量删除所选数据吗？')} onConfirm={handleBatchDelete}>
-              <Button disabled={selectedKeys.length === 0}>{t('批量删除')}</Button>
-            </Popconfirm>
-            {selectedKeys.length > 0 && (
-              <Text type="tertiary" size="small">
-                {t('已选择：')}<b>{selectedKeys.length}</b> {t('项')}
-              </Text>
-            )}
-          </Space>
-        </div>
-
-        <Table
-          columns={columns as any}
-          dataSource={rows}
-          rowKey="decorateId"
-          loading={loading}
-          rowSelection={{
-            selectedRowKeys: selectedKeys,
-            onChange: (keys) => setSelectedKeys((keys || []) as Array<string | number>),
-            width: 32,
-          }}
-          onChange={({ sorter }: any) => {
-            if (sorter && sorter.key && sorter.order) {
-              setSortField(String(sorter.key));
-              setSortOrder(sorter.order === 'ascend' ? 'asc' : 'desc');
-            } else {
-              setSortField('');
-              setSortOrder('');
-            }
-            setPage(1);
-          }}
-          pagination={{
-            currentPage: page,
-            pageSize: size,
-            total,
-            onPageChange: (p: number) => setPage(p),
-            onPageSizeChange: (s: number) => {
-              setSize(s);
-              setPage(1);
-            },
-            showSizeChanger: true,
-            pageSizeOpts: [10, 20, 50],
-          }}
-        />
-      </Card>
+            }>
+              <Button theme="borderless" type="tertiary" size="small" icon={<IconMore />} aria-label={t('更多操作')} />
+            </Dropdown>
+          ),
+        }}
+      />
 
       {/* 添加页面抽屉（原版 DialogForm isDrawer 600px：页面名称 + 排序） */}
       <SideSheet
         title={t('添加页面')}
         visible={addVisible}
-        width={600}
+        width="min(480px, 100vw)"
         onCancel={() => setAddVisible(false)}
         footer={
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
@@ -570,25 +372,25 @@ export function PcDecorateHome() {
       <OptionSelectModal
         visible={!!switchTarget}
         width={640}
-        title={t('更换首页')}
-        subtitle={t('选择要设为首页的页面，确认后立即生效')}
+        title={t('更换默认页')}
+        subtitle={t('选择新的默认页，确认后立即生效')}
         notice={
           switchTarget ? (
             <>
               <IconInfoCircle />
               <span>
-                {t('当前首页：')}
+                {t('当前默认：')}
                 <b>{switchTarget.decorateTitle || '-'}</b>
               </span>
               <span className="osm-notice-sep" />
-              <span>{t('新页面将立即替换当前首页')}</span>
+              <span>{t('新页面将立即替换当前默认页')}</span>
             </>
           ) : null
         }
         options={switchCandidates.map((c) => ({
           value: c.decorateId,
           label: c.decorateTitle,
-          description: c.updateTime ? t('更新于 {time}', { time: formatTime(c.updateTime) }) : undefined,
+          description: c.updateTime ? t('更新于 {time}', { time: formatDecorateTime(c.updateTime) }) : undefined,
           tag: (
             <span className={`osm-status${Number(c.status) === 1 ? ' is-online' : ''}`}>
               <i />
@@ -611,6 +413,7 @@ export function PcDecorateHome() {
       {/* 导入装修模板弹窗（原版 ElMessageBox.prompt，接口 /decorate/decorateShare/import） */}
       <Modal
         title={t('导入装修链接')}
+        width="min(480px, 94vw)"
         visible={importVisible}
         onOk={handleImport}
         onCancel={() => setImportVisible(false)}
@@ -644,7 +447,7 @@ export function PcDecorateHome() {
       <Modal
         title={t('推广')}
         visible={!!promoteRow}
-        width={520}
+        width="min(520px, 94vw)"
         footer={null}
         onCancel={() => setPromoteRow(null)}
       >
@@ -707,16 +510,15 @@ function EditableTitle({ value, onConfirm }: { value: string; onConfirm: (val: s
         </div>
       }
     >
-      <span
-        style={{ cursor: 'pointer', borderBottom: '1px dashed var(--semi-color-border)' }}
+      <button type="button" className="mpl-rename"
         onClick={(e) => {
           e.stopPropagation();
           setVisible(true);
         }}
-        title={t('点击修改名称')}
+        title={value + ' · ' + t('点击修改名称')}
       >
-        {value || '-'}
-      </span>
+        {value || t('未命名页面')}
+      </button>
     </Popover>
   );
 }

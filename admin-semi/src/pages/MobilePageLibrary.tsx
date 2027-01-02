@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Button, Checkbox, Input, Popconfirm, Spin, Tooltip } from '@douyinfe/semi-ui';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Button, Checkbox, Dropdown, Input, Popconfirm, Spin, Tooltip } from '@douyinfe/semi-ui';
 import {
-  IconHome, IconGridView, IconUser, IconGift, IconLock, IconText, IconSearch, IconBox,
+  IconArrowDown, IconArrowUp, IconHome, IconGridView, IconUser, IconGift, IconLock, IconText, IconSearch, IconBox,
   IconChevronDown, IconShoppingBag, IconCopy, IconDelete, IconEdit, IconRefresh, IconPlus, IconTemplate, IconFile,
 } from '@douyinfe/semi-icons';
 import { apiGet } from '../api';
@@ -10,7 +10,7 @@ import { ListPager } from '../framework/ListControls';
 import './MobilePageLibrary.css';
 
 const icons = {
-  home: IconHome, classify: IconGridView, user: IconUser, activity: IconGift, login: IconLock,
+  all: IconFile, home: IconHome, classify: IconGridView, user: IconUser, activity: IconGift, login: IconLock,
   searchBox: IconText, search: IconSearch, productDetail: IconBox, shop: IconShoppingBag,
 };
 
@@ -41,7 +41,8 @@ export function PageCategories({ tabs, current, onSelect }: {
   </nav>;
 }
 
-type PageRow = {
+export type PageRow = {
+  pageType?: number;
   decorateId: number;
   decorateTitle?: string;
   shopId?: number;
@@ -53,17 +54,23 @@ type PageRow = {
 };
 type Props = {
   decorateType: number;
-  pageType: number;
+  pageType?: number;
   shopId?: number;
   excludeShopId?: number;
   defaultName: string;
   hideCreate?: boolean;
   refreshKey: number;
-  formatTime: (value: unknown) => string;
+  formatTime: (value: PageRow['updateTime']) => string;
+  pc?: {
+    importLink: () => void;
+    typeLabel: (type?: number) => string;
+    title: (row: PageRow) => ReactNode;
+    more: (row: PageRow) => ReactNode;
+  };
   onEdit: (id?: number) => void;
   onImport: () => void;
   onCopy: (row: PageRow) => Promise<void>;
-  onDefault: (row: PageRow) => Promise<void>;
+  onDefault?: (row: PageRow) => Promise<void>;
   onSwitch: (row: PageRow) => void;
   onRemove: (row: PageRow) => Promise<void>;
   onBatch: (rows: PageRow[], clear: () => void) => Promise<void>;
@@ -73,6 +80,8 @@ const isDefault = (row: PageRow) => Number(row.isHome) === 1;
 export function PageLibrary(props: Props) {
   const { decorateType, pageType, shopId, excludeShopId, refreshKey, hideCreate } = props;
   const { t } = useI18n();
+  const { pc } = props;
+  const [order, setOrder] = useState<'' | 'asc' | 'desc'>('');
   const [input, setInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState(-1);
@@ -98,7 +107,9 @@ export function PageLibrary(props: Props) {
     setError('');
     setSelected([]);
     apiGet<{ records?: PageRow[]; list?: PageRow[]; total?: number } | PageRow[]>('/decorate/decorate/list', {
-      decorateType, pageType, page, size,
+      decorateType, page, size,
+      ...(pageType !== undefined ? { pageType } : {}),
+      ...(order ? { sortField: 'updateTime', sortOrder: order } : {}),
       ...(shopId !== undefined ? { shopId } : {}),
       ...(excludeShopId !== undefined ? { excludeShopId } : {}),
       ...(status >= 0 ? { status } : {}),
@@ -117,7 +128,7 @@ export function PageLibrary(props: Props) {
       if (active) setError(reason instanceof Error ? reason.message : t('加载失败'));
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [decorateType, pageType, shopId, excludeShopId, keyword, status, page, size, reload, refreshKey]);
+  }, [decorateType, pageType, shopId, excludeShopId, keyword, status, order, page, size, reload, refreshKey]);
 
   const available = rows.filter(row => !isDefault(row));
   const checked = available.filter(row => selected.includes(row.decorateId));
@@ -128,6 +139,10 @@ export function PageLibrary(props: Props) {
     setBusy(true);
     try { await action(); } finally { setBusy(false); }
   };
+  const sortTime = pc && <button className="mpl-time-sort" aria-label={t('按更新时间排序')}
+    title={t('按更新时间排序')} onClick={() => { setOrder(order === '' ? 'desc' : order === 'desc' ? 'asc' : ''); setPage(1); }}>
+    {t('更新时间')}{order === 'asc' ? <IconArrowUp /> : <IconArrowDown style={{ opacity: order ? 1 : .45 }} />}
+  </button>;
   const create = <Button theme="solid" icon={<IconPlus />} onClick={() => props.onEdit()}>{t('新建页面')}</Button>;
   const selectAll = <Checkbox aria-label={t('全选本页可删除的页面')} disabled={!available.length || busy || loading}
     checked={!!checked.length && checked.length === available.length}
@@ -146,7 +161,12 @@ export function PageLibrary(props: Props) {
       <Tooltip content={t('刷新')}><Button aria-label={t('刷新')} type="tertiary" theme="borderless"
         icon={<IconRefresh />} loading={loading} onClick={() => setReload(n => n + 1)} /></Tooltip>
       {!hideCreate && <div className="mpl-create">
-        <Button theme="outline" type="tertiary" icon={<IconTemplate />} onClick={props.onImport}>{t('从模板导入')}</Button>
+        {pc ? <Dropdown trigger="click" position="bottomRight" render={<Dropdown.Menu>
+          <Dropdown.Item onClick={props.onImport}>{t('从模板导入')}</Dropdown.Item>
+          <Dropdown.Item onClick={pc.importLink}>{t('从分享链接导入')}</Dropdown.Item>
+        </Dropdown.Menu>}>
+          <Button theme="outline" type="tertiary" icon={<IconTemplate />}>{t('导入页面')} <IconChevronDown /></Button>
+        </Dropdown> : <Button theme="outline" type="tertiary" icon={<IconTemplate />} onClick={props.onImport}>{t('从模板导入')}</Button>}
         {create}
       </div>}
     </div>
@@ -161,13 +181,13 @@ export function PageLibrary(props: Props) {
               <Button size="small" type="danger" icon={<IconDelete />}>{t('批量删除')}</Button>
             </Popconfirm>
           </div> : <div className="mpl-row mpl-head">
-            {selectAll}<span className="mpl-col-name">{t('页面名称')}</span><span className="mpl-all">{t('全选本页')}</span><span>{t('店铺')}</span><span>{t('发布状态')}</span>
-            <span>{t('更新时间')}</span><span>{t('操作')}</span>
+            {selectAll}<span className="mpl-col-name">{t('页面名称')}</span><span className="mpl-all">{t('全选本页')}</span><span>{pc ? t('页面类型') : t('店铺')}</span><span>{t('发布状态')}</span>
+            {sortTime || <span>{t('更新时间')}</span>}<span>{t('操作')}</span>
           </div>}
           {rows.map(row => {
             const id = row.decorateId;
             const name = row.decorateTitle || row.bingdingH5Name || props.defaultName;
-            const owner = row.shopName || (Number(row.shopId) === 0 ? t('平台') : row.shopId ? t('店铺') + ' ' + row.shopId : '--');
+            const owner = pc ? pc.typeLabel(row.pageType) : row.shopName || (Number(row.shopId) === 0 ? t('平台') : row.shopId ? t('店铺') + ' ' + row.shopId : '--');
             const home = isDefault(row);
             const published = Number(row.status) === 1;
             const chosen = selected.includes(id);
@@ -178,9 +198,9 @@ export function PageLibrary(props: Props) {
               <div className="mpl-identity">
                 <div className="mpl-symbol" aria-hidden="true"><i /><i /><i /></div>
                 <div className="mpl-info">
-                  <div className="mpl-name"><button title={name} onClick={edit}>{name}</button>
-                    {home && <span>{t('默认页')}</span>}</div>
-                  <small title={row.bingdingH5Name}>ID {id}{pageType === 1 && row.bingdingH5Name && ' · ' + t('绑定H5页面') + ' ' + row.bingdingH5Name}</small>
+                  <div className="mpl-name">{pc ? pc.title(row) : <button title={name} onClick={edit}>{name}</button>}
+                    {home && <span>{pc && (row.pageType ?? 1) === 1 ? t('当前首页') : t('默认页')}</span>}</div>
+                  <small title={row.bingdingH5Name}>ID {id}{!pc && pageType === 1 && row.bingdingH5Name && ' · ' + t('绑定H5页面') + ' ' + row.bingdingH5Name}</small>
                 </div>
               </div>
               <span className="mpl-owner" title={owner}>{owner}</span>
@@ -188,12 +208,13 @@ export function PageLibrary(props: Props) {
               <time title={props.formatTime(row.updateTime)}>{props.formatTime(row.updateTime).slice(0, 16)}</time>
               <div className="mpl-actions">
                 <Button size="small" icon={<IconEdit />} onClick={edit}>{t('装修')}</Button>
-                {home ? pageType !== 3 && <Button theme="borderless" type="tertiary" size="small" onClick={() => props.onSwitch(row)}>{t('更换默认页')}</Button>
-                  : <Popconfirm title={t('确定将「{name}」设为默认页？', { name })} onConfirm={() => run(() => props.onDefault(row))}>
+                {home ? (row.pageType ?? pageType) !== 3 && <Button theme="borderless" type="tertiary" size="small" onClick={() => props.onSwitch(row)}>{t('更换默认页')}</Button>
+                  : props.onDefault && <Popconfirm title={t('确定将「{name}」设为默认页？', { name })} onConfirm={() => run(() => props.onDefault!(row))}>
                     <Button theme="borderless" type="tertiary" size="small">{t('设为默认')}</Button>
                   </Popconfirm>}
                 <Tooltip content={t('复制')}><Button theme="borderless" type="tertiary" size="small" icon={<IconCopy />}
                   aria-label={t('复制')} onClick={() => run(() => props.onCopy(row))} /></Tooltip>
+                {pc?.more(row)}
                 {!home && <Popconfirm title={t('确定删除「{name}」？', { name })} onConfirm={() => run(() => props.onRemove(row))}>
                   <Button theme="borderless" className="mpl-delete" type="tertiary" size="small" title={t('删除')} aria-label={t('删除')} icon={<IconDelete />} />
                 </Popconfirm>}
