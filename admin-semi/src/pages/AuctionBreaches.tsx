@@ -1,247 +1,224 @@
-import { useState } from 'react';
-import { Button, Input, InputNumber, Modal, Select, Space, Toast, Typography } from '@douyinfe/semi-ui';
-import { apiPost } from '../api';
+import { useEffect, useState } from 'react';
+import { Button, Input, Modal, Spin, TextArea, Toast } from '@douyinfe/semi-ui';
+import { Ban, Check, Gavel, RefreshCw, Search, SearchX, ShieldCheck } from 'lucide-react';
+import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
-import ListPage from '../framework/ListPage';
-import type { ColumnConfig } from '../framework/types';
-import { confirmDelete } from '../framework/confirm';
+import { ListPager } from '../framework/ListControls';
+import './auction-breaches.css';
 
-const { Text, Title } = Typography;
-
-interface BreachRow {
+interface Member {
+  userId: number;
+  username?: string;
+  nickname?: string;
+}
+interface Breach extends Member {
   breachId: number;
-  username?: string;
-  nickname?: string;
-  userId?: number;
-  itemTitle?: string;
-  orderId?: number;
-  depositAmount?: string | number;
-  penaltyAmount?: string | number;
-  breachTimeText?: string;
-  waived?: number;
-  waiveReason?: string;
-  breachCount?: number;
+  itemTitle: string;
+  orderId: number;
+  depositAmount: string | number;
+  penaltyAmount: string | number;
+  breachTimeText: string;
+  waived: number;
+  waiveReason: string;
+  breachCount: number;
 }
-
-interface BanRow {
+interface Restriction extends Member {
   banId: number;
-  username?: string;
-  nickname?: string;
-  userId?: number;
-  banTypeName?: string;
-  endTimeText?: string;
-  reason?: string;
-  status?: number;
-  addTimeText?: string;
+  banType: number;
+  endTime: number;
+  endTimeText: string;
+  reason: string;
+  status: number;
+  addTimeText: string;
 }
 
-/** 拍卖违约处理（商品 → 拍卖 → 违约处理）：违约记录 + 扣罚改判 + 参拍封禁管理。 */
+type Action = { kind: 'waive'; row: Breach } | { kind: 'unban'; row: Restriction } | { kind: 'ban' };
+const base = '/promotion/auction/';
+const size = 10;
+const money = (value: string | number) => value == null ? '—' :
+  Number(value).toLocaleString('zh-CN', { style: 'currency', currency: 'CNY' });
+const nameOf = (row: Member) => row.nickname || row.username || '—';
+const validId = (id: string) => /^\d+$/.test(id) && Number(id) > 0 && Number(id) <= 2147483647;
+
+function useRecords<T>(path: string, userId: string, revision: number) {
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<{ records: T[]; total: number }>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    setData(undefined);
+    apiGet<{ records: T[]; total: number }>(base + path + '/list', { page, size, ...(userId && { userId }) })
+      .then(result => {
+        if (!active) return;
+        const last = Math.max(1, Math.ceil(result.total / size));
+        if (page > last) setPage(last);
+        else setData(result);
+      })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [path, userId, page, revision]);
+  return { page, setPage, data, failed };
+}
+
+function ActionDialog({ action, initialId, close, done }: {
+  action: Action; initialId: string; close: () => void; done: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  const [id, setId] = useState(initialId);
+  const [days, setDays] = useState('30');
+  const [permanent, setPermanent] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const ban = action.kind === 'ban';
+  const waive = action.kind === 'waive';
+  const invalidDays = !permanent && (!validId(days) || Date.now() / 1000 + Number(days) * 86400 > 2147483647);
+  const submit = async () => {
+    if (busy) return;
+    if (ban && !validId(id)) return Toast.error(t('请输入有效的会员 ID'));
+    if (ban && invalidDays) return Toast.error(t('天数须为正整数，且截止时间不能超出系统范围'));
+    if (waive && !reason.trim()) return Toast.error(t('改判必须填写理由'));
+    setBusy(true);
+    try {
+      if (ban) {
+        await apiPost(base + 'ban/save', { userId: Number(id), banType: permanent ? 2 : 1,
+          days: permanent ? undefined : Number(days), reason: reason.trim() });
+      } else if (waive) {
+        await apiPost(base + 'breach/waivePenalty', { breachId: action.row.breachId, reason: reason.trim() });
+      } else {
+        await apiPost(base + 'ban/unban', { banId: action.row.banId });
+      }
+      Toast.success(ban ? t('封禁成功') : waive ? t('已改判，扣罚金额已退回会员余额') : t('已解封'));
+      done(String(Number(id)));
+    } catch (error) {
+      Toast.error(error instanceof Error ? error.message : t('操作失败'));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal visible width="min(460px, 94vw)" title={ban ? t('手动封禁参拍资格') : waive ? t('改判豁免') : t('解除参拍封禁')}
+      confirmLoading={busy} onCancel={() => { if (!busy) close(); }} onOk={() => void submit()}
+      okType={ban ? 'danger' : 'primary'} okText={ban ? t('确认封禁') : waive ? t('确认改判') : t('确认解封')}>
+      <div className="ab-form">
+        {ban ? <>
+          <label>{t('会员 ID')}<Input inputMode="numeric" value={id} onChange={setId} placeholder={t('请输入会员 ID')} /></label>
+          <div className="ab-options">
+            {[false, true].map(value => <Button key={String(value)} aria-pressed={permanent === value}
+              icon={permanent === value ? <Check size={15} /> : undefined}
+              type={permanent === value ? 'primary' : 'tertiary'} onClick={() => setPermanent(value)}>
+              {value ? t('永久封禁') : t('临时封禁')}
+            </Button>)}
+          </div>
+          {permanent ? <div className="ab-note">{t('该会员将无法参拍，直至管理员手动解封。')}</div> :
+            <label>{t('封禁天数')}<Input inputMode="numeric" value={days} onChange={setDays} suffix={t('天')} /></label>}
+        </> : <>
+          <div className="ab-note"><strong>{nameOf(action.row)} · #{action.row.userId}</strong>
+            <div>{waive ? action.row.itemTitle : action.row.reason || t('未填写封禁原因')}</div>
+          </div>
+          {waive ? <div>{t('将退回会员余额')} <strong>{money(action.row.penaltyAmount)}</strong>。{t('参拍封禁不会自动解除。')}</div>
+            : <div>{t('确认解除这条参拍封禁吗？其他封禁记录不受影响。')}</div>}
+        </>}
+        {(ban || waive) && <label>{ban ? t('封禁原因（选填）') : t('改判理由（必填）')}
+          <TextArea rows={3} value={reason} onChange={setReason} placeholder={t('请填写处理依据，便于后续核查')} />
+        </label>}
+      </div>
+    </Modal>
+  );
+}
+
 export default function AuctionBreaches() {
   const { t } = useI18n();
-  const [reloadKey, setReloadKey] = useState(0);
-  const [waiveRow, setWaiveRow] = useState<BreachRow | null>(null);
-  const [waiveReason, setWaiveReason] = useState('');
-  const [banOpen, setBanOpen] = useState(false);
-  const [banUserId, setBanUserId] = useState<number | undefined>(undefined);
-  const [banType, setBanType] = useState<number>(1);
-  const [banDays, setBanDays] = useState<number>(30);
-  const [banReason, setBanReason] = useState('');
-
-  const reload = () => setReloadKey((key) => key + 1);
-
-  const submitWaive = async () => {
-    if (!waiveRow) return;
-    if (!waiveReason.trim()) {
-      Toast.error({ content: t('改判必须填写理由') });
-      return;
-    }
-    try {
-      await apiPost('/promotion/auction/breach/waivePenalty', { breachId: waiveRow.breachId, reason: waiveReason.trim() });
-      Toast.success({ content: t('已改判，扣罚金额已退回会员余额') });
-      setWaiveRow(null);
-      setWaiveReason('');
-      reload();
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
-    }
+  const [bans, setBans] = useState(false);
+  const [query, setQuery] = useState('');
+  const [userId, setUserId] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [action, setAction] = useState<Action>();
+  const breaches = useRecords<Breach>('breach', userId, revision);
+  const restrictions = useRecords<Restriction>('ban', userId, revision);
+  const current = bans ? restrictions : breaches;
+  const refresh = () => setRevision(value => value + 1);
+  const search = (value: string) => {
+    const id = value.trim();
+    if (id && !validId(id)) return Toast.error(t('请输入有效的会员 ID'));
+    setQuery(id);
+    setUserId(id);
+    breaches.setPage(1);
+    restrictions.setPage(1);
   };
-
-  const submitBan = async () => {
-    if (!banUserId) {
-      Toast.error({ content: t('请填写会员ID') });
-      return;
-    }
-    try {
-      await apiPost('/promotion/auction/ban/save', {
-        userId: banUserId,
-        banType,
-        days: banType === 1 ? banDays : undefined,
-        reason: banReason,
-      });
-      Toast.success({ content: t('封禁成功') });
-      setBanOpen(false);
-      reload();
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
-    }
-  };
-
-  const unban = (row: BanRow) => {
-    confirmDelete({
-      title: t('确认解除该会员的参拍封禁吗？'),
-      onOk: async () => {
-        try {
-          await apiPost('/promotion/auction/ban/unban', { banId: row.banId });
-          Toast.success({ content: t('已解封') });
-          reload();
-        } catch (error) {
-          Toast.error({ content: error instanceof Error ? error.message : t('操作失败') });
-        }
-      },
-    });
-  };
-
-  const breachColumns: ColumnConfig<BreachRow>[] = [
-    {
-      title: t('会员'),
-      dataIndex: 'username',
-      width: 150,
-      render: (_: string, row: BreachRow) => `${row.nickname || row.username || '-'}（#${row.userId ?? '-'}）`,
-    },
-    { title: t('拍品'), dataIndex: 'itemTitle', width: 220, render: (v: string) => v || '-' },
-    { title: t('订单'), dataIndex: 'orderId', width: 90, render: (v: any) => (v ? `#${v}` : '-') },
-    { title: t('保证金'), dataIndex: 'depositAmount', width: 100, render: (v: any) => `¥${v ?? '-'}` },
-    { title: t('扣罚'), dataIndex: 'penaltyAmount', width: 100, render: (v: any) => `¥${v ?? '-'}` },
-    { title: t('累计违约'), dataIndex: 'breachCount', width: 90 },
-    { title: t('违约时间'), dataIndex: 'breachTimeText', width: 160 },
-    {
-      title: t('改判'),
-      dataIndex: 'waived',
-      width: 200,
-      render: (v: number, row: BreachRow) =>
-        v === 1 ? <Text type="tertiary">{t('已豁免')}：{row.waiveReason || ''}</Text> : '-',
-    },
-  ];
-
-  const banColumns: ColumnConfig<BanRow>[] = [
-    {
-      title: t('会员'),
-      dataIndex: 'username',
-      width: 150,
-      render: (_: string, row: BanRow) => `${row.nickname || row.username || '-'}（#${row.userId ?? '-'}）`,
-    },
-    { title: t('类型'), dataIndex: 'banTypeName', width: 90, render: (v: string) => (v ? t(v) : '-') },
-    { title: t('封禁至'), dataIndex: 'endTimeText', width: 160 },
-    { title: t('原因'), dataIndex: 'reason', width: 260, render: (v: string) => v || '-' },
-    {
-      title: t('状态'),
-      dataIndex: 'status',
-      width: 90,
-      render: (v: number) => (v === 1 ? t('生效中') : t('已解除')),
-    },
-    { title: t('创建时间'), dataIndex: 'addTimeText', width: 160 },
-  ];
-
+  const headings = bans ? [t('会员'), t('封禁类型'), t('封禁至'), t('封禁原因'), t('创建时间'), t('状态'), t('操作')]
+    : [t('会员'), t('拍品 / 订单'), t('扣罚 / 保证金'), t('累计违约'), t('违约时间'), t('处理状态'), t('操作')];
   return (
-    <div>
-      <Title heading={5} style={{ marginBottom: 8 }}>
-        {t('违约记录')}
-      </Title>
-      <ListPage<BreachRow>
-        key={`b-${reloadKey}`}
-        api="/promotion/auction/breach/list"
-        rowKey="breachId"
-        pageSize={10}
-        actionWidth={110}
-        filters={[{ field: 'userId', label: t('会员ID'), type: 'number', width: 140 }]}
-        columns={breachColumns}
-        rowActions={(row) =>
-          row.waived !== 1 ? (
-            <Button theme="borderless" size="small" onClick={() => setWaiveRow(row)}>
-              {t('改判豁免')}
-            </Button>
-          ) : null
+    <div className="ab-page">
+      <section className="ab-panel">
+        <div className="ab-header">
+          <h1><span><Gavel size={21} aria-hidden /></span>{t('拍卖违约处理')}</h1>
+          <Button theme="solid" icon={<Ban size={15} />} onClick={() => setAction({ kind: 'ban' })}>{t('手动封禁')}</Button>
+        </div>
+        <div className="ab-toolbar">
+          <div className="ab-tabs">
+            {[breaches, restrictions].map((list, i) => <button key={i} aria-pressed={bans === !!i} onClick={() => setBans(!!i)}>
+              {i ? t('参拍封禁') : t('违约记录')}<span>{list.data?.total ?? '—'}</span>
+            </button>)}
+          </div>
+          <div className="ab-search">
+            <Input prefix={<Search size={16} />} placeholder={t('输入会员 ID')} aria-label={t('会员 ID')} inputMode="numeric"
+              value={query} onChange={value => { setQuery(value); if (!value) search(''); }}
+              onEnterPress={() => search(query)} showClear />
+            <Button onClick={() => search(query)}>{t('查询')}</Button>
+            {userId && <Button theme="borderless" onClick={() => search('')}>{t('重置')}</Button>}
+            <Button className="ab-refresh" type="tertiary" theme="borderless" aria-label={t('刷新')} title={t('刷新')}
+              icon={<RefreshCw size={16} />} onClick={refresh} />
+          </div>
+        </div>
+        {current.failed ? <div className="ab-empty" role="alert">{t('记录加载失败')}<Button onClick={refresh}>{t('重新加载')}</Button></div>
+          : !current.data ? <div className="ab-empty"><Spin /></div>
+          : !current.data.records.length ? <div className="ab-empty">
+            {userId ? <SearchX /> : bans ? <ShieldCheck /> : <Gavel />}
+            {userId ? t('未找到该会员的相关记录') : bans ? t('暂无参拍封禁记录') : t('暂无违约记录')}
+            {userId && <Button onClick={() => search('')}>{t('清空筛选')}</Button>}
+          </div> : <>
+            <table className={bans ? 'ab-bans' : ''}>
+              <thead><tr>{headings.map(label => <th key={label}>{label}</th>)}</tr></thead>
+              <tbody>{current.data.records.map(row => {
+                const breach = 'breachId' in row;
+                const expired = !breach && row.banType !== 2 && row.endTime > 0 && row.endTime * 1000 <= Date.now();
+                const active = breach ? row.waived !== 1 : row.status === 1 && !expired;
+                const status = breach ? active ? t('已扣罚') : t('已豁免') :
+                  active ? t('生效中') : row.status === 1 ? t('已到期') : t('已解除');
+                const time = breach ? row.breachTimeText : row.addTimeText;
+                return <tr key={breach ? row.breachId : row.banId}>
+                  <td><div className="ab-member"><span>{Array.from(nameOf(row))[0]}</span>
+                    <div><strong>{nameOf(row)}</strong><small>ID {row.userId}</small></div></div></td>
+                  {breach ? <>
+                    <td data-label={headings[1]}><strong>{row.itemTitle || '—'}</strong><small>{row.orderId ? '#' + row.orderId : '—'}</small></td>
+                    <td data-label={headings[2]}><strong>{money(row.penaltyAmount)}</strong><small>{money(row.depositAmount)}</small></td>
+                    <td data-label={headings[3]}>{row.breachCount ?? '—'}</td>
+                  </> : <>
+                    <td data-label={headings[1]}>{row.banType === 2 ? t('永久') : t('临时')}</td>
+                    <td data-label={headings[2]}>{row.banType === 2 ? t('永久') : row.endTimeText}</td>
+                    <td data-label={headings[3]}>{row.reason || '—'}</td>
+                  </>}
+                  <td data-label={headings[4]}>{time || '—'}</td>
+                  <td><span className={active ? 'ab-status active' : 'ab-status'}>{status}</span>
+                    {breach && row.waiveReason && <small>{row.waiveReason}</small>}</td>
+                  <td>{active ? <Button theme="borderless" size="small"
+                    onClick={() => setAction(breach ? { kind: 'waive', row } : { kind: 'unban', row })}>
+                    {breach ? t('改判豁免') : t('解封')}</Button> : '—'}</td>
+                </tr>;
+              })}</tbody>
+            </table>
+            <ListPager page={current.page} pageSize={size} total={current.data.total} onChange={current.setPage} />
+          </>}
+      </section>
+      {action && <ActionDialog action={action} initialId={userId} close={() => setAction(undefined)} done={id => {
+        if (action.kind === 'ban') {
+          setBans(true);
+          if (userId) search(id);
+          restrictions.setPage(1);
         }
-      />
-
-      <Title heading={5} style={{ margin: '20px 0 8px' }}>
-        {t('参拍封禁')}
-      </Title>
-      <ListPage<BanRow>
-        key={`n-${reloadKey}`}
-        api="/promotion/auction/ban/list"
-        rowKey="banId"
-        pageSize={10}
-        actionWidth={110}
-        filters={[{ field: 'userId', label: t('会员ID'), type: 'number', width: 140 }]}
-        columns={banColumns}
-        rowActions={(row) =>
-          row.status === 1 ? (
-            <Button theme="borderless" size="small" onClick={() => unban(row)}>
-              {t('解封')}
-            </Button>
-          ) : null
-        }
-        toolbarExtra={
-          <Button theme="solid" type="primary" onClick={() => setBanOpen(true)}>
-            {t('手动封禁')}
-          </Button>
-        }
-      />
-
-      <Modal
-        title={t('扣罚改判豁免')}
-        visible={!!waiveRow}
-        onCancel={() => setWaiveRow(null)}
-        onOk={() => void submitWaive()}
-        okText={t('确认改判')}
-      >
-        <Text type="tertiary">
-          {t('改判后，已扣罚的 ¥{amount} 将退回会员余额；参拍封禁不会自动解除，如需解封请在下方封禁列表操作。', {
-            amount: String(waiveRow?.penaltyAmount ?? 0),
-          })}
-        </Text>
-        <Input
-          style={{ marginTop: 12 }}
-          placeholder={t('改判理由（必填，将留痕）')}
-          value={waiveReason}
-          onChange={setWaiveReason}
-        />
-      </Modal>
-
-      <Modal
-        title={t('手动封禁参拍资格')}
-        visible={banOpen}
-        onCancel={() => setBanOpen(false)}
-        onOk={() => void submitBan()}
-        okText={t('确认封禁')}
-      >
-        <Space vertical align="start" style={{ width: '100%' }} spacing={12}>
-          <Space>
-            <Text>{t('会员ID')}</Text>
-            <InputNumber style={{ width: 160 }} value={banUserId} onChange={(v) => setBanUserId(v == null ? undefined : Number(v))} />
-          </Space>
-          <Space>
-            <Text>{t('封禁类型')}</Text>
-            <Select
-              style={{ width: 160 }}
-              value={banType}
-              onChange={(v) => setBanType(Number(v))}
-              optionList={[
-                { label: t('临时封禁'), value: 1 },
-                { label: t('永久封禁'), value: 2 },
-              ]}
-            />
-            {banType === 1 ? (
-              <>
-                <InputNumber style={{ width: 100 }} min={1} value={banDays} onChange={(v) => setBanDays(Number(v ?? 30))} />
-                <Text>{t('天')}</Text>
-              </>
-            ) : null}
-          </Space>
-          <Input style={{ width: '100%' }} placeholder={t('封禁原因')} value={banReason} onChange={setBanReason} />
-        </Space>
-      </Modal>
+        setAction(undefined);
+        refresh();
+      }} />}
     </div>
   );
 }
