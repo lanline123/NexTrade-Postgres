@@ -1,0 +1,120 @@
+.auction-items {
+  container: auction / inline-size;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  --auction-accent: var(--accent-ink, var(--semi-color-primary));
+}
+.ai-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.ai-metrics section, .ai-board {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 2px 5px rgb(22 40 77 / 3%);
+}
+.ai-metrics section { padding: 18px 20px; color: var(--muted); overflow-wrap: anywhere; }
+.ai-metrics section > span {
+  display: grid;
+  place-items: center;
+  float: right;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--auction-accent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.ai-metrics section:nth-child(2) span { color: #0b9a79; }
+.ai-metrics section:nth-child(3) span { color: #8660d8; }
+.ai-metrics section:nth-child(4) span { color: #d78a1b; }
+.ai-metrics strong { display: block; font-size: 26px; letter-spacing: -.5px; line-height: 1.35; margin: 5px 0; color: var(--text); }
+.auction-items small { display: block; font-size: 12px; color: var(--muted); line-height: 1.6; }
+.ai-board { overflow: hidden; }
+.ai-tools, .ai-tabs, .ai-product, .ai-actions, .ai-sale { display: flex; align-items: center; }
+.ai-tools { padding: 18px 20px 10px; gap: 10px; }
+.ai-tools h1 { font-size: 17px; font-weight: 600; margin: 0 auto 0 0; }
+.ai-tools .semi-input-wrapper { width: 230px; }
+.ai-tools .semi-select { width: 164px; }
+.ai-tools .semi-input-prefix { padding-inline: 8px 5px; color: var(--muted); }
+.ai-tabs { gap: 24px; padding: 0 20px; overflow-x: auto; }
+.ai-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  font: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 11px 1px;
+  transition: color .16s, border-color .16s;
+}
+.ai-tabs button:hover, .ai-tabs button[aria-pressed=true], .ai-tabs .ai-reset { color: var(--auction-accent); }
+.ai-tabs button[aria-pressed=true] { border-color: currentColor; font-weight: 600; }
+.ai-tabs .ai-reset { margin-left: auto; }
+.ai-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 2fr) 84px minmax(112px, 1fr) minmax(84px, .75fr) 56px 168px 150px;
+  gap: 10px;
+  align-items: center;
+  padding: 16px 20px;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.ai-head { background: var(--bg); color: var(--muted); padding-block: 12px; font-size: 12px; }
+.ai-head span:last-child { text-align: right; padding-right: 10px; }
+.ai-row { transition: background .16s; }
+.ai-row:hover { background: var(--semi-color-fill-0); }
+.ai-product { gap: 12px; min-width: 0; }
+.ai-thumb { position: relative; display: grid; place-items: center; flex: none; width: 50px; height: 50px; background: var(--bg); border-radius: 9px; color: var(--text-tertiary); overflow: hidden; }
+.ai-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ai-product > div:last-child { min-width: 0; }
+.ai-product b { font-size: 14px; font-weight: 550; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ai-product small { margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-status { justify-self: start; padding: 4px 9px; border-radius: 15px; font-size: 12px; color: var(--muted); background: color-mix(in srgb, currentColor 9%, transparent); }
+.ai-status::before { content: ''; display: inline-block; vertical-align: 2px; margin-right: 5px; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.ai-status[data-status="1"] { color: var(--semi-color-warning-active); }
+.ai-status[data-status="2"] { color: var(--semi-color-success-active); }
+.ai-status[data-status="3"] { color: var(--auction-accent); }
+.ai-price strong { font-size: 15px; line-height: 1.65; }
+.ai-count small, .ai-deposit small { display: none; }
+.ai-time { font-size: 12px; color: var(--text-tertiary); line-height: 1.85; }
+.ai-time time { margin-left: 4px; color: var(--muted); }
+.ai-actions .semi-button { padding-inline: 5px; }
+.ai-actions { justify-content: flex-end; flex-wrap: wrap; }
+.ai-sale { grid-column: 1 / -1; margin-left: 62px; color: var(--muted); gap: 16px; flex-wrap: wrap; font-size: 12px; }
+.ai-sale b { color: var(--auction-accent); }
+.ai-empty { display: grid; place-items: center; gap: 14px; padding: 65px 0; color: var(--muted); }
+.ai-dates { display: flex; flex-wrap: wrap; gap: 12px; }
+.ai-dates label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+.ai-dates input { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 7px; border-radius: 6px; font: inherit; }
+@container auction (max-width: 960px) {
+  .ai-metrics { gap: 8px; }
+  .ai-metrics section { padding: 12px; }
+  .ai-metrics strong { font-size: 21px; }
+  .ai-metrics section > span { width: 26px; height: 26px; border-radius: 7px; }
+  .ai-head { display: none; }
+  .ai-row { grid-template-columns: 1.2fr 1fr .8fr 1.6fr; gap: 14px; }
+  .ai-product { grid-column: 1 / 3; }
+  .ai-status { justify-self: end; }
+  .ai-count small, .ai-deposit small { display: block; }
+  .ai-sale { margin: 0; }
+  .ai-actions { grid-column: 4; grid-row: 1; }
+}
+@container auction (max-width: 720px) {
+  .ai-tools { padding: 14px; flex-wrap: wrap; gap: 8px; }
+  .ai-tools .semi-input-wrapper, .ai-tools .semi-select { flex: 1 1 40%; min-width: 0; order: 2; }
+  .ai-tools h1 { flex: 1 0 calc(100% - 166px); font-size: 16px; }
+  .ai-tabs { padding: 0 14px; gap: 18px; }
+  .ai-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 10px; }
+  .ai-row { padding: 14px; grid-template-columns: 1.3fr 1fr .85fr; gap: 12px 6px; }
+  .ai-product { grid-column: 1 / 3; gap: 8px; }
+  .ai-thumb { width: 40px; height: 40px; }
+  .ai-status { padding: 3px 6px; }
+  .ai-time { grid-column: 1 / -1; grid-row: 3; padding-right: 145px; }
+  .ai-actions { grid-row: 3; grid-column: 1 / -1; justify-self: end; }
+
+  .ai-sale { gap: 8px; }
+}
+@container auction (max-width: 370px) {
+  .ai-actions { grid-row: 4; margin: 0; grid-column: 1 / -1; }
+  .ai-time { padding: 0; }
+}

@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react';
-import { Button, Card, Empty, Input, Modal, Space, Table, Tag, Toast, Typography } from '@douyinfe/semi-ui';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Dropdown, Empty, Input, Modal, Select, Spin, Table, Tag, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
-import ListPage from '../framework/ListPage';
+import { ListPager } from '../framework/ListControls';
+import { Boxes, Gavel, Ellipsis, ImageIcon, Plus, RefreshCw, Search, Target, Wallet } from 'lucide-react';
+import './auction-items.css';
 import FormDrawer from '../framework/FormDrawer';
 import ImageUploader from '../components/ImageUploader';
 import RichTextEditor from '../components/RichTextEditor';
 import { descHtmlToEditorHtml, editorHtmlToDescHtml } from '../utils/descHtml';
-import type { ColumnConfig, FormDrawerConfig } from '../framework/types';
+import type { FormDrawerConfig } from '../framework/types';
 import './auction-bids-modal.css';
 import { confirmAction as confirmActionStd, confirmDelete } from '../framework/confirm';
 
-const { Text } = Typography;
+const money = (value?: string | number | null) =>
+  value == null || value === '' ? '—' : '¥' + Number(value).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 
 interface ItemRow {
   itemId: number;
@@ -100,23 +103,6 @@ const STATUS_OPTIONS = [
   { label: '强制结束', value: 6 },
 ];
 
-const statusColor = (status?: number) => {
-  switch (status) {
-    case 2:
-      return 'green';
-    case 3:
-      return 'blue';
-    case 1:
-      return 'orange';
-    case 4:
-    case 5:
-    case 6:
-      return 'grey';
-    default:
-      return 'light-blue';
-  }
-};
-
 /** 拍卖商品管理（商品 → 拍卖 → 拍卖商品）。 */
 export default function AuctionItems() {
   const { t } = useI18n();
@@ -132,18 +118,65 @@ export default function AuctionItems() {
   const [bids, setBids] = useState<BidRow[]>([]);
   const [bidsLoading, setBidsLoading] = useState(false);
 
+  const [keyword, setKeyword] = useState('');
+  const [status, setStatus] = useState<number | string>('');
+  const [sessionId, setSessionId] = useState<number>();
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
+  const [rows, setRows] = useState<ItemRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const bidRequest = useRef(0);
+  const editRequest = useRef(0);
   const reload = () => setReloadKey((key) => key + 1);
+  const filtered = Boolean(keyword || status !== '' || sessionId);
+  const reset = () => {
+    setKeyword('');
+    setStatus('');
+    setSessionId(undefined);
+    setPage(1);
+  };
 
   useEffect(() => {
+    let active = true;
     apiGet<Stats>('/promotion/auction/stats/overview')
-      .then((data) => setStats(data))
-      .catch(() => setStats(null));
-    apiGet<Array<{ sessionId: number; sessionName: string }>>('/promotion/auction/session/list')
-      .then((data) => setSessions(Array.isArray(data) ? data : []))
-      .catch(() => setSessions([]));
+      .then(data => { if (active) setStats(data); })
+      .catch(() => { if (active) setStats(null); });
+    apiGet<typeof sessions>('/promotion/auction/session/list')
+      .then(data => { if (active) setSessions(Array.isArray(data) ? data : []); })
+      .catch(() => { if (active) setSessions([]); });
+    return () => { active = false; };
   }, [reloadKey]);
 
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setFailed(false);
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await apiGet<{ records: ItemRow[]; total: number }>('/promotion/auction/item/list', {
+          page, size, keyword: keyword.trim() || undefined, status: status === '' ? undefined : status, sessionId,
+        });
+        if (!active) return;
+        const last = Math.max(1, Math.ceil(data.total / size));
+        if (page > last) {
+          setPage(last);
+          return;
+        }
+        setRows(data.records);
+        setTotal(data.total);
+      } catch {
+        if (active) setFailed(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, keyword ? 250 : 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [keyword, status, sessionId, page, size, reloadKey]);
+
   const openCreate = () => {
+    editRequest.current++;
     setDrawerMode('create');
     setEditingId(null);
     setDrawerInitial({
@@ -165,6 +198,7 @@ export default function AuctionItems() {
 
   /** 编辑 = 编辑拍品 + 其关联商品资料：经管理端详情接口回读商品字段。 */
   const openEdit = async (row: ItemRow) => {
+    const request = ++editRequest.current;
     setDrawerMode('edit');
     setEditingId(row.itemId);
     let detail: ItemDetail | null = null;
@@ -173,6 +207,7 @@ export default function AuctionItems() {
     } catch {
       detail = null;
     }
+    if (request !== editRequest.current) return;
     if (!detail) {
       Toast.error({ content: t('拍品详情加载失败，请重试') });
       return;
@@ -220,6 +255,12 @@ export default function AuctionItems() {
       Toast.error({ content: t('请填写开始与结束时间') });
       return;
     }
+    const startTime = textToStamp(payload.startText);
+    const endTime = textToStamp(payload.endText);
+    if (!(endTime > startTime)) {
+      Toast.error({ content: t('结束时间必须晚于开始时间') });
+      return;
+    }
     setSaving(true);
     try {
       await apiPost('/promotion/auction/item/save', {
@@ -234,8 +275,8 @@ export default function AuctionItems() {
         startPrice: payload.startPrice,
         reservePrice: payload.reservePrice || undefined,
         buyoutPrice: payload.buyoutPrice || undefined,
-        startTime: textToStamp(String(payload.startText)),
-        endTime: textToStamp(String(payload.endText)),
+        startTime,
+        endTime,
       });
       Toast.success({ content: t('保存成功') });
       setDrawerOpen(false);
@@ -263,16 +304,20 @@ export default function AuctionItems() {
   };
 
   const loadBids = async (row: ItemRow) => {
+    const request = ++bidRequest.current;
+    setBids([]);
     setBidsItem(row);
     setBidsLoading(true);
     try {
       const data = await apiGet<{ records: BidRow[] }>('/promotion/auction/bid/list', { itemId: row.itemId, pageSize: 100 });
+      if (request !== bidRequest.current) return;
       setBids(data?.records || []);
     } catch (error) {
+      if (request !== bidRequest.current) return;
       Toast.error({ content: error instanceof Error ? error.message : t('加载失败') });
       setBids([]);
     } finally {
-      setBidsLoading(false);
+      if (request === bidRequest.current) setBidsLoading(false);
     }
   };
 
@@ -292,51 +337,29 @@ export default function AuctionItems() {
     });
   };
 
-  const columns: ColumnConfig<ItemRow>[] = [
-    {
-      title: t('拍品'),
-      dataIndex: 'title',
-      width: 280,
-      render: (_: string, row: ItemRow) => (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          {row.picThumb ? <img src={row.picThumb} alt="" style={{ width: 40, height: 40, objectFit: 'cover' }} /> : null}
-          <div>
-            <div>{row.title || '-'}</div>
-            <Text type="tertiary" size="small">
-              {row.productName || ''}
-            </Text>
-          </div>
-        </div>
-      ),
-    },
-    { title: t('起拍价'), dataIndex: 'startPrice', width: 100, render: (v: any) => `¥${v ?? '-'}` },
-    { title: t('当前价'), dataIndex: 'currentPrice', width: 100, render: (v: any) => `¥${v ?? '-'}` },
-    { title: t('保证金'), dataIndex: 'depositAmount', width: 100, render: (v: any) => `¥${v ?? '-'}` },
-    { title: t('出价数'), dataIndex: 'bidCount', width: 80 },
-    { title: t('开始'), dataIndex: 'startTimeText', width: 160 },
-    { title: t('结束'), dataIndex: 'endTimeText', width: 160 },
-    {
-      title: t('状态'),
-      dataIndex: 'statusName',
-      width: 100,
-      render: (v: string, row: ItemRow) => <Tag color={statusColor(row.status) as any}>{v ? t(v) : '-'}</Tag>,
-    },
-    {
-      title: t('成交'),
-      dataIndex: 'finalPrice',
-      width: 170,
-      render: (v: any, row: ItemRow) =>
-        row.status === 3 ? (
-          <span>
-            ¥{v ?? '-'}
-            {row.winnerMaskedName ? <Text type="tertiary" size="small"> · {row.winnerMaskedName}</Text> : null}
-            {row.orderId ? <Text type="tertiary" size="small"> · #{row.orderId}</Text> : null}
-          </span>
-        ) : (
-          '-'
-        ),
-    },
-  ];
+  const actions = (row: ItemRow) => {
+    const editable = row.status === 0 || row.status === 1;
+    const canEnd = row.status === 1 || row.status === 2;
+    const run = (action: 'cancel' | 'forceEnd' | 'del', message: string) =>
+      confirmAction(message, async () => { await apiPost('/promotion/auction/item/' + action, { itemId: row.itemId }); });
+    return (
+      <div className="ai-actions">
+        {editable && <Button theme="borderless" size="small" onClick={() => openEdit(row)}>{t('编辑')}</Button>}
+        <Button theme="borderless" size="small" onClick={() => loadBids(row)}>{t('出价记录')}</Button>
+        {(editable || canEnd) && (
+          <Dropdown trigger="click" position="bottomRight" render={
+            <Dropdown.Menu>
+              {editable && <Dropdown.Item onClick={() => run('cancel', t('确认撤拍吗？已冻结的保证金将全额解冻。'))}>{t('撤拍')}</Dropdown.Item>}
+              {canEnd && <Dropdown.Item onClick={() => run('forceEnd', t('确认强制结束吗？将立即解冻全部保证金且不生成订单。'))}>{t('强制结束')}</Dropdown.Item>}
+              {editable && <Dropdown.Item type="danger" onClick={() => run('del', t('确认删除该拍品吗？'))}>{t('删除')}</Dropdown.Item>}
+            </Dropdown.Menu>
+          }>
+            <Button theme="borderless" type="tertiary" size="small" aria-label={t('更多操作')} icon={<Ellipsis size={17} />} />
+          </Dropdown>
+        )}
+      </div>
+    );
+  };
 
   const drawerConfig: FormDrawerConfig = {
     createApi: '/promotion/auction/item/save',
@@ -408,20 +431,15 @@ export default function AuctionItems() {
             label: t('竞拍时间'),
             type: 'custom',
             render: ({ formApi, values }) => (
-              <Space>
-                <Input
-                  style={{ width: 190 }}
-                  placeholder="YYYY-MM-DD HH:mm:ss"
-                  value={values.startText || ''}
-                  onChange={(v) => formApi?.setValue('startText', v)}
-                />
-                <Input
-                  style={{ width: 190 }}
-                  placeholder="YYYY-MM-DD HH:mm:ss"
-                  value={values.endText || ''}
-                  onChange={(v) => formApi?.setValue('endText', v)}
-                />
-              </Space>
+              <div className="ai-dates">
+                {['startText', 'endText'].map((field, index) => (
+                  <label key={field}>
+                    {index ? t('结束时间') : t('开始时间')}
+                    <input type="datetime-local" step="1" value={(values[field] || '').replace(' ', 'T')}
+                      onChange={event => formApi?.setValue(field, event.target.value.replace('T', ' '))} />
+                  </label>
+                ))}
+              </div>
             ),
           },
         ],
@@ -441,97 +459,93 @@ export default function AuctionItems() {
   }, null);
 
   return (
-    <div>
-      {stats ? (
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+    <div className="auction-items">
+      {stats && (
+        <div className="ai-metrics">
           {[
-            [t('拍品总数'), String(stats.totalItems)],
-            [t('竞价中'), String(stats.runningItems)],
-            [t('成交率'), `${stats.dealRate}%`],
-            [t('平均溢价'), `${stats.avgPremiumRate}%`],
-            [t('总出价数'), String(stats.totalBids)],
-            [t('冻结保证金'), `¥${stats.frozenDepositTotal}`],
-            [t('累计扣罚'), `¥${stats.penaltyTotal}`],
-          ].map(([label, value]) => (
-            <Card key={label} style={{ minWidth: 130 }} bodyStyle={{ padding: '10px 14px' }}>
-              <Text type="tertiary" size="small">
-                {label}
-              </Text>
-              <div style={{ fontSize: 18, fontWeight: 600 }}>{value}</div>
-            </Card>
+            { icon: Boxes, label: t('拍品总数'), value: stats.totalItems, note: t('已成交') + ' ' + stats.soldItems + '  ·  ' + t('流拍') + ' ' + stats.unsoldItems },
+            { icon: Gavel, label: t('竞价中'), value: stats.runningItems, note: t('总出价数') + ' ' + stats.totalBids },
+            { icon: Target, label: t('成交率'), value: stats.dealRate + '%', note: t('平均溢价') + ' ' + stats.avgPremiumRate + '%' },
+            { icon: Wallet, label: t('冻结保证金'), value: money(stats.frozenDepositTotal), note: t('累计扣罚') + ' ' + money(stats.penaltyTotal) },
+          ].map(({ icon: Icon, label, value, note }) => (
+            <section key={label}>
+              <span><Icon size={19} /></span>
+              <div>{label}</div><strong>{value}</strong><small>{note}</small>
+            </section>
           ))}
         </div>
-      ) : null}
-
-      <ListPage<ItemRow>
-        key={reloadKey}
-        api="/promotion/auction/item/list"
-        rowKey="itemId"
-        pageSize={10}
-        actionWidth={300}
-        filters={[
-          { field: 'keyword', label: t('拍品标题'), type: 'input', placeholder: t('输入拍品标题'), width: 220 },
-          { field: 'status', label: t('状态'), type: 'select', options: STATUS_OPTIONS, width: 140 },
-        ]}
-        columns={columns}
-        rowActions={(row) => (
-          <Space spacing={2}>
-            {(row.status === 0 || row.status === 1) && (
-              <Button theme="borderless" size="small" onClick={() => openEdit(row)}>
-                {t('编辑')}
-              </Button>
+      )}
+      <section className="ai-board">
+        <div className="ai-tools">
+          <h1>{t('拍卖商品')}</h1>
+          <Input prefix={<Search size={16} />} placeholder={t('搜索拍品标题')} aria-label={t('拍品标题')}
+            value={keyword} showClear onChange={v => { setKeyword(v); setPage(1); }} />
+          <Select placeholder={t('全部场次')} aria-label={t('所属场次')} value={sessionId} showClear filter
+            optionList={sessions.map(s => ({ label: s.sessionName, value: s.sessionId }))}
+            onChange={v => { setSessionId(v ? Number(v) : undefined); setPage(1); }} />
+          <Button aria-label={t('刷新')} title={t('刷新')} type="tertiary" theme="borderless"
+            icon={<RefreshCw size={16} />} onClick={reload} />
+          <Button theme="solid" icon={<Plus size={16} />} onClick={openCreate}>{t('新建拍品')}</Button>
+        </div>
+        <div className="ai-tabs" role="group" aria-label={t('状态')}>
+          {STATUS_OPTIONS.map(option => (
+            <button type="button" key={option.value} aria-pressed={status === option.value}
+              onClick={() => { setStatus(option.value); setPage(1); }}>
+              {option.value === '' ? t('全部') : t(option.label)}
+            </button>
+          ))}
+          {filtered && <button className="ai-reset" onClick={reset}>{t('重置筛选')}</button>}
+        </div>
+        <Spin spinning={loading}>
+          <div className="ai-list" aria-busy={loading}>
+            <div className="ai-grid ai-head">
+              {['拍品信息', '状态', '当前价 / 起拍价', '保证金', '出价数', '竞拍时间', '操作'].map(label => <span key={label}>{t(label)}</span>)}
+            </div>
+            {!failed && rows.map(row => (
+              <article key={row.itemId} className="ai-grid ai-row">
+                <div className="ai-product">
+                  <div className="ai-thumb">
+                    <ImageIcon size={19} />
+                    {row.picThumb && <img key={row.picThumb} loading="lazy" src={row.picThumb} alt="" onError={e => { e.currentTarget.hidden = true; }} />}
+                  </div>
+                  <div>
+                    <b title={row.title}>{row.title || '—'}</b>
+                    <small title={row.productName}>#{row.itemId}{row.productName && row.productName !== row.title ? ' · ' + row.productName : ''}</small>
+                  </div>
+                </div>
+                <span className="ai-status" data-status={row.status}>{t(row.statusName || STATUS_OPTIONS.find(o => o.value === row.status)?.label || '—')}</span>
+                <div className="ai-price">
+                  <strong>{money(row.currentPrice)}</strong>
+                  <small>{t('起拍')} {money(row.startPrice)}</small>
+                </div>
+                <div className="ai-deposit"><small>{t('保证金')}</small>{money(row.depositAmount)}</div>
+                <div className="ai-count"><small>{t('出价数')}</small>{row.bidCount ?? 0}</div>
+                <div className="ai-time">
+                  <div>{t('始')} <time>{row.startTimeText || stampToText(row.startTime) || '—'}</time></div>
+                  <div>{t('止')} <time>{row.endTimeText || stampToText(row.endTime) || '—'}</time></div>
+                </div>
+                {actions(row)}
+                {row.status === 3 && (
+                  <div className="ai-sale">
+                    <span>{t('成交价')} <b>{money(row.finalPrice)}</b></span>
+                    {row.winnerMaskedName && <span>{t('竞得人')} {row.winnerMaskedName}</span>}
+                    {row.orderId && <span>{t('订单')} #{row.orderId}</span>}
+                  </div>
+                )}
+              </article>
+            ))}
+            {!loading && (failed || !rows.length) && (
+              <div className="ai-empty">
+                <Gavel size={32} />
+                {failed ? t('拍品加载失败') : filtered ? t('没有匹配的拍品') : t('暂无拍品')}
+                {failed ? <Button onClick={reload}>{t('重试')}</Button> : filtered && <Button onClick={reset}>{t('重置筛选')}</Button>}
+              </div>
             )}
-            <Button theme="borderless" size="small" onClick={() => void loadBids(row)}>
-              {t('出价记录')}
-            </Button>
-            {(row.status === 0 || row.status === 1) && (
-              <Button
-                theme="borderless"
-                size="small"
-                onClick={() =>
-                  confirmAction(t('确认撤拍吗？已冻结的保证金将全额解冻。'), () =>
-                    apiPost('/promotion/auction/item/cancel', { itemId: row.itemId }).then(() => undefined),
-                  )
-                }
-              >
-                {t('撤拍')}
-              </Button>
-            )}
-            {(row.status === 1 || row.status === 2) && (
-              <Button
-                theme="borderless"
-                size="small"
-                onClick={() =>
-                  confirmAction(t('确认强制结束吗？将立即解冻全部保证金且不生成订单。'), () =>
-                    apiPost('/promotion/auction/item/forceEnd', { itemId: row.itemId }).then(() => undefined),
-                  )
-                }
-              >
-                {t('强制结束')}
-              </Button>
-            )}
-            {(row.status === 0 || row.status === 1) && (
-              <Button
-                theme="borderless"
-                type="danger"
-                size="small"
-                onClick={() =>
-                  confirmAction(t('确认删除该拍品吗？'), () =>
-                    apiPost('/promotion/auction/item/del', { itemId: row.itemId }).then(() => undefined),
-                  )
-                }
-              >
-                {t('删除')}
-              </Button>
-            )}
-          </Space>
-        )}
-        toolbarExtra={
-          <Button theme="solid" type="primary" onClick={openCreate}>
-            {t('新建拍品')}
-          </Button>
-        }
-      />
+          </div>
+        </Spin>
+        {!failed && <ListPager page={page} pageSize={size} total={total} onChange={setPage}
+          onSizeChange={value => { setSize(value); setPage(1); }} />}
+      </section>
 
       <FormDrawer
         visible={drawerOpen}
@@ -555,6 +569,7 @@ export default function AuctionItems() {
         visible={!!bidsItem}
         onCancel={() => setBidsItem(null)}
         footer={null}
+        style={{ maxWidth: 'calc(100vw - 24px)' }}
         width={760}
       >
         <div className="auction-bids-modal">
@@ -573,6 +588,7 @@ export default function AuctionItems() {
             </div>
           ) : null}
           <Table
+            scroll={{ x: 690 }}
             loading={bidsLoading}
             rowKey="bidId"
             pagination={false}
