@@ -1755,6 +1755,13 @@
   display: block;
 }
 
+.pg-login-card:not(.pg-register-card) .login-card__logo img {
+  height: clamp(40px, 5vw, 56px);
+  max-width: min(36vw, 200px);
+  object-fit: contain;
+  object-position: left center;
+}
+
 .login-card__logo-text {
   font-size: 24px;
   font-weight: 700;

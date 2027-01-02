@@ -148,6 +148,7 @@ export default function LoginClient({
   const legacyShowWelcome = readFlag(decorate?.showWelcome, true);
 
   const channels = memberChannels(channelConfig);
+  const wechatEnabled = Boolean(channelConfig && 'openWechatOauth' in channelConfig && Number(channelConfig.openWechatOauth) === 1);
   const [chosenTab, setTab] = useState<'normal' | 'mobile'>('normal');
   const tab = channels.sms ? chosenTab : 'normal';
   const [username, setUsername] = useState('');
@@ -465,7 +466,7 @@ export default function LoginClient({
                 <h2 className="login-card__title login-card__title--center">{t('双因素验证')}</h2>
                 <TwoFactorChallenge ticket={twoFactorTicket} onSuccess={() => redirectAfterLogin()} />
               </div>
-            ) : wechatMode ? (
+            ) : wechatEnabled && wechatMode ? (
               <div className="login-card__wechat-panel">
                 <h2 className="login-card__title login-card__title--center">{t('请使用微信扫码安全登录')}</h2>
                 {wechatQr && !wechatExpired ? (
@@ -606,9 +607,11 @@ export default function LoginClient({
 
                 <div className="login-card__foot">
                   <div className="login-card__social">
-                    <button className="login-card__wechat" type="button" onClick={() => void openWechat()} title={t('微信扫码登录')}>
-                      <img src="/assets/images/user/login/ico_wx.png" width={22} height={22} alt={t('微信扫码登录')} />
-                    </button>
+                    {wechatEnabled ? (
+                      <button className="login-card__wechat" type="button" onClick={() => void openWechat()} title={t('微信扫码登录')}>
+                        <img src="/assets/images/user/login/ico_wx.png" width={22} height={22} alt={t('微信扫码登录')} />
+                      </button>
+                    ) : null}
                     <OauthButtons switches={oauthSwitches} onStart={startOauth} />
                     {federationSso.available ? (
                       <FederationLoginButton
