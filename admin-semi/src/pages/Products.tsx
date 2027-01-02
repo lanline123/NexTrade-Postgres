@@ -12,14 +12,15 @@ import {
   Space,
   Spin,
   Switch,
-  Table,
+  Checkbox,
+  Select,
   Tag,
   Toast,
   Typography,
 } from '@douyinfe/semi-ui';
-import { IconChevronDown, IconEdit, IconImage, IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
+import { IconMore, IconEdit, IconBox, IconGridView, IconList, IconPlus, IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, isDemo } from '../api';
-import { actionColumnPosition, FilterChip, ListPager, SelectionBar, StatusBadge, StatusFilter, useListWidth, type StatusTone } from '../framework/ListControls';
+import { FilterChip, ListPager, SelectionBar, StatusBadge, StatusFilter, useListWidth, type StatusTone } from '../framework/ListControls';
 import EmptyState from '../framework/EmptyState';
 import { confirmAction, confirmDelete } from '../framework/confirm';
 import { formatListAmount } from '../framework/valueFormat';
@@ -30,6 +31,8 @@ import type { PageResult, ProductRow } from '../types';
 import ProductFormDrawer from '../components/ProductFormDrawer';
 import { productTypeLabels } from '../components/ProductTypeSelector';
 import ProductTranslateModal from '../components/ProductTranslateModal';
+
+import './Products.css';
 
 const { Text } = Typography;
 
@@ -228,6 +231,10 @@ export default function Products() {
   const { ref: resultsRef, width: resultsWidth } = useListWidth();
   const [rows, setRows] = useState<ProductRow[]>(isDemo() ? mockProductPage.records : []);
   const [total, setTotal] = useState(isDemo() ? mockProductPage.total : 0);
+  const [categoryId, setCategoryId] = useState<number>();
+  const [brandId, setBrandId] = useState<number>();
+  const [grid, setGrid] = useState(false);
+  const compact = resultsWidth > 0 && resultsWidth < 860;
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const [appliedKeyword, setAppliedKeyword] = useState('');
@@ -301,6 +308,8 @@ export default function Products() {
       const term = appliedKeyword.toLowerCase();
       const matching = mockProductPage.records.filter(row => {
         if (urlProductIds.length && !urlProductIds.includes(row.productId)) return false;
+        if (categoryId && row.categoryId !== categoryId) return false;
+        if (brandId && row.brandId !== brandId) return false;
         if (term && ![row.productName, row.productSn].some(value => value?.toLowerCase().includes(term))) return false;
         if (status === 'recycle') return false;
         if (status.startsWith('check:')) return row.checkStatus === Number(status.slice(6));
@@ -316,6 +325,7 @@ export default function Products() {
     apiGet<PageResult<ProductRow>>('/product/product/list', {
       page,
       pageSize,
+      categoryId, brandId,
       keyword: appliedKeyword || undefined,
       // 页签映射（对齐旧版 onTabChange）：
       // check:N → checkStatus=N；recycle → isDelete=1；其余 → productStatus
@@ -345,11 +355,11 @@ export default function Products() {
     return () => {
       alive = false;
     };
-  }, [page, pageSize, appliedKeyword, status, reloadKey, urlProductIds]);
+  }, [page, pageSize, appliedKeyword, categoryId, brandId, status, reloadKey, urlProductIds]);
 
   useEffect(() => {
     setSelectedIds([]);
-  }, [page, pageSize, appliedKeyword, status, reloadKey, urlProductIds]);
+  }, [page, pageSize, appliedKeyword, categoryId, brandId, status, reloadKey, urlProductIds]);
 
   const clearRelated = () => {
     const url = new URL(window.location.href);
@@ -362,9 +372,21 @@ export default function Products() {
   const reset = () => {
     setKeyword('');
     setAppliedKeyword('');
+    setCategoryId(undefined);
+    setBrandId(undefined);
     setStatus('');
     clearRelated();
   };
+
+  useEffect(() => {
+    const term = keyword.trim();
+    if (term === appliedKeyword) return;
+    const timer = window.setTimeout(() => {
+      setAppliedKeyword(term);
+      setPage(1);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [keyword, appliedKeyword]);
 
   const search = () => {
     setAppliedKeyword(keyword.trim());
@@ -502,48 +524,49 @@ export default function Products() {
     }
   };
 
+  const openEditor = (id?: number) => {
+    setEditingId(id);
+    setModalOpen(true);
+  };
+  const filtered = Boolean(appliedKeyword || categoryId || brandId || urlProductIds.length || status);
+  const auditStates: Record<number, { color: StatusTone; text: string }> = {
+    0: { color: 'warning', text: t('待审核') },
+    1: { color: 'positive', text: t('已通过') },
+    2: { color: 'danger', text: t('未通过') },
+  };
+
   return (
     <>
       <Card className="table-card framework-list products-list">
-        <StatusFilter label={t('商品状态')} value={status} options={statusOptions}
-          onChange={(next) => { setStatus(next); setPage(1); }} />
-        <div className="table-toolbar">
-          <div className="framework-query">
-            <span className="framework-filter">
-              <Input showClear aria-label={t('搜索商品名称 / 编号')} placeholder={t('搜索商品名称 / 编号')}
-                value={keyword} onChange={setKeyword} onEnterPress={search}
-                onClear={() => { setAppliedKeyword(''); setPage(1); }} style={{ width: 280 }} />
-            </span>
-            <Button theme="solid" icon={<IconSearch />} onClick={search}>{t('查询')}</Button>
-            <Button type="tertiary" theme="borderless" onClick={reset}>{t('重置')}</Button>
-          </div>
-          <Space wrap className="framework-tools">
-            <Button theme="outline" type="tertiary" loading={loading} icon={<IconRefresh />}
-              onClick={() => setReloadKey((key) => key + 1)}>{t('刷新')}</Button>
-            <Button
-              theme="solid"
-              type="primary"
-              icon={<IconPlus />}
-              onClick={() => {
-                setEditingId(undefined);
-                setModalOpen(true);
-              }}
-            >
-              {t('新增商品')}
-            </Button>
-          </Space>
+        <div className="catalog-top">
+          <StatusFilter label={t('商品状态')} value={status}
+            options={statusOptions.map(item => item.value === status && !loading && !loadError ? { ...item, count: total } : item)}
+            onChange={(next) => { setStatus(next); setPage(1); }} />
+          <Button theme="solid" icon={<IconPlus />} onClick={() => openEditor()}>{t('新增商品')}</Button>
         </div>
-
-        {(urlProductIds.length > 0 || appliedKeyword) && (
-          <div className="framework-active-filters">
-            {urlProductIds.length > 0 && <FilterChip onRemove={clearRelated}>
-              {t('相关商品') + ' · ' + urlProductIds.length}
-            </FilterChip>}
-            {appliedKeyword && <FilterChip onRemove={() => { setKeyword(''); setAppliedKeyword(''); setPage(1); }}>
-              {t('关键词') + ' · ' + appliedKeyword}
-            </FilterChip>}
+        <div className="catalog-tools">
+          <Input showClear prefix={<IconSearch />} aria-label={t('搜索商品名称 / 编号')} placeholder={t('搜索商品名称 / 编号')}
+            value={keyword} onChange={setKeyword} onEnterPress={search}
+            onClear={() => { setKeyword(''); setAppliedKeyword(''); setPage(1); }} />
+          <Select filter showClear aria-label={t('商品分类')} placeholder={t('全部分类')} value={categoryId}
+            optionList={categories.map(({ id, name }) => ({ value: id, label: name }))}
+            onChange={id => { setCategoryId(Number(id) || undefined); setPage(1); }} />
+          <Select filter showClear aria-label={t('商品品牌')} placeholder={t('全部品牌')} value={brandId}
+            optionList={brands.map(({ id, name }) => ({ value: id, label: name }))}
+            onChange={id => { setBrandId(Number(id) || undefined); setPage(1); }} />
+          {(filtered || keyword) && <Button theme="borderless" type="tertiary" onClick={reset}>{t('重置')}</Button>}
+          <div className="catalog-display">
+            <Button theme="borderless" type="tertiary" title={t('刷新')} aria-label={t('刷新')} loading={loading}
+              icon={<IconRefresh />} onClick={() => setReloadKey(key => key + 1)} />
+            {!compact && <div className="catalog-views">
+              <button type="button" aria-pressed={!grid} title={t('列表视图')} aria-label={t('列表视图')} onClick={() => setGrid(false)}><IconList /></button>
+              <button type="button" aria-pressed={grid} title={t('卡片视图')} aria-label={t('卡片视图')} onClick={() => setGrid(true)}><IconGridView /></button>
+            </div>}
           </div>
-        )}
+        </div>
+        {urlProductIds.length > 0 && <div className="framework-active-filters">
+          <FilterChip onRemove={clearRelated}>{t('相关商品') + ' · ' + urlProductIds.length}</FilterChip>
+        </div>}
         <SelectionBar count={selectedIds.length} onClear={() => setSelectedIds([])}>
           <Space spacing={4} wrap>
             <Popconfirm title={t('您确认要批量上架吗？')} onConfirm={() => batchSubmit('up')}>
@@ -575,172 +598,121 @@ export default function Products() {
           </Space>
         </SelectionBar>
         <div className="framework-results" ref={resultsRef} aria-busy={loading}>
-          <Table
-            loading={loading && rows.length > 0}
-            scroll={{ x: 1180 }}
-            empty={loading ? <LoadingSkeleton /> : loadError ? (
-              <EmptyState variant="error" description={loadError} onAction={() => setReloadKey(key => key + 1)} />
-            ) : appliedKeyword || urlProductIds.length || status ? (
-              <EmptyState variant="filtered" onAction={reset} />
-            ) : <EmptyState />}
-            dataSource={rows}
-            rowKey="productId"
-            rowSelection={{
-              selectedRowKeys: selectedIds,
-              onChange: (keys) => setSelectedIds((keys || []).map((key) => Number(key))),
-            }}
-            pagination={false}
-            columns={[
-              {
-                title: t('商品'),
-                dataIndex: 'productName',
-                render: (value: string, record: ProductRow) => (
-                  <div className="product-cell">
-                    {record.picThumb ? (
-                      <Avatar shape="square" src={record.picThumb} size="small" />
-                    ) : (
-                      <div className="product-thumb"><IconImage /></div>
-                    )}
-                    <div>
-                      <div className="product-name" title={value}>{value}</div>
-                      {record.productType != null && productTypeLabels[record.productType] && (
-                        <Tag size="small" color={record.isDish ? 'green' : record.productType === 1 ? 'grey' : 'blue'} style={{ marginRight: 6 }}>
-                          {t(productTypeLabels[record.isDish ? 9 : record.productType])}
-                        </Tag>
-                      )}
-                      <Text type="tertiary" size="small">
-                        {record.productSn || '-'}
-                      </Text>
-                    </div>
-                  </div>
-                ),
-              },
-              {
-                title: t('销售价'),
-                dataIndex: 'productPrice',
-                width: 140,
-                render: (value: string) => <span className="money">{formatListAmount(value)}</span>,
-              },
-              {
-                title: t('库存'),
-                dataIndex: 'productStock',
-                width: 110,
-                render: (value: number, record: ProductRow) => record.productType === 3 ? (
-                  <Text>{value}</Text>
-                ) : (
-                  <StockPopover
-                    productId={record.productId}
-                    stock={Number(value || 0)}
-                    onSaved={() => setReloadKey((key) => key + 1)}
-                  />
-                ),
-              },
-              {
-                title: t('上架状态'),
-                dataIndex: 'productStatus',
-                width: 110,
-                render: (value: number) =>
-                  <StatusBadge tone={value === 1 ? 'positive' : 'neutral'}>{t(value === 1 ? '在售' : '下架')}</StatusBadge>,
-              },
-              {
-                title: t('允许销售'),
-                dataIndex: 'saleStatus',
-                width: 100,
-                render: (_: unknown, record: ProductRow) => {
+          {!rows.length ? loading ? <LoadingSkeleton /> : loadError ? (
+            <EmptyState variant="error" description={loadError} onAction={() => setReloadKey(key => key + 1)} />
+          ) : filtered ? <EmptyState variant="filtered" onAction={reset} /> : <EmptyState /> : (
+            <Spin spinning={loading}>
+              <table className="catalog-table" data-grid={grid || compact} aria-label={t('商品列表')}>
+                <thead><tr>
+                  <th><Checkbox aria-label={t('全选本页')} checked={selectedIds.length === rows.length}
+                    indeterminate={selectedIds.length > 0 && selectedIds.length < rows.length}
+                    onChange={e => setSelectedIds(e.target.checked ? rows.map(row => row.productId) : [])} />
+                    {(grid || compact) && <span className="catalog-select-label">{t('全选本页')}</span>}
+                  </th>
+                  <th>{t('商品')}</th><th>{t('销售价')}</th><th>{t('库存')}</th>
+                  <th>{t('上架状态')} / {t('审核')}</th><th>{t('允许销售')}</th>
+                  <th>{t('排序')}</th><th>{t('操作')}</th>
+                </tr></thead>
+                <tbody>{rows.map(record => {
+                  const selected = selectedIds.includes(record.productId);
                   const onSale = Number(record.saleStatus ?? 1) === 1;
+                  const audit = auditStates[record.checkStatus] || auditStates[0];
+                  const type = productTypeLabels[record.isDish ? 9 : record.productType ?? -1];
                   return (
-                    <Popconfirm
-                      title={onSale ? t('确定将所选商品设为禁售状态吗?') : t('确定将所选商品设为可售状态吗?')}
-                      onConfirm={() => changeSaleStatus(record, onSale ? 0 : 1)}
-                    >
-                      <Switch
-                        size="small"
-                        aria-label={t('允许销售') + ' · ' + record.productName}
-                        checked={onSale}
-                        loading={salePendingId === record.productId}
-                      />
-                    </Popconfirm>
+                    <tr key={record.productId} data-selected={selected}>
+                      <td><Checkbox aria-label={record.productName} checked={selected}
+                        onChange={e => setSelectedIds(ids => e.target.checked ? [...ids, record.productId] : ids.filter(id => id !== record.productId))} /></td>
+                      <td>
+                        <div className="product-cell">
+                          {record.picThumb ? <Avatar shape="square" src={record.picThumb} style={{ width: 48, height: 48 }} /> :
+                            <div className="product-thumb"><IconBox size="large" /></div>}
+                          <div>
+                            <button className="product-name" type="button" title={record.productName}
+                              onClick={() => openEditor(record.productId)}>{record.productName}</button>
+                            <div className="catalog-meta">
+                              {type && <Tag size="small" color="grey">{t(type)}</Tag>}
+                              <span title={record.productSn}>{record.productSn || '—'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td data-label={t('销售价')}><span className="money">{formatListAmount(record.productPrice)}</span></td>
+                      <td data-label={t('库存')} data-empty={record.productStock === 0}>
+                        {record.productType === 3 ? record.productStock : <StockPopover productId={record.productId}
+                          stock={Number(record.productStock || 0)} onSaved={() => setReloadKey(key => key + 1)} />}
+                      </td>
+                      <td><div className="catalog-state">
+                        <StatusBadge tone={record.productStatus === 1 ? 'positive' : 'neutral'}>
+                          {t(record.productStatus === 1 ? '在售' : '下架')}
+                        </StatusBadge>
+                        <span data-audit={audit.color}>{audit.text}</span>
+                      </div></td>
+                      <td data-label={t('允许销售')}>
+                        <Popconfirm
+                          title={onSale ? t('确定将所选商品设为禁售状态吗?') : t('确定将所选商品设为可售状态吗?')}
+                          onConfirm={() => changeSaleStatus(record, onSale ? 0 : 1)}
+                        >
+                          <Switch
+                            size="small"
+                            aria-label={t('允许销售') + ' · ' + record.productName}
+                            checked={onSale}
+                            loading={salePendingId === record.productId}
+                          />
+                        </Popconfirm>
+                      </td>
+                      <td data-label={t('排序')}>
+                        <InputNumber
+                          size="small"
+                          style={{ width: 60 }}
+                          precision={0}
+                          disabled={isDemo()}
+                          aria-label={t('排序') + ' · ' + record.productName}
+                          defaultValue={Number(record.sortOrder || 0)}
+                          onBlur={(event) => {
+                            const next = Number((event.target as HTMLInputElement)?.value || 0);
+                            if (next !== Number(record.sortOrder || 0)) updateSort(record, next);
+                          }}
+                        />
+                      </td>
+                      <td>
+                        <Space spacing={4}>
+                          <Button
+                            theme="borderless"
+                            size="small"
+                            onClick={() => openEditor(record.productId)}
+                          >
+                            {t('编辑')}
+                          </Button>
+                          <Button theme="borderless" size="small" loading={changingStatus.includes(record.productId)} onClick={() => toggleStatus(record)}>
+                            {Number(record.productStatus) === 1 ? t('下架') : t('上架')}
+                          </Button>
+                          <Dropdown trigger="click" position="bottomRight" menu={[
+                            { node: 'item', name: t('复制'), onClick: () => copyProduct(record) },
+                            { node: 'item', name: t('翻译'), onClick: () => setTranslateTarget(record.productId) },
+                            { node: 'divider' },
+                            { node: 'item', name: status === 'recycle' ? t('还原') : t('移入回收站'),
+                              onClick: () => confirmAction({
+                                title: status === 'recycle' ? t('确定将该商品还原吗？') : t('确定把该商品移入回收站吗？'),
+                                content: record.productName,
+                                danger: status !== 'recycle',
+                                onOk: () => submitRowBatch(status === 'recycle' ? 'restore' : 'recycle', record),
+                              }) },
+                            { node: 'item', name: t('删除'), type: 'danger',
+                              onClick: () => confirmDelete({
+                                title: t('确定删除该商品？'), content: record.productName,
+                                okText: t('删除'), onOk: () => remove(record),
+                              }) },
+                          ]}>
+                            <Button theme="borderless" type="tertiary" size="small" aria-label={t('更多') + ' · ' + record.productName} icon={<IconMore />} />
+                          </Dropdown>
+                        </Space>
+                      </td>
+                    </tr>
                   );
-                },
-              },
-              {
-                title: t('审核'),
-                dataIndex: 'checkStatus',
-                width: 112,
-                render: (value: number) => {
-                  const map: Record<number, { color: StatusTone; text: string }> = {
-                    0: { color: 'warning', text: t('待审核') },
-                    1: { color: 'positive', text: t('已通过') },
-                    2: { color: 'danger', text: t('未通过') },
-                  };
-                  const item = map[value] || map[0];
-                  return <StatusBadge tone={item.color}>{item.text}</StatusBadge>;
-                },
-              },
-              {
-                title: t('排序'),
-                dataIndex: 'sortOrder',
-                width: 90,
-                render: (value: number, record: ProductRow) => (
-                  <InputNumber
-                    size="small"
-                    style={{ width: 70 }}
-                    precision={0}
-                    disabled={isDemo()}
-                    aria-label={t('排序') + ' · ' + record.productName}
-                    defaultValue={Number(value || 0)}
-                    onBlur={(event) => {
-                      const next = Number((event.target as HTMLInputElement)?.value || 0);
-                      if (next !== Number(value || 0)) updateSort(record, next);
-                    }}
-                  />
-                ),
-              },
-              {
-                title: t('操作'),
-                width: 218,
-                fixed: actionColumnPosition(resultsWidth, 218),
-                render: (_: unknown, record: ProductRow) => (
-                  <Space spacing={4}>
-                    <Button
-                      theme="borderless"
-                      size="small"
-                      onClick={() => {
-                        setEditingId(record.productId);
-                        setModalOpen(true);
-                      }}
-                    >
-                      {t('编辑')}
-                    </Button>
-                    <Button theme="borderless" size="small" loading={changingStatus.includes(record.productId)} onClick={() => toggleStatus(record)}>
-                      {Number(record.productStatus) === 1 ? t('下架') : t('上架')}
-                    </Button>
-                    <Dropdown trigger="click" position="bottomRight" menu={[
-                      { node: 'item', name: t('复制'), onClick: () => copyProduct(record) },
-                      { node: 'item', name: t('翻译'), onClick: () => setTranslateTarget(record.productId) },
-                      { node: 'divider' },
-                      { node: 'item', name: status === 'recycle' ? t('还原') : t('移入回收站'),
-                        onClick: () => confirmAction({
-                          title: status === 'recycle' ? t('确定将该商品还原吗？') : t('确定把该商品移入回收站吗？'),
-                          content: record.productName,
-                          danger: status !== 'recycle',
-                          onOk: () => submitRowBatch(status === 'recycle' ? 'restore' : 'recycle', record),
-                        }) },
-                      { node: 'item', name: t('删除'), type: 'danger',
-                        onClick: () => confirmDelete({
-                          title: t('确定删除该商品？'), content: record.productName,
-                          okText: t('删除'), onOk: () => remove(record),
-                        }) },
-                    ]}>
-                      <Button theme="borderless" size="small" iconPosition="right" icon={<IconChevronDown size="small" />}>
-                        {t('更多')}
-                      </Button>
-                    </Dropdown>
-                  </Space>
-                ),
-              },
-            ]}
-          />
+                })}</tbody>
+              </table>
+            </Spin>
+          )}
           <ListPager page={page} pageSize={pageSize} total={total} onChange={setPage}
             onSizeChange={size => { setPageSize(size); setPage(1); }} />
         </div>

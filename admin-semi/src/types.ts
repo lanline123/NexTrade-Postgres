@@ -71,6 +71,7 @@ export interface DashboardData {
 }
 
 export interface ProductRow {
+  sortOrder?: number;
   isDish?: boolean;
   productId: number;
   productType?: number | null;
