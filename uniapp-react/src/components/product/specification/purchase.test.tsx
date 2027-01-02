@@ -99,7 +99,7 @@ it("切换规格等待报价时保留同一个数量控件，报价返回后再�
     fireEvent.click(plus);
     let finish!: () => void;
     vi.mocked(getProductSkuDetail).mockImplementationOnce(() => new Promise(resolve => {
-        finish = () => resolve({ price: 2, stock: 1 } as Awaited<ReturnType<typeof getProductSkuDetail>>);
+        finish = () => resolve({ price: "2", stock: 1, originPrice: null, promotion: [] });
     }));
     fireEvent.click(screen.getByText("红"));
     expect(screen.getByText("+")).toBe(plus);
