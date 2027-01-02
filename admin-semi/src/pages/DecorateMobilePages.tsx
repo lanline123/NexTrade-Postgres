@@ -7,8 +7,6 @@ import {
   Row,
   Col,
   Button,
-  Tabs,
-  TabPane,
   Input,
   InputNumber,
   Tag,
@@ -26,6 +24,7 @@ import {
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import ListPage from '../framework/ListPage';
+import { PageLibrary, PageCategories } from './MobilePageLibrary';
 import { IconInfoCircle } from '@douyinfe/semi-icons';
 import OptionSelectModal from '../components/OptionSelectModal';
 import TemplateImportModal from '../components/TemplateImportModal';
@@ -54,8 +53,8 @@ export { ThemeStyle } from './ThemeStyle';
 /* =========================================================================
  * 2. MobileDecoratePages (mobileDecorateManage 页面管理)
  * 契约对齐: java/view/admin/src/views/decorate/mobileDecorate/List.vue
- * 移动端按页面类型分 8 个页签（商城首页/分类页/个人中心页/自定义活动页/登录页/
- * 搜索页/商品详情页/店铺），每签只列该 pageType 的页面；新建带当前签 pageType；
+ * 移动端按页面类型分 9 个页签（商城首页/分类页/个人中心页/自定义活动页/登录页/
+ * 搜索框页/搜索页/商品详情页/店铺），每签只列该 pageType 的页面；新建带当前签 pageType；
  * 其中商城首页签与店铺签同为 pageType=1、靠 shop 口径拆分（见下方店铺页签说明）；
  * 默认页（isHome=1）有标记且不可删，可通过「更换」弹窗或行内「设为默认」
  * 调用 /decorate/decorate/setHome 切换（后端会先清同类型旧标记）。
@@ -155,7 +154,9 @@ function SwitchDefaultPageModal({
 
   useEffect(() => {
     if (!visible) return;
+    let active = true;
     setChoice(null);
+    setRows([]);
     setLoading(true);
     apiGet<any>('/decorate/decorate/list', {
       decorateType,
@@ -167,10 +168,11 @@ function SwitchDefaultPageModal({
     })
       .then((result) => {
         const list = Array.isArray(result) ? result : result?.records || result?.list || [];
-        setRows(list);
+        if (active) setRows(list);
       })
-      .catch(() => setRows([]))
-      .finally(() => setLoading(false));
+      .catch(() => { if (active) Toast.error(t('加载失败')); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [visible, decorateType, pageType, shopId]);
 
   const pageName = (row: any) => row?.decorateTitle || row?.decorateName || row?.bingdingH5Name || t('首页微页面');
@@ -356,7 +358,24 @@ export function MobileDecoratePageList({
 
   return (
     <div>
-      <ListPage
+      {editPage === 'mobileDecorateEditor' ? (
+        <PageLibrary
+          decorateType={decorateType} pageType={pageType ?? 1} shopId={shopId} excludeShopId={excludeShopId}
+          defaultName={t(defaultName)} hideCreate={hideCreate} refreshKey={listKey}
+          formatTime={formatDecorateTime} onImport={() => setTplImportVisible(true)}
+          onEdit={(id) => window.open(`/admin/?page=mobileDecorateEditor&pageType=${pageType ?? 1}${id ? `&id=${id}` : ''}${returnPage ? `&from=${returnPage}` : ''}`, '_blank', 'noopener')}
+          onSwitch={setSwitchRow} onDefault={setAsDefault} onRemove={removeRow} onBatch={batchRemove}
+          onCopy={async row => {
+            try {
+              await apiPost('/decorate/decorate/copy', { id: row.decorateId });
+              Toast.success(t('复制成功'));
+              refresh();
+            } catch (error) {
+              Toast.error(error instanceof Error ? error.message : t('复制失败'));
+            }
+          }}
+        />
+      ) : <ListPage
         key={`${listKey}-${shopId ?? 'all'}-${excludeShopId ?? 'none'}`}
         api="/decorate/decorate/list"
         query={{
@@ -450,20 +469,6 @@ export function MobileDecoratePageList({
           width: 600,
           createApi: '/decorate/decorate/create',
           updateApi: '/decorate/decorate/update',
-          // 新建直达编辑器新建模式（原版口径·模板库补齐）：原版移动端列表
-          // 「添加页面」不预创建、直接进编辑器新建模式并自动弹模板库，创建
-          // 延迟到编辑器首次保存；此前我方为抽屉填名预创建、模板无从选起。
-          // 抽屉本身保留（行内编辑信息仍走 updateApi），仅新建按钮改道。
-          ...(editPage === 'mobileDecorateEditor'
-            ? {
-                onCreateClick: () => {
-                  window.open(
-                    `${window.location.origin}/admin/?page=mobileDecorateEditor&pageType=${pageType ?? 1}`,
-                    '_blank',
-                  );
-                },
-              }
-            : {}),
           toPayload: (values) => ({ ...values, decorateType, ...(pageType ? { pageType } : {}) }),
           sections: [
             {
@@ -475,7 +480,7 @@ export function MobileDecoratePageList({
             },
           ],
         }}
-      />
+      />}
       <TemplateImportModal
         visible={tplImportVisible}
         platform="mobile"
@@ -534,46 +539,12 @@ export function MobileDecoratePages(props: {
   const activeTab = PAGE_TYPE_TABS.find((tab) => tab.key === activeKey) || PAGE_TYPE_TABS[0];
 
   return (
-    <div>
-      {/* 8 个并列页签【我方新增店铺签】：「店铺」与商城首页同为
-          pageType=1，靠 shopScope 拆分（平台页 vs 商家店铺页）；页签行
-          不再有店铺筛选下拉（用户 2026-11-19 22:24 纠正） */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 320 }}>
-          <Tabs type="line" activeKey={activeKey} onChange={(key) => setActiveKey(String(key))}>
-            {PAGE_TYPE_TABS.map((tab) => (
-              <TabPane key={tab.key} tab={t(tab.label)} itemKey={tab.key} />
-            ))}
-          </Tabs>
-        </div>
-      </div>
+    <div className="mpl">
+      <PageCategories tabs={PAGE_TYPE_TABS} current={activeKey} onSelect={setActiveKey} />
       {activeTab.key === 'user' && (
-        <div
-          style={{
-            margin: '12px 0',
-            padding: '10px 14px',
-            background: '#f0f5ff',
-            border: '1px solid #d6e4ff',
-            borderRadius: 6,
-            color: '#1f2329',
-            fontSize: 13,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span>{t('个人中心页签管理的是页面型个人中心装修；新版会员中心配置也可以在「会员首页」页完成。')}</span>
-          <Button
-            size="small"
-            theme="borderless"
-            type="primary"
-            onClick={() => {
-              window.location.href = `${window.location.origin}/admin/?page=mobileUserManage`;
-            }}
-          >
-            {t('前往会员首页')}
-          </Button>
+        <div className="mpl-member">
+          <IconInfoCircle />{t('这里管理个人中心页面，新版会员中心可在会员首页配置。')}
+          <a href="/admin/?page=mobileUserManage">{t('前往会员首页')}</a>
         </div>
       )}
       <MobileDecoratePageList
