@@ -87,7 +87,7 @@
         font-size: 23rpx;
         overflow-wrap: anywhere;
     }
-    .item-content-product-item-one { gap: 22rpx; padding-top: 26rpx; }
+    .item-content-product-item-one { align-items: flex-start; gap: 22rpx; padding-top: 26rpx; }
     .item-content-product-img {
         position: relative;
         flex: none;
@@ -107,15 +107,16 @@
             border-radius: 0 8rpx 0 0;
         }
     }
-    .item-content-product-info { min-width: 0; flex: 1; }
-    .product-item-title {
+    .item-content-product-info, .orders-unit {
+        padding-top: 10rpx;
         font-size: 29rpx;
         line-height: 1.4;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
+    }
+    .item-content-product-info { min-width: 0; flex: 1; }
+    .product-item-title {
+        white-space: nowrap;
         overflow: hidden;
-        overflow-wrap: anywhere;
+        text-overflow: ellipsis;
     }
     .presale-tag, .groupon-tag {
         font-size: 21rpx;
@@ -125,7 +126,7 @@
         border-radius: 5rpx;
         color: var(--orders-accent);
     }
-    .orders-unit { text-align: right; font-size: 29rpx; white-space: nowrap; }
+    .orders-unit { text-align: right; white-space: nowrap; }
     .sku-wrap, .orders-unit > text, .orders-unit > taro-text-core {
         display: block;
         margin-top: 14rpx;
