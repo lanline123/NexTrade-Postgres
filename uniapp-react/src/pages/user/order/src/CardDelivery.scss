@@ -1,4 +1,5 @@
 .user-order-info-order-info {
+    .cd-hero { padding: 0; }
     .cd-hero, .cd-progress {
         line-height: 1.45;
         .cd-top {
@@ -19,7 +20,7 @@
                 transform: rotate(-17deg);
             }
         }
-        .cd-art { position: absolute; width: 36%; height: 206rpx; top: 0; right: 6rpx; z-index: -1; }
+        .cd-art { position: absolute; background: center / contain no-repeat; width: 36%; height: 206rpx; top: 0; right: 6rpx; z-index: -1; }
         .cd-title { font-size: 46rpx; line-height: 1.28; margin: 12rpx 0 7rpx; font-weight: 650; color: #38251b; }
         .cd-desc { font-size: 25rpx; color: #815e49; width: 68%; }
         .cd-status, .cd-actions, .cd-button, .cd-notice, .cd-step, .cd-node, .cd-tools, .cd-field, .cd-text-btn {

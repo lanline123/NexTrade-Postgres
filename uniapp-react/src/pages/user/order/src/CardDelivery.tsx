@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View, Text, Image, Input } from "@tarojs/components";
+import { View, Text, Input } from "@tarojs/components";
 import Taro, { useDidHide } from "@tarojs/taro";
 import { Checked, Eye, Gift, ShieldCheck, Refresh } from "@nutui/icons-react-taro";
 import TigQrcode from "@/components/tig/tig-qrcode/TigQrcode";
@@ -88,7 +88,7 @@ export function CardDelivery({ order, state, decision, refresh }: {
     };
     return <View className="cd-hero user-order-info-card-space">
         <View className="cd-top">
-            <Image className="cd-art" src={cardTicket} mode="aspectFit" />
+            <View className="cd-art" style={{ backgroundImage: `url("${cardTicket}")` }} />
             <View className="cd-status"><Checked size={15} />{t("支付成功")} · {t("自动发货")}</View>
             <View className="cd-title">{label(state)}</View>
             <View className="cd-desc">{descriptions[state]}</View>
