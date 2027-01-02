@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button, Input, Modal, Space, Table, Toast } from '@douyinfe/semi-ui';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Input, Pagination, Toast, Tooltip } from '@douyinfe/semi-ui';
+import { Gavel, Pencil, Plus, RefreshCw, Search, SearchX, Trash2 } from 'lucide-react';
+import './auction-sessions.css';
 import { apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n';
 import FormDrawer from '../framework/FormDrawer';
@@ -27,13 +29,39 @@ const stampToText = (stamp?: number) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 };
 
-const textToStamp = (value: string) => Math.floor(new Date(value.replace(/-/g, '/')).getTime() / 1000);
+const pageSize = 12;
+
+function Cover({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="as-cover">
+      {src && !failed ? <img alt="" src={src} loading="lazy" onError={() => setFailed(true)} /> : <Gavel size={21} />}
+    </span>
+  );
+}
 
 /** 拍卖场次管理（商品 → 拍卖 → 拍卖场次）。场次仅作组织/展示分组，接口返回全量数组。 */
 export default function AuctionSessions() {
   const { t } = useI18n();
   const [rows, setRows] = useState<SessionRow[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const request = useRef(0);
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
+  const keyword = query.trim().toLowerCase();
+  const matches = rows.filter(row => !keyword || row.sessionName?.toLowerCase().includes(keyword)
+    || String(row.sessionId).includes(keyword));
+  const enabled = matches.filter(row => row.status === 1).length;
+  const filtered = status === null ? matches : matches.filter(row => row.status === status);
+  const current = Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)));
+  const visible = filtered.slice((current - 1) * pageSize, current * pageSize);
+  const filters = [
+    { value: null, label: t('全部'), count: matches.length },
+    { value: 1, label: t('启用'), count: enabled },
+    { value: 0, label: t('停用'), count: matches.filter(row => row.status === 0).length },
+  ];
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<'create' | 'edit'>('create');
   const [drawerInitial, setDrawerInitial] = useState<Record<string, any>>({});
@@ -41,14 +69,19 @@ export default function AuctionSessions() {
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
+    const id = ++request.current;
     setLoading(true);
     try {
       const data = await apiGet<SessionRow[]>('/promotion/auction/session/list');
+      if (id !== request.current) return;
+      setFailed(false);
       setRows(Array.isArray(data) ? data : []);
     } catch (error) {
+      if (id !== request.current) return;
+      setFailed(true);
       Toast.error({ content: error instanceof Error ? error.message : t('加载失败') });
     } finally {
-      setLoading(false);
+      if (id === request.current) setLoading(false);
     }
   }, [t]);
 
@@ -82,14 +115,24 @@ export default function AuctionSessions() {
       Toast.error({ content: t('场次名称不能为空') });
       return;
     }
+    const startTime = payload.startText ? Date.parse(payload.startText.replace(' ', 'T')) / 1000 : undefined;
+    const endTime = payload.endText ? Date.parse(payload.endText.replace(' ', 'T')) / 1000 : undefined;
+    if (Number.isNaN(startTime) || Number.isNaN(endTime)) {
+      Toast.error({ content: t('请选择有效的场次时间') });
+      return;
+    }
+    if (startTime != null && endTime != null && endTime <= startTime) {
+      Toast.error({ content: t('结束时间必须晚于开始时间') });
+      return;
+    }
     setSaving(true);
     try {
       await apiPost('/promotion/auction/session/save', {
         sessionId: drawerMode === 'edit' ? editingId : undefined,
-        sessionName: payload.sessionName,
+        sessionName: payload.sessionName.trim(),
         coverPic: payload.coverPic || '',
-        startTime: payload.startText ? textToStamp(String(payload.startText)) : undefined,
-        endTime: payload.endText ? textToStamp(String(payload.endText)) : undefined,
+        startTime,
+        endTime,
         sort: Number(payload.sort ?? 0),
         status: payload.status ? 1 : 0,
       });
@@ -105,7 +148,7 @@ export default function AuctionSessions() {
 
   const remove = (row: SessionRow) => {
     confirmDelete({
-      title: t('确认删除该场次吗？场次下已有拍品时不可删除。'),
+      title: t('确认删除场次') + '「' + row.sessionName + '」？',
       onOk: async () => {
         try {
           await apiPost('/promotion/auction/session/del', { sessionId: row.sessionId });
@@ -117,35 +160,6 @@ export default function AuctionSessions() {
       },
     });
   };
-
-  const columns = [
-    { title: t('场次名称'), dataIndex: 'sessionName', width: 220 },
-    { title: t('拍品数'), dataIndex: 'itemCount', width: 90 },
-    { title: t('开始时间'), dataIndex: 'startTimeText', width: 170 },
-    { title: t('结束时间'), dataIndex: 'endTimeText', width: 170 },
-    { title: t('排序'), dataIndex: 'sort', width: 80 },
-    {
-      title: t('状态'),
-      dataIndex: 'statusName',
-      width: 100,
-      render: (value: string) => <span>{value ? t(value) : '-'}</span>,
-    },
-    {
-      title: t('操作'),
-      dataIndex: 'actions',
-      width: 140,
-      render: (_: unknown, row: SessionRow) => (
-        <Space spacing={2}>
-          <Button theme="borderless" size="small" onClick={() => openEdit(row)}>
-            {t('编辑')}
-          </Button>
-          <Button theme="borderless" type="danger" size="small" onClick={() => remove(row)}>
-            {t('删除')}
-          </Button>
-        </Space>
-      ),
-    },
-  ];
 
   const drawerConfig: FormDrawerConfig = {
     createApi: '/promotion/auction/session/save',
@@ -164,20 +178,15 @@ export default function AuctionSessions() {
             label: t('场次时间'),
             type: 'custom',
             render: ({ formApi, values }) => (
-              <Space>
-                <Input
-                  style={{ width: 190 }}
-                  placeholder="YYYY-MM-DD HH:mm:ss"
-                  value={values.startText || ''}
-                  onChange={(v) => formApi?.setValue('startText', v)}
-                />
-                <Input
-                  style={{ width: 190 }}
-                  placeholder="YYYY-MM-DD HH:mm:ss"
-                  value={values.endText || ''}
-                  onChange={(v) => formApi?.setValue('endText', v)}
-                />
-              </Space>
+              <div className="as-dates">
+                {(['startText', 'endText'] as const).map(field => (
+                  <label key={field}>
+                    {field === 'startText' ? t('开始时间') : t('结束时间')}
+                    <input type="datetime-local" step="1" value={(values[field] || '').replace(' ', 'T')}
+                      onChange={event => formApi?.setValue(field, event.target.value)} />
+                  </label>
+                ))}
+              </div>
             ),
           },
           { field: 'sort', label: t('排序'), type: 'number' },
@@ -188,13 +197,92 @@ export default function AuctionSessions() {
   };
 
   return (
-    <div>
-      <div style={{ marginBottom: 12 }}>
-        <Button theme="solid" type="primary" onClick={openCreate}>
-          {t('新建场次')}
-        </Button>
-      </div>
-      <Table columns={columns} dataSource={rows} loading={loading} rowKey="sessionId" pagination={false} />
+    <div className="auction-sessions">
+      <section className="as-panel" aria-label={t('拍卖场次')}>
+        <header className="as-tools">
+          <div className="as-tabs">
+            {filters.map(filter => (
+              <button key={filter.label} aria-pressed={status === filter.value}
+                onClick={() => { setStatus(filter.value); setPage(1); }}>
+                {filter.label}<span>{filter.count}</span>
+              </button>
+            ))}
+          </div>
+          <div className="as-controls">
+            <Input prefix={<Search size={16} />} placeholder={t('搜索场次名称或 ID')} showClear
+              value={query} onChange={value => { setQuery(value); setPage(1); }} />
+            <Button icon={<RefreshCw size={16} />} aria-label={t('刷新')} title={t('刷新')}
+              loading={loading} theme="light" type="tertiary" onClick={load} />
+            <Button theme="solid" icon={<Plus size={16} />} onClick={openCreate}>{t('新建场次')}</Button>
+          </div>
+        </header>
+        {failed && <div className="as-error" role="alert">
+          {t('场次加载失败')} <Button theme="borderless" loading={loading} onClick={load}>{t('重试')}</Button>
+        </div>}
+        <div aria-busy={loading}>
+          {visible.length > 0 ? (
+            <table>
+              <thead><tr>
+                {['场次名称', '场次时间', '拍品数', '排序', '状态', '操作'].map(label =>
+                  <th scope="col" key={label}>{t(label)}</th>)}
+              </tr></thead>
+              <tbody>
+                {visible.map(row => {
+                  const locked = (row.itemCount ?? 0) > 0;
+                  return (
+                    <tr key={row.sessionId}>
+                      <td><div className="as-name">
+                        <Cover key={row.coverPic} src={row.coverPic} />
+                        <div>
+                          <button onClick={() => openEdit(row)}>{row.sessionName}</button>
+                          <small>ID {row.sessionId}</small>
+                        </div>
+                      </div></td>
+                      <td className="as-time">
+                        <div><span>{t('开始')}</span>{row.startTimeText || stampToText(row.startTime) || '—'}</div>
+                        <div><span>{t('结束')}</span>{row.endTimeText || stampToText(row.endTime) || '—'}</div>
+                      </td>
+                      <td data-label={t('拍品数')}>{row.itemCount ?? '—'}</td>
+                      <td data-label={t('排序')}>{row.sort ?? '—'}</td>
+                      <td><span className="as-state" data-on={row.status === 1}>
+                        {t(row.statusName || (row.status === 1 ? '启用' : row.status === 0 ? '停用' : '未知'))}
+                      </span></td>
+                      <td><div className="as-actions">
+                        <Button theme="borderless" size="small" icon={<Pencil size={14} />}
+                          onClick={() => openEdit(row)}>{t('编辑')}</Button>
+                        <Tooltip content={locked ? t('场次下已有拍品，不可删除') : t('删除场次')}>
+                          <span tabIndex={locked ? 0 : undefined}>
+                            <Button theme="borderless" size="small" type="danger" icon={<Trash2 size={14} />}
+                              disabled={locked} onClick={() => remove(row)}>{t('删除')}</Button>
+                          </span>
+                        </Tooltip>
+                      </div></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : !failed && (
+            <div className="as-empty" role="status">
+              {loading ? t('加载中…') : rows.length ? (
+                <>
+                  <SearchX size={32} />{t('没有符合条件的场次')}
+                  <Button onClick={() => { setQuery(''); setStatus(null); setPage(1); }}>{t('清空筛选')}</Button>
+                </>
+              ) : (
+                <>
+                  <Gavel size={34} />{t('暂无拍卖场次')}
+                  <Button onClick={openCreate}>{t('新建场次')}</Button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+        {filtered.length > pageSize && <footer>
+          <Pagination total={filtered.length} currentPage={current} pageSize={pageSize}
+            onPageChange={setPage} showTotal />
+        </footer>}
+      </section>
       <FormDrawer
         visible={drawerOpen}
         mode={drawerMode}
