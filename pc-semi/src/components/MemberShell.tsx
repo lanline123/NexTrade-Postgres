@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import User from '@icon-park/react/es/icons/User';
 import MemberNav from './MemberNav';
 import type { MemberNavSeed } from '@/lib/member-nav-seed';
@@ -28,12 +29,20 @@ export default function MemberShell({
   navSeed?: MemberNavSeed;
 }) {
   const { t } = useTranslation();
+  const pathname = usePathname()?.replace(/\/$/, '');
+  const isOrderDetail = pathname === '/member/order/detail' || pathname === '/member/order/info';
   return (
     <>
       {/* TopJumpBar：我的 / 当前页标题 */}
       <div className="pc-container pc-member-topbar">
         <Link href="/member" className="pc-member-topbar__mine"><User size={20} />{t('我的')}</Link>
         <span className="pc-member-topbar__sep">/</span>
+        {isOrderDetail && (
+          <>
+            <Link href="/member/order/list" className="pc-member-topbar__mine">{t('我的订单')}</Link>
+            <span className="pc-member-topbar__sep">/</span>
+          </>
+        )}
         <b className="pc-member-topbar__title">{title}</b>
       </div>
       {/* CommonPageContainer flex：左导航 + 右内容。

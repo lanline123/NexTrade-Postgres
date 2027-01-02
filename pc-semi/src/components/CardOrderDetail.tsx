@@ -13,7 +13,7 @@ import {
   IconCheckCircleStroked,
   IconShoppingBagStroked,
   IconHelpCircleStroked,
-  IconChevronLeft,
+  IconArrowLeft,
   IconRefresh,
 } from '@douyinfe/semi-icons';
 import { useTranslation } from 'react-i18next';
@@ -225,7 +225,17 @@ export default function CardOrderDetail({
   return (
     <div className="nt-card-order">
       <div className="between heading">
-        <h1>{t('订单详情')}</h1>
+        <div className="row">
+          <Link
+            className="back"
+            href="/member/order/list"
+            aria-label={t('返回订单列表')}
+            title={t('返回订单列表')}
+          >
+            <IconArrowLeft aria-hidden />
+          </Link>
+          <h1>{t('订单详情')}</h1>
+        </div>
         <Link
           className="support"
           href={
@@ -236,7 +246,7 @@ export default function CardOrderDetail({
           }
         >
           <IconCustomerSupportStroked />
-          {t('订单留言/咨询')}
+          {t('咨询客服')}
         </Link>
       </div>
       <div className="grid">
@@ -329,7 +339,11 @@ export default function CardOrderDetail({
           <section className="box details">
             <div className="between section-title">
               <h2>{t('订单信息')}</h2>
-              <span className="tag">{detail.orderStatusName}</span>
+              <span className="tag">
+                {Number(detail.orderStatus) === 2 && actions.confirmReceipt && !gifted
+                  ? t('待确认收货')
+                  : detail.orderStatusName}
+              </span>
             </div>
             <div className="info">
               <div>
@@ -489,12 +503,6 @@ export default function CardOrderDetail({
             ))}
           </section>
         </div>
-      </div>
-      <div className="foot">
-        <Link href="/member/order/list">
-          <IconChevronLeft />
-          {t('返回订单列表')}
-        </Link>
       </div>
     </div>
   );

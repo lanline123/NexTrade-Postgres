@@ -1,3 +1,7 @@
+.pc-member-shell__main:has(> .nt-card-order) {
+  padding: 24px;
+}
+
 .nt-card-order {
   --o: #ed5316;
   --muted: #727984;
@@ -7,7 +11,6 @@
   line-height: 1.6;
   container-type: inline-size;
   text-align: left;
-  padding: 4px 0;
   &,
   * {
     box-sizing: border-box;
@@ -25,7 +28,7 @@
   button,
   a.support,
   .secondary a,
-  .foot a {
+  a.back {
     font: inherit;
     color: inherit;
     background: transparent;
@@ -68,8 +71,24 @@
   .heading {
     margin-bottom: 22px;
   }
+  .heading .row {
+    gap: 10px;
+  }
+  a.back {
+    width: 32px;
+    height: 34px;
+    margin-left: -4px;
+    border-radius: 8px;
+    color: #424956;
+    font-size: 22px;
+  }
+  a.back:hover {
+    color: var(--o);
+    background: #fff1e8;
+  }
   .heading h1 {
-    font-size: 28px;
+    font-size: 20px;
+    font-weight: 600;
     letter-spacing: 0.3px;
     line-height: 1.45;
   }
@@ -85,7 +104,14 @@
     min-height: 40px;
   }
   a.support {
+    min-height: 36px;
+    padding: 0 14px;
+    color: #555d6b;
+    font-weight: 400;
     font-size: 14px;
+  }
+  a.support:hover {
+    color: var(--o);
   }
   a.support:hover,
   .outline:hover {
@@ -95,11 +121,11 @@
     display: grid;
     grid-template-columns: 1.83fr 1fr;
     gap: 22px;
-    align-items: start;
   }
   .left,
   .right {
     display: grid;
+    grid-template-rows: auto 1fr;
     gap: 20px;
     min-width: 0;
   }
@@ -374,17 +400,6 @@
   .step .between {
     gap: 4px;
   }
-  .foot {
-    padding: 23px 0 36px;
-    color: #818791;
-    font-size: 13px;
-  }
-  .foot .semi-icon {
-    width: 15px;
-  }
-  .foot button {
-    color: #626a77;
-  }
   .cards {
     padding: 0 30px 20px;
   }
@@ -499,9 +514,6 @@
   .page-info-body {
     padding: 16px 26px;
   }
-  .foot {
-    padding: 18px 0 2px;
-  }
   .info small {
     font-size: 13px;
   }
@@ -576,7 +588,7 @@
       order: 4;
     }
     .heading h1 {
-      font-size: 24px;
+      font-size: 18px;
     }
     .heading {
       margin-bottom: 15px;
