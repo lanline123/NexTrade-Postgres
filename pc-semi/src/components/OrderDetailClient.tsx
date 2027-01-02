@@ -402,15 +402,10 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
    * 预售配送方式（源码 OrderStatusSteps.vue presaleDeliveryType）：
    * 自提 → 2，同城 → 3，其余 → undefined（快递）
    */
-  const presaleDeliveryType = useMemo(() => {
-    if (detail?.isPickup) return 2;
-    const shippingTypeName = String(detail?.shippingTypeName || '');
-    if (shippingTypeName.includes('同城')) return 3;
-    return undefined;
-  }, [detail?.isPickup, detail?.shippingTypeName]);
+  const shippingTypeName = String(detail.shippingTypeName || '');
+  const presaleDeliveryType = detail.isPickup ? 2 : shippingTypeName.includes('同城') ? 3 : undefined;
 
   // 运费/服务费文案（OrderProductTable shippingFeeLabel/FreeText 规则）
-  const shippingTypeName = String(detail.shippingTypeName || '');
   const isPickupOrder = shippingTypeName.includes('自提') || (Boolean(detail.isPickup) && !detail.isReservationHome && Boolean(detail.pickupDetail));
   const isReserveOrder = orderType === 10;
   const isLocalDeliveryOrder = Number(deliveryOrderInfo?.type) === 1 || shippingTypeName.includes('同城');
