@@ -2208,6 +2208,12 @@ impl OrderService {
             }
         }
 
+        // 余额或礼品卡全额抵扣成功后不会再走支付回调。与回调保持相同顺序：
+        // 直接绑定的卡组先发卡，货源绑定的订单行留给拆单后的履约钩子。
+        if return_type == 2 && items.iter().any(|item| item.product_type == 3) {
+            self.allocate_local_cards(order_id, &order, utils::now_seconds() as i32).await;
+        }
+
         // —— 跨店拆单（方案 A，原版 splitOrderAtSubmit）——
         // 排在礼品卡/余额抵扣与分销生成之后：子单金额以抵扣落定后的父单
         // 为准，生成在父单明细上的佣金行由拆单内重映射带走。尽力而为：
@@ -2223,6 +2229,12 @@ impl OrderService {
                     tracing::error!("订单 {order_id} 提交即付清子单激活失败: {e}");
                 }
             }
+        }
+
+        if return_type == 2 {
+            let upstream =
+                crate::catalog::upstream_source::UpstreamSourceService::new(self.repos.clone());
+            upstream.on_order_paid(order_id).await;
         }
 
         // —— 费率快照（原版有·v6.0.1 RecordRateServiceImpl）——
@@ -3217,61 +3229,7 @@ child.order_id,
         let _ = self.order_success_point(order, 1).await;
 
         // 3. 电子卡券分配
-        if let Ok(items) = self.repos.trade.order.find_items(order_id).await {
-            let has_items = !items.is_empty();
-            let all_card = has_items && items.iter().all(|it| it.product_type == 3);
-            let mut allocated_ok = true;
-            // 双层口径（2026-12-09，我方新增）：取组走「SKU 级优先、
-            // 商品级回落」；命中启用中的上游绑定的行由上游采购交付，
-            // 本地发卡跳过（互斥运行时兜底，防历史脏数据双发）。
-            let upstream_svc =
-                crate::catalog::upstream_source::UpstreamSourceService::new(self.repos.clone());
-            for it in &items {
-                if it.product_type != 3 {
-                    continue;
-                }
-                if self.repos.catalog.upstream_source.has_delivery_log(it.item_id).await.unwrap_or(true) || upstream_svc
-                    .resolve_binding(it.product_id, it.sku_id)
-                    .await
-                    .ok()
-                    .flatten()
-                    .is_some()
-                {
-                    allocated_ok = false;
-                    continue;
-                }
-                if let Ok(Some(prod)) = self.repos.catalog.product.find_by_id(it.product_id).await {
-                    let gid = upstream_svc
-                        .effective_card_group(it.product_id, it.sku_id)
-                        .await
-                        .unwrap_or(prod.card_group_id);
-                    if gid > 0 {
-                        if self
-                            .repos
-                            .catalog
-                            .e_card
-                            .allocate_cards_to_order_item(gid, order_id, it.item_id, it.quantity)
-                            .await
-                            .is_err()
-                        {
-                            allocated_ok = false;
-                        }
-                    }
-                }
-            }
-            // 纯卡密订单：下发卡券后直接转为“待收货”
-            if all_card && allocated_ok {
-                let _ = self.repos.trade.order.mark_card_shipped(order_id, now).await;
-                let _ = self.repos.trade.user_order.insert_order_log(
-                    order_id,
-                    &order.order_sn,
-                    order.user_id,
-                    order.shop_id,
-                    "卡券已发放，订单待收货",
-                    now,
-                ).await;
-            }
-        }
+        self.allocate_local_cards(order_id, order, now).await;
 
         // 4. 对账单出账流水
         // PR #8 INV-5 纵深防重：同 (record_type, record_id) 已出账则跳过，
@@ -3401,6 +3359,57 @@ child.order_id,
             ),
         )
         .await;
+    }
+
+    // 建单时 Order 尚未回填自增 ID，因此显式传入落库后的订单 ID。
+    async fn allocate_local_cards(&self, order_id: i32, order: &Order, now: i32) {
+        if let Ok(items) = self.repos.trade.order.find_items(order_id).await {
+            let has_items = !items.is_empty();
+            let all_card = has_items && items.iter().all(|it| it.product_type == 3);
+            let mut allocated_ok = true;
+            // 双层口径（2026-12-09，我方新增）：取组走「SKU 级优先、
+            // 商品级回落」；命中启用中的上游绑定的行由上游采购交付，
+            // 本地发卡跳过（互斥运行时兜底，防历史脏数据双发）。
+            let upstream_svc =
+                crate::catalog::upstream_source::UpstreamSourceService::new(self.repos.clone());
+            for it in &items {
+                if it.product_type != 3 {
+                    continue;
+                }
+                if self.repos.catalog.upstream_source.has_delivery_log(it.item_id).await.unwrap_or(true) || upstream_svc
+                    .resolve_binding(it.product_id, it.sku_id)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some()
+                {
+                    allocated_ok = false;
+                    continue;
+                }
+                let Ok(gid) = upstream_svc.effective_card_group(it.product_id, it.sku_id).await else {
+                    allocated_ok = false;
+                    continue;
+                };
+                if gid <= 0 || self.repos.catalog.e_card
+                    .allocate_cards_to_order_item(gid, order_id, it.item_id, it.quantity)
+                    .await.is_err()
+                {
+                    allocated_ok = false;
+                }
+            }
+            // 纯卡密订单：下发卡券后直接转为“待收货”
+            if all_card && allocated_ok {
+                let _ = self.repos.trade.order.mark_card_shipped(order_id, now).await;
+                let _ = self.repos.trade.user_order.insert_order_log(
+                    order_id,
+                    &order.order_sn,
+                    order.user_id,
+                    order.shop_id,
+                    "卡券已发放，订单待收货",
+                    now,
+                ).await;
+            }
+        }
     }
 
     /// 店铺会员记账的成交单元解析（钩子 8 本体）。
@@ -4796,6 +4805,19 @@ mod post_payment_hooks_tests {
             .unwrap_or_else(|| panic!("未找到终点标记: {end}"))
             + s;
         &src[s..e]
+    }
+
+    #[test]
+    fn fully_paid_checkout_dispatches_cards_once_in_payment_hook_order() {
+        let body = fn_body(ORDER_RS, "pub async fn create_with_access", "async fn write_balance_paylog");
+        let local = body.find("self.allocate_local_cards(").unwrap();
+        let split = body.find("split.split_store_order(").unwrap();
+        let upstream = body.find("upstream.on_order_paid(order_id)").unwrap();
+        assert!(local < split && split < upstream);
+        assert!(body[..local].trim_end().ends_with("if return_type == 2 && items.iter().any(|item| item.product_type == 3) {"));
+        assert!(body[split..upstream].contains("if return_type == 2 {"));
+        assert_eq!(body.matches("upstream.on_order_paid(").count(), 1);
+        assert_eq!(body.matches("self.allocate_local_cards(").count(), 1);
     }
 
     #[test]
