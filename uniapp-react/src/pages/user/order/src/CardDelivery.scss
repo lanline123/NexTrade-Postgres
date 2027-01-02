@@ -1,4 +1,4 @@
-.user-order-info-order-info {
+.user-order-info-order-info, .pay-card-panel {
     .cd-hero { padding: 0; }
     .cd-hero, .cd-progress {
         line-height: 1.45;
@@ -65,4 +65,23 @@
         .cd-time { margin-left: auto; font-size: 23rpx; color: #85858b; font-weight: 400; }
     }
     .cd-progress { padding: 28rpx 26rpx; }
+}
+
+.pay-card-panel .cd-hero {
+    border: 1px solid #ffebda;
+    background: white;
+    border-radius: 24rpx;
+    overflow: hidden;
+    font-size: 28rpx;
+    color: #242424;
+    .cd-top { padding: 38rpx 32rpx 32rpx; }
+    .cd-art { width: 30%; height: 170rpx; top: 0; right: 16rpx; }
+    .cd-title { margin-top: 0; font-size: 44rpx; }
+    .cd-tabs { display: flex; gap: 12rpx; overflow-x: auto; margin-bottom: 24rpx; }
+    .cd-tab {
+        flex: 1 0 124rpx; text-align: center; padding: 14rpx 0;
+        background: #f6f7f8; border-radius: 16rpx; font-size: 25rpx; color: #686970;
+        &.active { color: #c64a0c; background: #fff2e7; box-shadow: inset 0 0 0 1px #ffbd94; }
+    }
+    .cd-tools > :first-child { min-width: 0; overflow-wrap: anywhere; }
 }

@@ -6,18 +6,19 @@ import { guestGrant } from "@/utils/guest";
 import { t } from "@/utils/i18n";
 import request from "@/utils/request";
 import UpstreamDelivery from "@/components/upstream/UpstreamDelivery";
-import { DigitalPanel, type DigitalAccess } from "./DigitalGift";
+import { CardDelivery, cardState } from "@/pages/user/order/src/CardDelivery";
+import type { OrderInfoResponseItem } from "@/types/user/order";
+import { DigitalPanel, useDigitalDecision, type DigitalAccess } from "./DigitalGift";
 
-interface DeliveryDetail {
-    payStatus: number;
-    orderStatus: number;
-    digitalAccess?: DigitalAccess;
-    items: Array<{
-        itemId: number;
-        productName: string;
-        productType: number;
-        eCard?: Array<{ cardNumber?: string; cardPwd?: string; cardPassword?: string; linkUrl?: string }>;
-    }>;
+type DeliveryDetail = OrderInfoResponseItem & { digitalAccess?: DigitalAccess };
+
+function PayCardPanel({ detail, orderId, grant, refresh }: {
+    detail: DeliveryDetail; orderId: number; grant?: string; refresh: () => void;
+}) {
+    const decision = useDigitalDecision({ access: detail.digitalAccess, orderId, grant, refresh });
+    return <View className="pay-delivery pay-card-panel">
+        <CardDelivery payment order={detail} state={cardState(detail, decision.link)} decision={decision} refresh={refresh} />
+    </View>;
 }
 
 function CardField({ label, value }: { label: string; value?: string }) {
@@ -59,6 +60,13 @@ export default function PayDelivery({ orderId }: { orderId: number }) {
     if (!detail || detail.payStatus !== 2 || ![1, 2, 5].includes(detail.orderStatus)) return null;
     const access = detail.digitalAccess;
     if (access && !access.paid) return null;
+    // 仅接管纯卡密订单。上游交付或未完整发放时保留原有查询和刷新入口。
+    const pureCard = detail.items?.length && detail.items.every(item => Number(item.productType) === 3);
+    const complete = detail.items?.every(item => item.eCard?.length && item.eCard.length >= Number(item.quantity || 1));
+    if (pureCard && !detail.isPresale && !detail.paidCancelRefundStatusName &&
+        (access?.mode === "sealed" || access?.mode === "gift" || complete)) {
+        return <PayCardPanel key={orderId} detail={detail} orderId={orderId} grant={grant || undefined} refresh={refresh} />;
+    }
     if (access && access.mode !== "opened") {
         return <View className="pay-delivery">
             <DigitalPanel access={access} orderId={orderId} grant={grant || undefined} refresh={refresh} />
@@ -75,7 +83,7 @@ export default function PayDelivery({ orderId }: { orderId: number }) {
             {item.eCard.map((card, index) => <View key={index} className="pay-card-entry">
                 <CardField label={t("发放内容")} value={card.linkUrl} />
                 <CardField label={t("卡号")} value={card.cardNumber} />
-                <CardField label={t("卡密")} value={card.cardPwd || card.cardPassword} />
+                <CardField label={t("卡密")} value={card.cardPwd || ("cardPassword" in card ? String(card.cardPassword || "") : "")} />
             </View>)}
         </View> : null)}
         {pending && !grant && <UpstreamDelivery orderId={orderId} />}

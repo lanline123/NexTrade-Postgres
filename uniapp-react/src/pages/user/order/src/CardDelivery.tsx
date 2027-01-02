@@ -44,36 +44,52 @@ function mask(value: string) {
     return value.length > 5 ? "•••• •••• " + value.slice(-4) : "••••••";
 }
 
-function Codes({ order }: { order: Order }) {
+function Codes({ order, payment }: { order: Order; payment: boolean }) {
+    const [selected, setSelected] = useState(0);
     const [revealed, setRevealed] = useState<Record<string, boolean>>({});
     useDidHide(() => setRevealed({}));
     const cards = order.items.flatMap(item => (item.eCard || []).map(card => ({ item, card })));
-    const all = cards.map(({ card }) => card.linkUrl || [card.cardNumber, password(card)].filter(Boolean).join(" ")).join("\n");
+    const tabs = payment && cards.length > 1;
+    const active = Math.min(selected, cards.length - 1);
+    const displayed = tabs ? [cards[active]] : cards;
+    const all = displayed.map(({ card }) => {
+        if (payment) return [card.linkUrl, card.cardNumber, password(card)].filter(Boolean).join("\n");
+        return card.linkUrl || [card.cardNumber, password(card)].filter(Boolean).join(" ");
+    }).join("\n");
     return <View className="cd-codes">
-        {cards.map(({ item, card }, i) => {
+        {tabs && <View className="cd-tabs">
+            {cards.map((_, index) => <View key={index} className={"cd-tab" + (active === index ? " active" : "")}
+                onClick={() => { setSelected(index); setRevealed({}); }}>
+                {t("第{0}张", { 0: index + 1 })}
+            </View>)}
+        </View>}
+        {displayed.map(({ item, card }, i) => {
             const key = item.itemId + "-" + (card.cardId || i);
-            const show = revealed[key];
-            const rows = card.linkUrl ? [[t("发放内容"), card.linkUrl]] :
-                [[t("卡号"), card.cardNumber], [t("卡密"), password(card)]];
+            const show = revealed[key] || (!payment && !!card.linkUrl);
+            const rows = [[t("发放内容"), card.linkUrl]];
+            if (payment || !card.linkUrl) rows.push([t("卡号"), card.cardNumber], [t("卡密"), password(card)]);
+            let heading = card.linkUrl ? t("交付信息") : t("券码信息");
+            if (tabs && order.items.length > 1) heading = item.productName;
+            if (!tabs && cards.length > 1) heading = item.productName + " · " + (i + 1) + "/" + cards.length;
             return <View className="cd-code" key={key}>
                 <View className="cd-tools">
-                    <Text>{cards.length > 1 ? item.productName + " · " + (i + 1) + "/" + cards.length : card.linkUrl ? t("交付信息") : t("券码信息")}</Text>
-                    {!card.linkUrl && <View className="cd-text-btn" onClick={() => setRevealed(prev => ({ ...prev, [key]: !prev[key] }))}>
+                    <Text>{heading}</Text>
+                    {(payment || !card.linkUrl) && <View className="cd-text-btn" onClick={() => setRevealed(prev => ({ ...prev, [key]: !prev[key] }))}>
                         <Eye size={15} />{show ? t("隐藏券码") : t("查看券码")}
                     </View>}
                 </View>
                 {rows.map(([name, value]) => value ? <View key={name} className="cd-field">
-                    <Text>{name}</Text><Text selectable={!!card.linkUrl || !!show} className="cd-value">{card.linkUrl || show ? value : mask(value)}</Text>
+                    <Text>{name}</Text><Text selectable={!!show} className="cd-value">{show ? value : mask(value)}</Text>
                     <View className="cd-text-btn" aria-label={t("复制") + name} onClick={() => copy(value)}>{t("复制")}</View>
                 </View> : null)}
             </View>;
         })}
-        {all && <View className="cd-button cd-all" onClick={() => copy(all)}>{t("复制全部")}</View>}
+        {all && <View className="cd-button cd-all" onClick={() => copy(all)}>{tabs ? t("复制本张") : t("复制全部")}</View>}
     </View>;
 }
 
-export function CardDelivery({ order, state, decision, refresh }: {
-    order: Order; state: State; decision: Decision; refresh: () => void;
+export function CardDelivery({ order, state, decision, refresh, payment = false }: {
+    order: Order; state: State; payment?: boolean; decision: Decision; refresh: () => void;
 }) {
     const { link, busy, message, setMessage, decide } = decision;
     const [writing, setWriting] = useState(false);
@@ -82,14 +98,14 @@ export function CardDelivery({ order, state, decision, refresh }: {
     const gifting = state === "sent";
     const descriptions = {
         sealed: t("共{0}张，可自用或赠送好友。", { 0: count }),
-        opened: t("请妥善保管下方的交付内容。"), waiting: t("支付成功，正在准备卡密。"),
+        opened: payment ? t("共{0}张，随时可查看。", { 0: count }) : t("请妥善保管下方的交付内容。"), waiting: t("支付成功，正在准备卡密。"),
         delivered: t("请查看下方交付信息。"), sent: t("请将专属链接发给好友。"),
         claimed: t("这份礼物已送达。"), closed: t("赠礼链接已失效。")
     };
     return <View className="cd-hero user-order-info-card-space">
         <View className="cd-top">
             <View className="cd-art" style={{ backgroundImage: `url("${cardTicket}")` }} />
-            <View className="cd-status"><Checked size={15} />{t("支付成功")} · {t("自动发货")}</View>
+            {!payment && <View className="cd-status"><Checked size={15} />{t("支付成功")} · {t("自动发货")}</View>}
             <View className="cd-title">{label(state)}</View>
             <View className="cd-desc">{descriptions[state]}</View>
             {writing && sealed && <Input className="cd-wish" maxlength={200} value={message}
@@ -106,7 +122,7 @@ export function CardDelivery({ order, state, decision, refresh }: {
             </View>}
             {gifting && !link && <View className="cd-actions"><View className="cd-button cd-primary" onClick={() => decide(true)}>{t("重新生成链接和二维码")}</View></View>}
         </View>
-        {state === "opened" && <Codes order={order} />}
+        {state === "opened" && <Codes order={order} payment={payment} />}
         {link && gifting && <View className="cd-share">
             <TigQrcode value={link} size={158} /><Text selectable>{link}</Text>
             <View className="cd-button cd-primary" onClick={() => copy(link)}>{t("复制赠礼链接")}</View>
