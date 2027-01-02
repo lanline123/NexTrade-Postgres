@@ -1,4 +1,8 @@
-import { convertInlineRpx } from "@/utils/inlineRpxH5";
+import { Cart, ArrowLeft, ArrowDown, ArrowRight, ArrowUp, Refund, Service as Chat } from "@nutui/icons-react-taro";
+import { Destination, OrderExtras } from "./src/OrderExtras";
+import { delOrder, orderBuyAgain } from "@/api/user/order";
+import { redirect } from "@/utils";
+import { navigateBack } from "@/utils/navigation";
 import { useEffect, useRef, useState } from "react";
 import { RichText, Text, View } from "@tarojs/components";
 import Taro, { useDidShow, useRouter, useUnload } from "@tarojs/taro";
@@ -28,7 +32,6 @@ import { buyerDeliveryProgress } from "@/api/rider/rider";
 import type { OrderInfoItemElement, OrderInfoResponseItem, ShippingInfoTrace } from "@/types/user/order";
 import { useUserStore } from "@/store/user";
 import { useConfigStore } from "@/store/config";
-import { useScrollTop } from "@/hooks";
 import { copy, getSkuText, hasSkuText, toStoreOrShopHome, isOverseas } from "@/utils";
 import { canShowOrderPayment } from "@/utils/orderPayment";
 import { pickSkuPic } from "@/utils/format";
@@ -37,6 +40,7 @@ import { t } from "@/utils/i18n";
 import { usePageGuards } from "@/utils/pageMixin";
 
 import "./info.scss";
+import "./src/OrderDetail.scss";
 import "../../../styles/um-shared.scss";
 
 /**
@@ -52,7 +56,11 @@ export default function OrderInfo() {
     const router = useRouter();
     const configIntegralName = useConfigStore((s) => s.integralName);
     const serviceConfig = useUserStore((s) => s.serviceConfig);
-    const { scrollTop } = useScrollTop();
+    const comments = useConfigStore(s => s.productCommentEnabled === 1);
+    const [details, setDetails] = useState(true);
+    const [tracking, setTracking] = useState(false);
+    const [refundOpen, setRefundOpen] = useState(false);
+    const busy = useRef(false);
 
     /** 海外皮肤：用于增值税等专属展示 */
     const isOverseasSkin = isOverseas();
@@ -68,8 +76,7 @@ export default function OrderInfo() {
     const [showMore, setShowMore] = useState(false);
     // 后厨面板（我方新增）：已付款待发货时拉取后厨状态与催菜频控现状
     const [kitchenInfo, setKitchenInfo] = useState<KitchenInfoVO | null>(null);
-    // 金额明细默认展开
-    const [showUp, setShowUp] = useState(true);
+    const [feesOpen, setFeesOpen] = useState(false);
     const [cardViewStates, setCardViewStates] = useState<Record<string | number, boolean>>({});
 
     const idRef = useRef<null | number>(null);
@@ -78,9 +85,10 @@ export default function OrderInfo() {
     const reschedulePopupRef = useRef<ReschedulePopupRef>(null);
 
     /** 金额行统一字号/字色（对齐跨境扁平卡）；优惠类金额用红色 */
-    const amountStyle = { fontSize: "26rpx", color: "#1a1a1a", fontWeight: "bold" };
+    const amountStyle = { fontSize: "25rpx", color: "#88888d", fontWeight: "normal" };
     const discountStyle = { fontSize: "26rpx", color: "#cc0c1c", fontWeight: "bold" };
-    const totalStyle = { fontSize: "30rpx", color: "#1a1a1a", fontWeight: "bold" };
+    const totalStyle = { fontSize: "32rpx", color: "#e57436", fontWeight: "bold" };
+    const itemStyle = { fontSize: "30rpx", color: "#121212", fontWeight: "normal" };
 
     const oStatusInfo: Record<number, string> = {
         0: t("您的订单已提交成功，请尽快完成付款哦！"),
@@ -179,12 +187,6 @@ export default function OrderInfo() {
         let delivery: any = null;
         return !!delivery && Number(delivery.carrierType) === 2;
     })();
-    const NAVBAR_SCROLL_THRESHOLD = 50;
-    const navbarBackground = (() => {
-        if (!isMeituanDelivery) return "#fff";
-        const opacity = Math.min(Math.max(scrollTop / NAVBAR_SCROLL_THRESHOLD, 0), 1);
-        return `rgba(255, 255, 255, ${opacity})`;
-    })();
     const isGiftCardExchangeOrder = orderInfo?.orderType === 12;
     /** 礼品卡订单：实体卡按实体商品放开售后，仅含电子卡时禁止售后 */
     const giftCardAftersalesBlocked = isGiftCardAftersalesBlocked(orderInfo);
@@ -195,7 +197,6 @@ export default function OrderInfo() {
     const hasItemAftersales = orderInfo?.items?.some((item) => Boolean(item.aftersalesItem)) ?? false;
     const pickupAftersalesDisabled = !!orderInfo?.isPickup && orderInfo?.orderStatus >= 3;
     // 收货信息齐全时才在状态区展示地址块（虚拟/卡密类订单无地址）
-    const showAddressBox = !!(orderInfo?.userAddress && orderInfo?.consignee && orderInfo?.mobile);
 
     /** 顶部状态标题：线下支付已提交凭证待审核时展示「待审核」 */
     const statusTitle = isOfflineOrder && offlineClaimStatus === 0 ? t("待审核") : orderInfo?.orderStatusName || "";
@@ -221,20 +222,6 @@ export default function OrderInfo() {
         return "";
     })();
 
-    /** 订单信息卡片中的状态说明；与顶部副文案相同时不再重复展示 */
-    const orderCardStatusText = (() => {
-        const text = orderInfo?.autoDeliveryDays
-            ? t("订单将在{0}天后自动收货", { 0: orderInfo.autoDeliveryDays })
-            : oStatusInfo[orderInfo?.orderStatus as number] || "";
-        return text && text !== statusSubText ? text : "";
-    })();
-
-    /** 订单商品总件数（对齐跨境卡头「订单商品(N)」） */
-    const itemsTotalQuantity = (() => {
-        const items = orderInfo?.items;
-        if (!Array.isArray(items)) return 0;
-        return items.reduce((sum, p) => sum + Number(p.quantity || 0), 0);
-    })();
     /** 商品卡头店名：订单 shop > 单店商品标题 > 多店留空（分组标题展示）> 官方自营店 */
     const productCardShopTitle = (() => {
         if (orderInfo?.shop?.shopTitle) return orderInfo.shop.shopTitle;
@@ -274,17 +261,11 @@ export default function OrderInfo() {
      * - 自提：不显示
      * - 预约（orderType=9/10）：上门服务费；0元显示“免费上门”
      * - 同城配送（有配送员信息 / 配送方式含“同城”）：配送费；0元显示“免配送费”
-     * - 其它：快递；0元显示“包邮”
+     * - 其它：快递；0元显示“免邮”
      */
-    const isPickupOrder = (() => {
-        const shippingTypeName = String(orderInfo?.shippingTypeName || "");
-        // 优先用后端返回的配送方式名称判断
-        if (shippingTypeName.includes(t("自提"))) return true;
-        // 兜底：存在自提信息且不是预约上门时，视为自提订单
-        return !!orderInfo?.isPickup && !orderInfo?.isReservationHome && !!orderInfo?.pickupDetail;
-    })();
-    const isReserveOrder = orderInfo?.orderType === 9 || orderInfo?.orderType === 10;
-    const isLocalDeliveryOrder = String(orderInfo?.shippingTypeName || "").includes("同城");
+    const isPickupOrder = !orderInfo.isReservationHome && (orderInfo.isPickup || orderInfo.shippingMethod === 2 || /自提|取货/.test(orderInfo.shippingTypeName || ""));
+    const isReserveOrder = [9, 10].includes(orderInfo.orderType) || !!orderInfo.isReservationHome || !!orderInfo.orderReservation?.reservationDate || deliveryProgress?.type === 2;
+    const isLocalDeliveryOrder = !isPickupOrder && !isReserveOrder && (orderInfo.shippingMethod === 3 || /同城|门店配送/.test(orderInfo.shippingTypeName || "") || deliveryProgress?.type === 1);
     // 虚拟内容：按商品判断（商品是虚拟商品 productType === 2 且有 virtualSample 就显示），不再依赖订单类型
     const virtualSampleItem = (() => {
         const items = ((orderInfo as any)?.items || []) as any[];
@@ -316,12 +297,12 @@ export default function OrderInfo() {
         if (isReserveOrder || isLocalDeliveryOrder) return true;
         // 其它订单：若无需配送则不显示
         if (isNoDeliveryOrder) return false;
-        // 默认（快递等）：显示（0元显示“包邮”）
+        // 默认（快递等）：显示（0元显示“免邮”）
         return true;
     })();
 
-    const shippingFeeTitleKey = isReserveOrder ? t("上门服务费") : isLocalDeliveryOrder ? t("配送费") : t("快递");
-    const shippingFeeFreeTextKey = isReserveOrder ? t("免费上门") : isLocalDeliveryOrder ? t("免配送费") : t("包邮");
+    const shippingFeeTitleKey = isReserveOrder ? t("上门服务费") : isLocalDeliveryOrder ? t("配送费") : t("运费");
+    const shippingFeeFreeTextKey = isReserveOrder ? t("免费上门") : isLocalDeliveryOrder ? t("免配送费") : t("免邮");
 
     /**
      * 判断是否显示客服入口
@@ -639,7 +620,6 @@ export default function OrderInfo() {
         });
     };
 
-    // 旧版保留但模板未接线的拨号方法（客服入口走 Service 组件）
     const handleCallPhone = (phone: string) => {
         if (!phone) return;
         Taro.makePhoneCall({
@@ -652,8 +632,38 @@ export default function OrderInfo() {
             }
         });
     };
-    void handleCallPhone;
-
+    const refunded = orderInfo.payStatus === 4 || orderInfo.paidCancelRefundStatus === 2;
+    const refunding = !refunded && (orderInfo.payStatus === 3 || orderInfo.paidCancelRefundStatus === 1);
+    const complete = [5, 30].includes(orderInfo.orderStatus);
+    const heading = refunded ? t("已退款") : refunding ? t("退款中") :
+        complete && !isOfflineClaimRejected ? (isPickupOrder ? t("已取货") : isReserveOrder ? t("服务完成") :
+            isNoDeliveryOrder ? statusTitle : t("已收货")) : statusTitle;
+    const showTracking = !isPickupOrder && !isLocalDeliveryOrder && !isReserveOrder &&
+        !!(orderInfo.trackingNo || parcels.length || shippingInfo.length);
+    const actions = orderInfo.availableActions || {};
+    const ordinary = !isLotteryOrder && orderInfo.orderSource !== "pos";
+    const canReview = ordinary && !refunded && !refunding && actions.toComment && comments;
+    const canRebuy = ordinary && actions.rebuy && !refunded && !refunding && !isReserveOrder &&
+        !isLocalDeliveryOrder && !isPickupOrder && !isGiftCardExchangeOrder && !orderInfo.isCardOrder &&
+        (complete || [3, 4, 40, 50].includes(orderInfo.orderStatus));
+    const runOrderAction = async (action: "delete" | "rebuy") => {
+        if (busy.current) return;
+        busy.current = true;
+        try {
+            if (action === "delete") {
+                const answer = await Taro.showModal({ title: t("删除订单"), content: t("确认要删除该订单吗？") });
+                if (!answer.confirm) return;
+                await delOrder({ id: orderInfo.orderId });
+                Taro.redirectTo({ url: "/pages/user/order/list" });
+            } else if (orderInfo.grouponPromotionRecordId || (orderInfo as any).isCycleOrder) {
+                handleLink(orderInfo.items[0].productId, orderInfo.shopId);
+            } else {
+                await orderBuyAgain({ id: orderInfo.orderId });
+                redirect({ url: "/pages/cart/index" });
+            }
+        } catch { Taro.showToast({ title: t("操作失败，请重试"), icon: "none" }); }
+        finally { busy.current = false; }
+    };
     const showBottomBar =
         (orderInfo?.availableActions?.reschedule ||
             orderInfo?.availableActions?.reschedulePickup ||
@@ -680,24 +690,16 @@ export default function OrderInfo() {
 
     return (
         <TigLayout>
-            <TigNavbar
-                title={isMeituanDelivery ? t("我的订单") : statusTitle || t("我的订单")}
-                background={navbarBackground}
-                borderBottom={false}
-                rightSlot={
-                    !isMeituanDelivery && showService ? (
-                        <View className="icon-box">
-                            <Service
-                                phone={orderInfo.shop && orderInfo.shop.kefuPhone ? orderInfo.shop.kefuPhone : ""}
-                                orderId={orderInfo.orderId}
-                                shopId={orderInfo.shopId}
-                            >
-                                <Text className="iconfont-h5 icon-a-21" />
-                            </Service>
-                        </View>
-                    ) : undefined
-                }
-            />
+            <View className="od-nav">
+                <TigNavbar title={heading || t("订单详情")} color="#fff" borderBottom={false}
+                    background="linear-gradient(112deg,#df894b,#d64e37)"
+                    leftSlot={<View className="od-cart" onClick={() => navigateBack()}><ArrowLeft size={20} color="#fff" /></View>}
+                    titleSlot={<View className="od-heading">{heading || t("订单详情")}
+                        {complete && isLocalDeliveryOrder && !refunded && !refunding &&
+                            <View>{t("门店配送成功，感谢您的使用~")}</View>}
+                    </View>}
+                    rightSlot={<View className="od-cart" onClick={() => redirect({ url: "/pages/cart/index" })}><Cart size={23} color="#fff" /></View>} />
+            </View>
             <View className={`user-order-info-order-info${isMeituanDelivery ? " order-info--meituan" : ""}`}>
                 {hasOrder ? (
                     <>
@@ -707,8 +709,7 @@ export default function OrderInfo() {
                                     <PresaleCard presaleInfo={productPresale} total={orderInfo} />
                                 ) : (
                                     <View className="order-info-header">
-                                        <View className="status-title">{statusTitle}</View>
-                                        {showPayCountdown || statusSubText ? (
+                                        {showPayCountdown || (statusSubText && !refunded && !refunding && (!complete || isOfflineClaimRejected || orderInfo.paidCancelRefundStatusName)) ? (
                                             <View className="status-sub">
                                                 {showPayCountdown ? (
                                                     <>
@@ -731,21 +732,9 @@ export default function OrderInfo() {
                                     </View>
                                 )}
 
-                                {showAddressBox && !isMeituanDelivery ? (
-                                    <View className="address-box" style={{ marginTop: showPresaleCard ? "0" : convertInlineRpx("40rpx") }}>
-                                        <View className="icon">
-                                            <Text className="iconfont-h5 icon-dizhi" />
-                                        </View>
-                                        <View className="info">
-                                            <View className="user-order-info-title">
-                                                <View className="user-order-info-name">{orderInfo.consignee}</View>
-                                                <View className="mobile">{orderInfo.mobile}</View>
-                                            </View>
-                                            <View className="address-txt">{orderInfo.userAddress}</View>
-                                        </View>
-                                    </View>
-                                ) : null}
-                                {orderInfo.cancelRemark?.trim() ? (
+                                <Destination order={orderInfo} pickup={isPickupOrder} local={isLocalDeliveryOrder}
+                                    service={isReserveOrder} call={handleCallPhone} visit={handleToShop} />
+                                {!refunded && !refunding && orderInfo.cancelRemark?.trim() ? (
                                     <View className="cancel-reason user-order-info-card-space">
                                         {t("取消原因")}：{orderInfo.cancelRemark}
                                     </View>
@@ -861,19 +850,89 @@ export default function OrderInfo() {
                             ) : null}
 
                             <View className="user-order-info-product-card user-order-info-card-space">
-                                <View
-                                    className="product-card-title"
-                                    onClick={() => {
-                                        if (productCardShopId != null) handleToShop(productCardShopId);
-                                    }}
-                                >
-                                    <View className="user-order-info-shop-info">
-                                        <Text className="text">{productCardShopTitle}</Text>
+                                {refunded || refunding ? <>
+                                    <View className="od-banner od-refund" onClick={() => setRefundOpen(!refundOpen)}>
+                                        <Refund size={17} color="#e37534" />{refunded ? t("退款成功") : t("退款中")}
+                                        <Text className="line1">{orderInfo.cancelRemark || orderInfo.paidCancelRefundStatusName || orderInfo.payStatusName}</Text>
+                                        {refundOpen ? <ArrowUp size={12} /> : <ArrowRight size={12} />}
                                     </View>
-                                    <View className="product-card-title-right">
-                                        {t("订单商品")}({itemsTotalQuantity})
+                                    {refundOpen && <View className="od-refund-detail">
+                                        {t("退款状态")}：{heading}
+                                        {orderInfo.cancelRemark && <View>{t("取消原因")}：{orderInfo.cancelRemark}</View>}
+                                        {orderInfo.items.map(i => i.aftersalesItem?.aftersaleId ?
+                                            <View key={i.itemId} onClick={() => handleAfterSaleDetail(i.aftersalesItem!.aftersaleId)}>{i.productName} · {t("售后详情")} ›</View> : null)}
+                                    </View>}
+                                </> : null}
+                                {showTracking && <View className="od-banner" onClick={() => setTracking(!tracking)}>
+                                    <View className="od-truck" />
+                                    <Text className="line1">{[complete ? t("已收货") : orderInfo.shippingStatusName,
+                                        parcels.length > 1 ? t("共{0}个包裹", { 0: parcels.length }) :
+                                            [orderInfo.logisticsName || parcels[0]?.logisticsName, orderInfo.trackingNo || parcels[0]?.trackingNo].filter(Boolean).join(" · ") || shippingInfo[0]?.acceptStation].filter(Boolean).join("，")}</Text>
+                                    {tracking ? <ArrowUp size={12} /> : <ArrowRight size={12} />}
+                                </View>}
+                                {showTracking && tracking ? (
+                                <View className="expressage-card user-order-info-card-space">
+                                    {shippingInfo.length === 0 ? (
+                                        <View className="shippingInfo-title">{t("物流信息")}</View>
+                                    ) : null}
+
+                                    {parcels.length > 1 ? (
+                                        <View className="user-order-info-expressage-box">
+                                            <View className="expressage-info">
+                                                <View className="">{t("本订单共")} {parcels.length} {t("个包裹")}</View>
+                                                {parcels.map((parcel) => (
+                                                    <View key={`${parcel.orderId}-${parcel.shipmentId}-${parcel.shipmentNo}`} className="">
+                                                        {t("包裹")} {parcel.shipmentNo}：{parcel.logisticsName}
+                                                        {parcel.trackingNo ? ` · ${parcel.trackingNo}` : ""}
+                                                        {parcel.items.length > 0
+                                                            ? ` · ${parcel.items.map((i) => `${i.productName}×${i.quantity}`).join("、")}`
+                                                            : ""}
+                                                    </View>
+                                                ))}
+                                            </View>
+                                        </View>
+                                    ) : null}
+                                    <View className="user-order-info-expressage-box">
+                                        <View className="expressage-info">
+                                            <View className="">{orderInfo.logisticsName || parcels[0]?.logisticsName}</View>
+                                            <View className="">{orderInfo.trackingNo || parcels[0]?.trackingNo}</View>
+                                        </View>
+                                        {!!(orderInfo.trackingNo || parcels[0]?.trackingNo) ? (
+                                            <View className="copy-btn" onClick={() => handleCopy(orderInfo.trackingNo || parcels[0]?.trackingNo)}>
+                                                {t("复制")}
+                                            </View>
+                                        ) : null}
                                     </View>
+                                    {shippingInfo.length > 0 ? (
+                                        <View className="shippingInfo-box">
+                                            <View className={`shippingInfo-box-content${!showMore ? " dim" : ""}${showMore ? " more-height" : ""}`}>
+                                                {/* 旧 up-steps（uview-plus，column/dot）→ 自绘时间轴 */}
+                                                <View className="user-order-info-shipping-steps">
+                                                    {shippingInfo.map((trace, index) => (
+                                                        <View className="shipping-step" key={index}>
+                                                            <View className={`step-dot${index === 0 ? " active" : ""}`} />
+                                                            <View className="step-content">
+                                                                <View className="step-title">{trace.acceptStation}</View>
+                                                                <View className="step-desc">{trace.acceptTime}</View>
+                                                            </View>
+                                                        </View>
+                                                    ))}
+                                                </View>
+                                            </View>
+                                            <View className="shippingInfo-btn" onClick={() => setShowMore((prev) => !prev)}>
+                                                {showMore ? t("收起") : t("展开")}
+                                                {showMore ? (
+                                                    <Text className="iconfont-h5 icon-up" />
+                                                ) : (
+                                                    <Text className="iconfont-h5 icon-arrowdown" />
+                                                )}
+                                            </View>
+                                        </View>
+                                    ) : (
+                                        <View className="emptyText">{emptyText}</View>
+                                    )}
                                 </View>
+                            ) : null}
                                 {itemsGroup.map((items, index) => (
                                     <View className="product-card-group" key={index}>
                                         {itemsGroup.length > 1 && (items[0].shopId === 0 || items[0]?.shopTitle) ? (
@@ -894,7 +953,7 @@ export default function OrderInfo() {
                                         ) : null}
 
                                         {items.map((item: OrderInfoItemElement) => (
-                                            <View className="user-order-info-item-box" key={item.productId}>
+                                            <View className="user-order-info-item-box" key={item.itemId}>
                                                 <View className="product-card-item">
                                                     <View
                                                         className="product-card-item-left"
@@ -912,7 +971,7 @@ export default function OrderInfo() {
                                                         onClick={() => handleLink(item.productId, orderInfo.shopId)}
                                                     >
                                                         <View className="product-info-box">
-                                                            <View className="right-title user-order-info-line2">
+                                                            <View className="right-title line1">
                                                                 {showPresaleCard ? (
                                                                     <Text className="presale-tag">{t("预售")}</Text>
                                                                 ) : null}
@@ -921,11 +980,12 @@ export default function OrderInfo() {
                                                             <View className="product-price">
                                                                 <FormatPrice
                                                                     showText={false}
-                                                                    fontStyle={amountStyle}
-                                                                    currencyStyle={amountStyle}
-                                                                    decimalsStyle={amountStyle}
-                                                                    withExact priceData={item.price}
+                                                                    fontStyle={itemStyle}
+                                                                    currencyStyle={itemStyle}
+                                                                    decimalsStyle={itemStyle}
+                                                                    hideZeroDecimals withExact priceData={item.price}
                                                                 />
+                                                                <View className="od-qty">x{item.quantity}</View>
                                                             </View>
                                                         </View>
                                                         {hasSkuText(item.skuData) ? (
@@ -954,11 +1014,6 @@ export default function OrderInfo() {
                                                                 </View>
                                                             </View>
                                                         ) : null}
-                                                        <View className="right-price">
-                                                            <View className="right-price-quantity">
-                                                                x<Text>{item.quantity}</Text>
-                                                            </View>
-                                                        </View>
                                                     </View>
                                                     {!isMeituanDelivery &&
                                                     orderInfo.payStatus === 2 &&
@@ -1116,9 +1171,10 @@ export default function OrderInfo() {
                             {(!(orderInfo as any).digitalAccess || (orderInfo as any).digitalAccess.mode === "opened") && <UpstreamDelivery orderId={Number(orderInfo.orderId || 0)} />}
 
                             <View className="money-card user-order-info-card-space">
-                                <View className="money-title-box" onClick={() => setShowUp((prev) => !prev)}>
+                                <View className="money-title-box" aria-label={feesOpen ? t("收起金额明细") : t("展开金额明细")} onClick={() => setFeesOpen((prev) => !prev)}>
                                     <View className="money-title">
-                                        {t("订单总价")}
+                                        {orderInfo.payStatus === 2 || refunded || refunding ? t("实付金额") : t("订单总价")}
+                                        {feesOpen ? <ArrowUp size={12} color="#999" /> : <ArrowDown size={12} color="#999" />}
                                         {isOverseasSkin ? <Text>{t("(含增值税)")}</Text> : null}
                                     </View>
                                     <View className="money-price">
@@ -1129,27 +1185,22 @@ export default function OrderInfo() {
                                                 fontStyle={totalStyle}
                                                 currencyStyle={totalStyle}
                                                 decimalsStyle={totalStyle}
-                                                withExact priceData={orderInfo.totalAmount}
+                                                hideZeroDecimals withExact priceData={(refunded || refunding || orderInfo.payStatus === 2) && Number(orderInfo.paidAmount) > 0 ? orderInfo.paidAmount : orderInfo.totalAmount}
                                             />
                                         </View>
-                                        {showUp ? (
-                                            <Text className="iconfont-h5 icon-up" />
-                                        ) : (
-                                            <Text className="iconfont-h5 icon-arrowdown" />
-                                        )}
                                     </View>
                                 </View>
-                                {showUp ? (
-                                    <>
+                                {feesOpen ? (
+                                    <View className="od-breakdown">
                                         <View className="money-card-item">
-                                            <Text className="user-order-info-order-item-label bold">{t("商品总价")}</Text>
+                                            <Text className="user-order-info-order-item-label bold">{t("订单金额")}</Text>
                                             <FormatPrice
                                                 showText={false}
                                                 isBottom={false}
                                                 fontStyle={amountStyle}
                                                 currencyStyle={amountStyle}
                                                 decimalsStyle={amountStyle}
-                                                withExact priceData={orderInfo.productAmount}
+                                                hideZeroDecimals withExact priceData={orderInfo.productAmount}
                                             />
                                         </View>
                                         {orderInfo.unpaidAmount && orderInfo.unpaidAmount > 0 ? (
@@ -1161,7 +1212,7 @@ export default function OrderInfo() {
                                                     fontStyle={amountStyle}
                                                     currencyStyle={amountStyle}
                                                     decimalsStyle={amountStyle}
-                                                    withExact priceData={orderInfo.unpaidAmount}
+                                                    hideZeroDecimals withExact priceData={orderInfo.unpaidAmount}
                                                 />
                                             </View>
                                         ) : null}
@@ -1175,7 +1226,7 @@ export default function OrderInfo() {
                                                     fontStyle={amountStyle}
                                                     currencyStyle={amountStyle}
                                                     decimalsStyle={amountStyle}
-                                                    withExact priceData={taxRateAmountValue}
+                                                    hideZeroDecimals withExact priceData={taxRateAmountValue}
                                                 />
                                             </View>
                                         ) : null}
@@ -1188,7 +1239,7 @@ export default function OrderInfo() {
                                                     fontStyle={amountStyle}
                                                     currencyStyle={amountStyle}
                                                     decimalsStyle={amountStyle}
-                                                    withExact priceData={orderInfo.serviceFee}
+                                                    hideZeroDecimals withExact priceData={orderInfo.serviceFee}
                                                 />
                                             </View>
                                         ) : null}
@@ -1203,7 +1254,7 @@ export default function OrderInfo() {
                                                         fontStyle={amountStyle}
                                                         currencyStyle={amountStyle}
                                                         decimalsStyle={amountStyle}
-                                                        withExact priceData={shippingFeeAmount}
+                                                        hideZeroDecimals withExact priceData={shippingFeeAmount}
                                                     />
                                                 ) : (
                                                     <Text className="free-text">{t(shippingFeeFreeTextKey)}</Text>
@@ -1236,7 +1287,7 @@ export default function OrderInfo() {
                                                     fontStyle={discountStyle}
                                                     currencyStyle={discountStyle}
                                                     decimalsStyle={discountStyle}
-                                                    withExact priceData={orderInfo.balance}
+                                                    hideZeroDecimals withExact priceData={orderInfo.balance}
                                                 />
                                             </View>
                                         ) : null}
@@ -1251,7 +1302,7 @@ export default function OrderInfo() {
                                                     fontStyle={discountStyle}
                                                     currencyStyle={discountStyle}
                                                     decimalsStyle={discountStyle}
-                                                    withExact priceData={orderInfo.pointsAmount}
+                                                    hideZeroDecimals withExact priceData={orderInfo.pointsAmount}
                                                 />
                                             </View>
                                         ) : null}
@@ -1264,7 +1315,7 @@ export default function OrderInfo() {
                                                     fontStyle={discountStyle}
                                                     currencyStyle={discountStyle}
                                                     decimalsStyle={discountStyle}
-                                                    withExact priceData={orderInfo.couponAmount}
+                                                    hideZeroDecimals withExact priceData={orderInfo.couponAmount}
                                                 />
                                             </View>
                                         ) : null}
@@ -1277,67 +1328,36 @@ export default function OrderInfo() {
                                                     fontStyle={discountStyle}
                                                     currencyStyle={discountStyle}
                                                     decimalsStyle={discountStyle}
-                                                    withExact priceData={orderInfo.discountAmount}
+                                                    hideZeroDecimals withExact priceData={orderInfo.discountAmount}
                                                 />
                                             </View>
                                         ) : null}
-                                        {orderInfo.payStatus == 2 ? (
-                                            <View className="money-card-item">
-                                                <Text className="user-order-info-order-item-label bold">{t("实付款")}</Text>
-                                                <FormatPrice
-                                                    showText={false}
-                                                    isBottom={false}
-                                                    fontStyle={amountStyle}
-                                                    currencyStyle={amountStyle}
-                                                    decimalsStyle={amountStyle}
-                                                    withExact priceData={orderInfo.totalAmount}
-                                                />
-                                            </View>
-                                        ) : null}
-                                    </>
+                                    </View>
                                 ) : null}
+                                <View className="od-meta">
+                                    <View className="od-pair">{t("订单编号")}<View>{orderInfo.orderSn}
+                                        <Text className="od-copy" onClick={() => handleCopy(orderInfo.orderSn)}>{t("复制")}</Text></View></View>
+                                    {details && <View className="od-more">
+                                        {orderInfo.addTime && <View className="od-pair">{t("下单时间")}<View>{orderInfo.addTime}</View></View>}
+                                        {orderInfo.payTime && <View className="od-pair">{t("付款时间")}<View>{orderInfo.payTime}</View></View>}
+                                        {orderInfo.invoiceData?.invoiceType > 0 && <View className="od-pair">{t("发票信息")}<View>
+                                            {orderInfo.invoiceData.invoiceType === 2 ? t("增值税专用发票") : t("普通发票")} · {orderInfo.invoiceData.titleType === 1 ? t("个人") : t("企业")}
+                                        </View></View>}
+                                        {productCardShopId != null && !isPickupOrder && !isLocalDeliveryOrder && !isReserveOrder &&
+                                            <View className="od-pair" onClick={() => handleToShop(productCardShopId)}>{t("店铺")}<View>{productCardShopTitle} ›</View></View>}
+                                        {orderInfo.shippingTypeName && <View className="od-pair">{t("配送方式")}<View>{t(orderInfo.shippingTypeName)}</View></View>}
+                                        {(isGiftCardExchangeOrder || orderInfo.payTypeId > 0) && <View className="od-pair">{t("支付方式")}<View>
+                                            {isGiftCardExchangeOrder ? t("礼品卡兑换") : orderInfo.payTypeId === 1 ? t("在线支付") :
+                                                orderInfo.payTypeId === 2 ? t("货到付款") : t("线下支付")}
+                                        </View></View>}
+                                    </View>}
+                                </View>
+                                <View className="od-fold" aria-label={details ? t("收起订单信息") : t("展开订单信息")} onClick={() => setDetails(!details)}>
+                                    {details ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+                                </View>
                             </View>
 
-                            {!isMeituanDelivery ? (
-                                <View className="pay-card user-order-info-card-space">
-                                    {orderInfo.shippingTypeName ? (
-                                        <View className="pay-card-item">
-                                            <Text className="user-order-info-order-item-label">{t("配送方式")}</Text>
-                                            <Text>{t(orderInfo.shippingTypeName)}</Text>
-                                        </View>
-                                    ) : null}
-                                    <View className="pay-card-item">
-                                        <Text className="user-order-info-order-item-label">{t("支付方式")}：</Text>
-                                        {isGiftCardExchangeOrder ? (
-                                            <Text>{t("礼品卡兑换")}</Text>
-                                        ) : (
-                                            <Text>
-                                                {orderInfo.payTypeId === 1
-                                                    ? t("在线支付")
-                                                    : orderInfo.payTypeId === 2
-                                                      ? t("货到付款")
-                                                      : t("线下支付")}
-                                            </Text>
-                                        )}
-                                    </View>
-                                </View>
-                            ) : null}
-
-                            {!isMeituanDelivery ? (
-                                <View className="order-card user-order-info-card-space">
-                                    <View className="order-card-item justify-between">
-                                        <Text className="user-order-info-order-item-label">{t("订单编号")}</Text>
-                                        <Text>{orderInfo.orderSn}</Text>
-                                    </View>
-                                    <View className="order-card-item justify-between">
-                                        <Text className="user-order-info-order-item-label">{t("下单时间")}</Text>
-                                        <Text>{orderInfo.addTime}</Text>
-                                    </View>
-                                    {orderCardStatusText ? <View className="order-card-item">{orderCardStatusText}</View> : null}
-                                </View>
-                            ) : null}
-
-                            {deliveryProgress ? (
+                            {deliveryProgress && (deliveryProgress.staffName || deliveryProgress.steps?.length > 0) ? (
                                 <View className="expressage-card user-order-info-card-space">
                                     <View className="shippingInfo-title">
                                         {deliveryProgress.type === 2 ? t("服务进度") : t("配送进度")}
@@ -1375,81 +1395,20 @@ export default function OrderInfo() {
                                 </View>
                             ) : null}
 
-                            {!isMeituanDelivery &&
-                            orderInfo.orderId &&
-                            (orderInfo.orderStatus === 2 || orderInfo.orderStatus === 5) &&
-                            (orderInfo as any).isCycleOrder !== 1 &&
-                            orderInfo.shippingTypeId !== 3 ? (
-                                <View className="expressage-card user-order-info-card-space">
-                                    {shippingInfo.length === 0 ? (
-                                        <View className="shippingInfo-title">{t("物流信息")}</View>
-                                    ) : null}
-
-                                    {parcels.length > 1 ? (
-                                        <View className="user-order-info-expressage-box">
-                                            <View className="expressage-info">
-                                                <View className="">{t("本订单共")} {parcels.length} {t("个包裹")}</View>
-                                                {parcels.map((parcel) => (
-                                                    <View key={`${parcel.orderId}-${parcel.shipmentId}-${parcel.shipmentNo}`} className="">
-                                                        {t("包裹")} {parcel.shipmentNo}：{parcel.logisticsName}
-                                                        {parcel.trackingNo ? ` · ${parcel.trackingNo}` : ""}
-                                                        {parcel.items.length > 0
-                                                            ? ` · ${parcel.items.map((i) => `${i.productName}×${i.quantity}`).join("、")}`
-                                                            : ""}
-                                                    </View>
-                                                ))}
-                                            </View>
-                                        </View>
-                                    ) : null}
-                                    <View className="user-order-info-expressage-box">
-                                        <View className="expressage-info">
-                                            <View className="">{orderInfo.logisticsName}</View>
-                                            <View className="">{orderInfo.trackingNo}</View>
-                                        </View>
-                                        {orderInfo.logisticsName !== "无需配送" ? (
-                                            <View className="copy-btn" onClick={() => handleCopy(orderInfo.trackingNo)}>
-                                                {t("复制")}
-                                            </View>
-                                        ) : null}
-                                    </View>
-                                    {shippingInfo.length > 0 ? (
-                                        <View className="shippingInfo-box">
-                                            <View className={`shippingInfo-box-content${!showMore ? " dim" : ""}${showMore ? " more-height" : ""}`}>
-                                                {/* 旧 up-steps（uview-plus，column/dot）→ 自绘时间轴 */}
-                                                <View className="user-order-info-shipping-steps">
-                                                    {shippingInfo.map((trace, index) => (
-                                                        <View className="shipping-step" key={index}>
-                                                            <View className={`step-dot${index === 0 ? " active" : ""}`} />
-                                                            <View className="step-content">
-                                                                <View className="step-title">{trace.acceptStation}</View>
-                                                                <View className="step-desc">{trace.acceptTime}</View>
-                                                            </View>
-                                                        </View>
-                                                    ))}
-                                                </View>
-                                            </View>
-                                            <View className="shippingInfo-btn" onClick={() => setShowMore((prev) => !prev)}>
-                                                {showMore ? t("收起") : t("展开")}
-                                                {showMore ? (
-                                                    <Text className="iconfont-h5 icon-up" />
-                                                ) : (
-                                                    <Text className="iconfont-h5 icon-arrowdown" />
-                                                )}
-                                            </View>
-                                        </View>
-                                    ) : (
-                                        <View className="emptyText">{emptyText}</View>
-                                    )}
-                                </View>
-                            ) : null}
+                            <OrderExtras order={orderInfo} refunded={refunded} open={handleLink} />
                         </View>
 
                         {/* orderType 14 为抽奖商品订单：禁展示取消/付款/确认收货/售后底栏 */}
-                        {showBottomBar ? (
+                        {(showBottomBar && !refunded && !refunding) || showService || (ordinary && actions.delOrder) || canReview || canRebuy ? (
                             <View className="user-order-info-fixed-placeholder">
                                 <View className="user-order-info-content action-bar-eGNvMjI4Mno">
                                     <View className="user-order-info-order-info-btn">
+                                        {showService && <Service phone={orderInfo.shop?.kefuPhone || ""} orderId={orderInfo.orderId} shopId={orderInfo.shopId}>
+                                            <View className="od-chat"><Chat size={21} color="#df763f" /></View>
+                                        </Service>}
+                                        {ordinary && actions.delOrder && <View className="od-delete" onClick={() => runOrderAction("delete")}>{t("删除订单")}</View>}
                                         <View className={`order-info-btn-box${showPresaleFinalPayBtn ? " presale-btn-box" : ""}`}>
+                                            {showBottomBar && !refunded && !refunding && <>
                                             {orderInfo.availableActions?.reschedule ? (
                                                 <TigButton2
                                                     className="btn"
@@ -1537,7 +1496,7 @@ export default function OrderInfo() {
                                             !pickupAftersalesDisabled &&
                                             !isLotteryOrder ? (
                                                 <TigButton2 className="btn" onClick={() => handleAfterSale(null)}>
-                                                    {t("整单售后")}
+                                                    {t("申请售后")}
                                                 </TigButton2>
                                             ) : null}
                                             {orderInfo.grouponPromotionRecordId ? (
@@ -1549,6 +1508,11 @@ export default function OrderInfo() {
                                                     {t("拼团详情")}
                                                 </TigButton2>
                                             ) : null}
+                                            </>}
+                                            {complete && ordinary && !refunded && !refunding && (!actions.toAftersales || pickupAftersalesDisabled) &&
+                                                <View className="od-pill od-disabled">{t("申请售后")}</View>}
+                                            {canRebuy && <View className="od-pill od-primary" onClick={() => runOrderAction("rebuy")}>{t("再次购买")}</View>}
+                                            {canReview && <View className="od-pill od-review" onClick={() => Taro.navigateTo({ url: "/pages/user/comment/info?id=" + orderInfo.orderId })}>{t("评价")}</View>}
                                         </View>
                                     </View>
                                 </View>
