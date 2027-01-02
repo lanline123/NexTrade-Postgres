@@ -1,5 +1,6 @@
 import { lazy, startTransition, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import { apiGet, clearToken, enterDemo, getToken, isDemo } from './api';
+import { Button, Spin } from '@douyinfe/semi-ui';
+import { apiGet, clearToken, enterDemo, getToken, isDemo, verifyAdminSession } from './api';
 import { applyAppearance, normalizeLayout, primaryColors, saveAppearance, type AppearanceSettings } from './theme';
 import { getGlobalSettingsSnapshot, saveGlobalSettingsCache } from './globalSettings';
 import AdminLayout, { type PageKey } from './layout/AdminLayout';
@@ -1872,7 +1873,42 @@ function PageLoadingFallback() {
 }
 
 export default function App() {
-  const [authed, setAuthed] = useState(() => Boolean(getToken() || isDemo()));
+  const [session, setSession] = useState<'checking' | 'authenticated' | 'anonymous' | 'error'>(() =>
+    isDemo() ? 'authenticated' : getToken() ? 'checking' : 'anonymous',
+  );
+  const authed = session === 'authenticated';
+
+  useEffect(() => {
+    if (session !== 'checking') return;
+    const token = getToken();
+    if (!token) {
+      setSession('anonymous');
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    verifyAdminSession(token, controller.signal)
+      .then((valid) => {
+        if (!active) return;
+        // 其他标签页可能刚切换账号，旧响应不能放行或清除新会话。
+        if (token !== getToken()) {
+          window.location.reload();
+          return;
+        }
+        if (!valid) clearToken();
+        setSession(valid ? 'authenticated' : 'anonymous');
+      })
+      .catch(() => {
+        if (active) setSession('error');
+      })
+      .finally(() => window.clearTimeout(timeout));
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [session]);
   const [page, setPage] = useState<string>(initialPage);
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -1990,8 +2026,8 @@ export default function App() {
   // ico-decorate 两份已移出 index.html 预加载，首次进入装修相关路由（含
   // 冷启动直达装修页）时才加载，见 src/decorateIconfont.ts。
   useEffect(() => {
-    ensureDecorateIconfonts(page);
-  }, [page]);
+    if (authed) ensureDecorateIconfonts(page);
+  }, [authed, page]);
 
   // 跨页跳转事件（列表页携带筛选参数跳转，如库存预警 → 商品列表）
   useEffect(() => {
@@ -2005,10 +2041,23 @@ export default function App() {
     return () => window.removeEventListener('admin-navigate', handler);
   }, []);
 
+  if (session === 'checking' || session === 'error') {
+    return (
+      <div role="status" style={{ minHeight: '100vh', display: 'grid', placeContent: 'center', gap: 16, textAlign: 'center' }}>
+        {session === 'checking' ? <Spin aria-label="正在验证登录状态" /> : (
+          <>
+            <span>暂时无法验证登录状态，请稍后重试。</span>
+            <Button onClick={() => setSession('checking')}>重试</Button>
+          </>
+        )}
+      </div>
+    );
+  }
+
   if (!authed) {
     return (
       <Suspense fallback={<PageLoadingFallback />}>
-        <Login onSuccess={() => setAuthed(true)} />
+        <Login onSuccess={() => setSession('authenticated')} />
       </Suspense>
     );
   }
@@ -2079,7 +2128,7 @@ export default function App() {
       onPageChange={changePage}
       onLogout={() => {
         clearToken();
-        setAuthed(false);
+        setSession('anonymous');
       }}
     >
       <TwoFactorStepUpModal />

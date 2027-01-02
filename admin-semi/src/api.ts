@@ -205,6 +205,20 @@ export function setToken(token: string) {
   localStorage.setItem('admin_access_token', token);
 }
 
+// 启动校验由入口切换登录页，避免通用 apiGet 的 401 整页刷新。
+export async function verifyAdminSession(token: string, signal: AbortSignal): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/authority/adminUser/mineDetail`, {
+    headers: { Authorization: `Bearer ${token}`, ...getContextHeaders() },
+    cache: 'no-store',
+    signal,
+  });
+  if (res.status === 401) return false;
+  const json = await readJson(res);
+  if (json.code === 401) return false;
+  if (!res.ok || json.code !== 0 || !json.data) throw new Error('登录状态校验失败');
+  return true;
+}
+
 export function clearToken() {
   localStorage.removeItem('admin_access_token');
   localStorage.removeItem('admin_demo');
