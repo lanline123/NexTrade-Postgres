@@ -1,21 +1,12 @@
 import { useState } from 'react';
-import {
-  Button,
-  Card,
-  Modal,
-  Radio,
-  RadioGroup,
-  Table,
-  Toast,
-  Typography,
-} from '@douyinfe/semi-ui';
+import { Toast } from '@douyinfe/semi-ui';
 import ProductBatchExport from './ProductBatchExport';
 import ProductBatchImport from './ProductBatchImport';
-import { apiGet, getToken, getContextHeaders } from '../api';
-import ProductPicker from '../components/ProductPicker';
+import { getToken, getContextHeaders } from '../api';
+import ProductBatchEdit from './ProductBatchEdit';
 import { useI18n } from '../i18n';
 
-const { Text } = Typography;
+
 
 export type ProductBatchMode = 'export' | 'add' | 'edit';
 
@@ -26,14 +17,7 @@ interface ProductBatchPageProps {
 
 export default function ProductBatch({ mode }: ProductBatchPageProps) {
   const { t } = useI18n();
-  const [file, setFile] = useState<File | null>(null);
   const [downloading, setDownloading] = useState(false);
-  const [modifyTypes, setModifyTypes] = useState<string[]>([]);
-  const [selectedProducts, setSelectedProducts] = useState<
-    Array<{ productId: number; productName?: string; picThumb?: string }>
-  >([]);
-  const [submitting, setSubmitting] = useState(false);
-
   /** 下载类接口统一处理：先判响应成败，失败时解析错误信封提示，绝不把错误 JSON 存成表格文件。 */
   const downloadBlob = async (res: Response, filename: string) => {
     if (!res.ok || /json|text\/html/i.test(res.headers.get('content-type') || '')) {
@@ -70,155 +54,8 @@ export default function ProductBatch({ mode }: ProductBatchPageProps) {
     }
   };
 
-  const submitUpload = async () => {
-    if (!file) {
-      Toast.error({ content: t('请选择文件!') });
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const form = new FormData();
-      form.append('file', file);
-      const res = await fetch('/adminapi/product/productBatch/productBatchModify', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${getToken()}` },
-        body: form,
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || (json.code !== undefined && json.code !== 0)) {
-        throw new Error(json.msg || json.message || t('导入失败'));
-      }
-      const vo = (json.data || {}) as {
-        addNum?: number;
-        updateNum?: number;
-        failNum?: number;
-        errorMsg?: string;
-        errorList?: string[];
-      };
-      const lines = [
-        t('新增 {add} 条，更新 {update} 条，失败 {fail} 条', {
-          add: vo.addNum ?? 0,
-          update: vo.updateNum ?? 0,
-          fail: vo.failNum ?? 0,
-        }),
-      ];
-      if (vo.errorMsg) lines.push(vo.errorMsg);
-      (vo.errorList || []).slice(0, 20).forEach((item) => lines.push(item));
-      Modal.info({
-        title: t('导入结果'),
-        content: lines.join('\n'),
-        maskClosable: true,
-      });
-    } catch (error) {
-      Toast.error({ content: error instanceof Error ? error.message : t('导入失败') });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   if (mode === 'export') return <ProductBatchExport downloadBlob={downloadBlob} />;
 
-  if (mode === 'add') {
-    return <ProductBatchImport downloading={downloading} onDownload={downloadTemplate} />;
-  }
-
-  const MODIFY_OPTIONS = [
-    { lable: '商品上下架状态', key: 'productStatus' },
-    { lable: '商品名称', key: 'productName' },
-    { lable: '商品分类', key: 'categoryId' },
-    { lable: '商品品牌', key: 'brandId' },
-    { lable: '商品货号', key: 'productSn' },
-    { lable: '条形编码', key: 'productTsn' },
-    { lable: '商品售价', key: 'productPrice' },
-  ];
-
-  return (
-    <Card shadows="hover" className="product-batch-page">
-      <div className="batch-notice">
-        <p>{t('上传说明')}</p>
-        <p>{t('1、请先下载模板文件，按模板填写后上传导入；仅支持 .xls / .xlsx / .csv 格式，一次最多导入 2000 条数据。')}</p>
-        <p>{t('2、商品分类：请按分类级别依次填写名称，使用 | 分隔，比如：家用电器 | 电视 | 平板电视；商品品牌：填写品牌名称。')}</p>
-        <p>{t('3、是否上架：填1代表上架，0代表下架；关键词：请用空格分隔。')}</p>
-        <p>{t('4、商品图片请填写完整 http 链接（多张图片用 | 分隔，第一张作为主图），单次最多上传 3000 张。')}</p>
-      </div>
-      <div className="batch-form-row">
-        <label style={{ cursor: 'pointer' }}>
-          <input
-            type="file"
-            accept=".xls,.xlsx,.csv"
-            style={{ display: 'none' }}
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-          <Button theme="solid" type="primary">
-            {file ? t('已选择：{name}', { name: file.name }) : t('添加文件')}
-          </Button>
-        </label>
-        <Button onClick={downloadTemplate}>{t('下载导入模板')}</Button>
-      </div>
-      <Button theme="solid" type="primary" loading={submitting} onClick={submitUpload}>
-        {t('提 交')}
-      </Button>
-      {mode === 'edit' ? (
-        <>
-          <div className="batch-form-row">
-            <Text strong>{t('选择修改：')}</Text>
-            <RadioGroup type="button" value={modifyTypes[0] || ''} onChange={(event) => setModifyTypes([event.target.value])}>
-              {MODIFY_OPTIONS.map((item) => (
-                <Radio key={item.key} value={item.key}>
-                  {t(item.lable)}
-                </Radio>
-              ))}
-            </RadioGroup>
-          </div>
-          <div className="batch-form-row" style={{ alignItems: 'flex-start', flexDirection: 'column' }}>
-            <Text strong>{t('商品信息：')}</Text>
-            <ProductPicker
-              value={selectedProducts.map((item) => item.productId)}
-              onChange={(ids) => {
-                if (!ids.length) {
-                  setSelectedProducts([]);
-                  return;
-                }
-                apiGet<{ records: Array<{ productId: number; productName?: string; picThumb?: string }> }>(
-                  '/product/product/list',
-                  { page: 1, size: 100, productIds: ids.join(',') },
-                )
-                  .then((result) => {
-                    setSelectedProducts(
-                      (result.records || []).filter((item) => ids.includes(Number(item.productId))),
-                    );
-                  })
-                  .catch(() => undefined);
-              }}
-              max={100}
-            />
-            <Table
-              size="small"
-              style={{ width: '100%' }}
-              pagination={false}
-              rowKey="productId"
-              dataSource={selectedProducts}
-              columns={[
-                {
-                  title: t('商品信息'),
-                  dataIndex: 'productName',
-                  render: (value: string, row: { picThumb?: string }) => (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {row.picThumb ? <img src={row.picThumb} alt="" width={32} height={32} style={{ borderRadius: 4, objectFit: 'cover' }} /> : null}
-                      <span>{value || '-'}</span>
-                    </div>
-                  ),
-                },
-              ]}
-            />
-            <Text type="tertiary" size="small">
-              {t('已选 {count} 件商品；修改项以上传的模板文件内容为准，提交后按 productBatchModify 处理。', {
-                count: selectedProducts.length,
-              })}
-            </Text>
-          </div>
-        </>
-      ) : null}
-    </Card>
-  );
+  const upload = <ProductBatchImport downloading={downloading} onDownload={downloadTemplate} />;
+  return mode === 'add' ? upload : <ProductBatchEdit upload={upload} />;
 }

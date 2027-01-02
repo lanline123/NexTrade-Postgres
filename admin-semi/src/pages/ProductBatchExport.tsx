@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Button, Select, Toast } from '@douyinfe/semi-ui';
 import { Boxes, ChevronDown, Download, FolderTree, Info, PackageCheck, PackageMinus, RotateCcw, Tags } from 'lucide-react';
-import { apiGet, getContextHeaders, getToken } from '../api';
+import { loadOptions, type Option } from './productBatchOptions';
+import { getContextHeaders, getToken } from '../api';
 import ProductPicker from '../components/ProductPicker';
 import { useI18n } from '../i18n';
 import './productBatchExport.css';
@@ -20,28 +21,6 @@ const fields = [
   '商品规格', '商品规格图', '规格编码', '规格条码', '商品详情图', '商品售价', '库存', '市场价',
   '商品条码', '搜索关键词', '商品描述', '成本价',
 ];
-
-type Category = { categoryId: number; categoryName: string; children?: Category[] };
-type Brand = { brandId: number; brandName: string };
-type Option = { label: string; value: number };
-
-async function loadOptions(scope: number) {
-  if (scope === 1) {
-    const data = await apiGet<Category[] | { records: Category[] }>('/product/category/getAllCategory');
-    const options: Option[] = [];
-    function walk(nodes: Category[], prefix = '') {
-      for (const node of nodes) {
-        const label = prefix + node.categoryName;
-        options.push({ label, value: node.categoryId });
-        if (node.children?.length) walk(node.children, label + ' / ');
-      }
-    }
-    walk(Array.isArray(data) ? data : data.records);
-    return options;
-  }
-  const data = await apiGet<{ records?: Brand[]; list?: Brand[] }>('/product/brand/list', { page: 1, size: 200 });
-  return (data.records || data.list || []).map(({ brandId, brandName }) => ({ label: brandName, value: brandId }));
-}
 
 function SpreadsheetArt() {
   return (
