@@ -1,99 +1,179 @@
-/* 库存日历（inventoryCalendar）页面专属样式 */
-
-/* 工具栏（筛选 + 周期切换 + 操作按钮） */
-.stock-calendar-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 4px 0;
-}
-
-.cal-total {
-  color: var(--semi-color-text-2);
+.stock-calendar-page {
+  --cal-paper: var(--semi-color-bg-1);
+  --cal-muted: var(--semi-color-text-2);
+  --cal-line: var(--semi-color-border);
+  --cal-head: color-mix(in srgb, var(--cal-paper), var(--semi-color-text-0) 3%);
+  --cal-accent: var(--semi-color-primary);
+  --cal-tint: color-mix(in srgb, var(--cal-paper), var(--cal-accent) 6%);
+  --cal-open: #09846c;
+  --cal-full: #cb6533;
+  min-width: 0;
+  color: var(--semi-color-text-0);
   font-size: 14px;
-  white-space: nowrap;
+  container-type: inline-size;
 }
 
-/* 商品信息单元格 */
-.cal-product {
+.stock-calendar-page > header, .cal-panel {
+  background: var(--cal-paper);
+  border-radius: 12px;
+  border: 1px solid var(--cal-line);
+}
+
+.stock-calendar-page > header { margin-bottom: 14px; }
+.cal-panel { overflow: hidden; }
+.cal-bar, .cal-group, .cal-caption, .cal-key, .cal-switch, .cal-period, .cal-product {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 8px;
-  min-width: 0;
 }
-
-.cal-product-name {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.cal-bar, .cal-caption {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 18px 20px;
 }
-
-.cal-ellipsis {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: middle;
+.cal-group { flex-wrap: wrap; }
+.cal-filters .semi-input-wrapper { width: 224px; }
+.cal-filters .semi-select { width: 178px; }
+.cal-caption { padding-top: 0; color: var(--cal-muted); font-size: 12px; }
+.cal-key { gap: 6px; }
+.cal-key i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-left: 8px;
+  background: var(--cal-open);
 }
-
-/* 日期表头（周几 + MM-DD） */
-.cal-day-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  line-height: 18px;
-  padding: 6px 0;
+.cal-key i:nth-child(2) { background: var(--cal-full); }
+.cal-key i:last-child { background: var(--semi-color-disabled-text); }
+.cal-switch { padding: 3px; gap: 0; background: var(--semi-color-fill-0); border-radius: 8px; }
+.cal-switch button, .cal-period, .cal-product, .cal-cell {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  border-radius: 6px;
+  transition: background-color .15s, box-shadow .15s, color .15s;
 }
-
-.cal-day-week {
+.cal-switch button { padding: 5px 16px; color: var(--cal-muted); }
+.cal-switch button[aria-pressed=true] {
+  background: var(--cal-paper);
+  box-shadow: 0 1px 4px #172a461a;
+  color: var(--cal-accent);
   font-weight: 600;
 }
-
-.cal-day-date {
-  color: var(--semi-color-text-2);
-  font-size: 12px;
+.cal-period { font-size: 17px; font-weight: 600; padding: 5px; font-variant-numeric: tabular-nums; }
+.cal-period svg, .cal-period:hover, .cal-switch button:hover { color: var(--cal-accent); }
+.cal-store-icon { margin: 0 7px 0 11px; color: var(--cal-muted); }
+.cal-scroll { position: relative; overflow: auto; max-height: max(360px, calc(100dvh - 360px)); }
+.cal-grid {
+  border-spacing: 0;
+  width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-
-/* 日期单元格 */
+.cal-grid :is(th, td) {
+  border-bottom: 1px solid var(--cal-line);
+  padding: 6px;
+  min-width: 88px;
+  box-sizing: border-box;
+}
+.cal-grid th {
+  position: sticky;
+  font-weight: 500;
+  background: var(--cal-paper);
+  z-index: 1;
+}
+.cal-grid thead th { top: 0; background: var(--cal-head); padding: 10px 6px; z-index: 2; }
+.cal-grid th:first-child {
+  left: 0;
+  width: 258px;
+  min-width: 258px;
+  text-align: left;
+  box-shadow: 1px 0 var(--cal-line);
+}
+.cal-grid thead th:first-child { z-index: 3; padding-left: 20px; }
+.cal-grid thead span { display: block; font-size: 12px; color: var(--cal-muted); margin-bottom: 3px; }
+.cal-grid .today { background: var(--cal-tint); }
+.cal-grid .today, .cal-grid .today span { color: var(--cal-accent); }
+.cal-grid thead .today { box-shadow: inset 0 3px var(--cal-accent); }
+.cal-grid tbody tr:hover > *, .cal-grid .selected > * { background: var(--cal-head); }
+.cal-grid tbody .selected th { background: var(--cal-tint); }
+.cal-product { width: 244px; text-align: left; padding: 6px 8px; }
+.cal-product i {
+  flex: 0 0 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--semi-color-disabled-text);
+}
+.cal-product:hover i, .selected .cal-product i { box-shadow: inset 0 0 0 4px var(--cal-accent); }
+.cal-product > svg, .cal-item .semi-image { flex: none; border-radius: 8px; color: var(--cal-muted); }
+.cal-item { position: relative; }
+.cal-item .semi-image { position: absolute; left: 32px; top: 50%; transform: translateY(-50%); }
+.cal-item .semi-image + .cal-product i { margin-right: 54px; }
+.cal-item img { object-fit: cover; }
+.cal-product > span { min-width: 0; }
+.cal-product small, .cal-cell span, .cal-caption { color: var(--semi-color-text-2); }
+.cal-product strong, .cal-product small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 20px;
+}
+.cal-product small { font-size: 12px; color: var(--cal-muted); }
+.cal-product small svg { vertical-align: -1px; margin-right: 4px; }
 .cal-cell {
+  width: 100%;
+  min-height: 70px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 58px;
-  padding: 6px 0;
-}
-
-.cal-cell-stock {
-  line-height: 18px;
-}
-
-.cal-cell-used {
-  color: var(--semi-color-text-2);
+  gap: 3px;
   font-size: 12px;
-  line-height: 16px;
+  color: var(--cal-muted);
+  --status: var(--cal-open);
 }
-
-.cal-cell-empty {
-  color: var(--semi-color-text-2);
+.cal-cell strong { font-size: 20px; line-height: 24px; color: var(--status); }
+.cal-cell.full { --status: var(--cal-full); background: color-mix(in srgb, var(--status) 6%, transparent); }
+.cal-cell.full strong { font-size: 15px; }
+.cal-cell i { width: 60%; max-width: 66px; margin-top: 3px; background: var(--semi-color-fill-1); }
+.cal-cell i, .cal-cell b { display: block; height: 4px; border-radius: 4px; }
+.cal-cell b { background: var(--status); }
+.cal-cell.unset { flex-direction: row; }
+.cal-cell:hover, .cal-cell:focus-visible {
+  background: var(--cal-tint);
+  color: var(--cal-accent);
+  box-shadow: inset 0 0 0 1px var(--cal-accent);
 }
-
-/* 隐藏表头全选框（旧页为单选，无全选） */
-.stock-calendar-table .semi-table-thead .semi-table-column-selection {
-  visibility: hidden;
+.cal-empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 280px;
+  color: var(--cal-muted);
 }
+.cal-panel .semi-pagination { justify-content: flex-end; padding: 16px; flex-wrap: wrap; }
 
-/* 日期列表头 hover 高亮（对齐旧 .day-cell） */
-.stock-calendar-table .semi-table-tbody .semi-table-row-cell:hover {
-  background-color: var(--semi-color-primary-light-default);
+.cal-dialog .semi-modal-body { overflow: auto; max-height: 70dvh; }
+.cal-form-control, .cal-form-control > *, .cal-exclude-block .semi-select { max-width: 100%; }
+
+@container (max-width: 720px) {
+  .cal-bar, .cal-caption { padding: 12px; }
+  .cal-caption { padding-top: 0; }
+  .cal-group { gap: 6px; }
+  .cal-filters { width: 100%; }
+  .cal-filters .semi-input-wrapper { width: 100%; }
+  .cal-filters .semi-select { flex: 1; min-width: 110px; }
+  .cal-period { font-size: 14px; gap: 5px; padding: 2px; }
+  .cal-grid th:first-child { min-width: 136px; width: 136px; }
+  .cal-product { width: 123px; gap: 5px; padding: 4px 0; font-size: 13px; }
+  .cal-product > svg, .cal-item .semi-image { display: none; }
+  .cal-item .semi-image + .cal-product i { margin-right: 0; }
+  .cal-grid :is(th, td) { min-width: 78px; padding: 4px; }
+  .cal-key i:first-child { margin-left: 0; }
 }
 
 /* 弹窗内表单 */
@@ -211,11 +291,6 @@
 }
 
 @media only screen and (max-width: 767px) {
-  .stock-calendar-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
   .cal-form-field {
     flex-direction: column;
     gap: 6px;

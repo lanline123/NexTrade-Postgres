@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
-  Card,
+  Pagination,
+  Spin,
   Checkbox,
   DatePicker,
   Image,
@@ -11,12 +12,12 @@ import {
   Radio,
   RadioGroup,
   Select,
-  Space,
   Table,
   Toast,
   Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, Layers, Package, Plus, Store } from 'lucide-react';
 import { IconRefresh, IconSearch } from '@douyinfe/semi-icons';
 import { apiGet, apiPost, isDemo } from '../api';
 import { useI18n } from '../i18n';
@@ -293,7 +294,7 @@ export default function InventoryCalendars() {
   const { t } = useI18n();
   const [loading, setLoading] = useState(!isDemo());
   const [rows, setRows] = useState<CalendarRow[]>([]);
-  const [dayList, setDayList] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
@@ -307,10 +308,10 @@ export default function InventoryCalendars() {
   const [query, setQuery] = useState<CalendarQuery>(initialQuery);
   const [storeOptions, setStoreOptions] = useState<ShopOptionItem[]>([]);
 
-  // 单选行（旧页为单选复选框，隐藏表头全选）
-  const [selectedKeys, setSelectedKeys] = useState<Array<string | number>>([]);
   const [selectedRow, setSelectedRow] = useState<CalendarRow | null>(null);
 
+  const dailyRequest = useRef(0);
+  const calendarScroll = useRef<HTMLDivElement>(null);
   const [dayModal, setDayModal] = useState<DayModalState>(closedDayModal);
   const [unified, setUnified] = useState<UnifiedModalState>(closedUnifiedModal);
   const [slotModal, setSlotModal] = useState<SlotModalState>(closedSlotModal);
@@ -327,6 +328,8 @@ export default function InventoryCalendars() {
     if (isDemo()) return;
     let alive = true;
     setLoading(true);
+    setFailed(false);
+    setSelectedRow(null);
     apiGet<{ records: CalendarRow[]; total: number }>('/o2o/stockCalendar/pageList', {
       page,
       size,
@@ -349,12 +352,15 @@ export default function InventoryCalendars() {
           ),
         }));
         setRows(records);
-        setDayList((records[0]?.dateStockList || []).map((item) => item.stockDate));
         setTotal(result.total || 0);
-        setSelectedKeys([]);
-        setSelectedRow(null);
       })
-      .catch((error) => alive && Toast.error({ content: error.message }))
+      .catch((error) => {
+        if (!alive) return;
+        setFailed(true);
+        setRows([]);
+        setTotal(0);
+        Toast.error({ content: error.message });
+      })
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -407,8 +413,8 @@ export default function InventoryCalendars() {
   const changePeriod = (direction: 'prev' | 'next') => {
     if (timeType === 'week') {
       const next = addDays(new Date(`${query.startDate}T00:00:00`), direction === 'prev' ? -7 : 7);
-      const startDate = fmtDate(next);
-      search({ startDate, endDate: fmtDate(addDays(next, 6)) });
+      const start = next < startOfToday() ? startOfToday() : next;
+      search({ startDate: fmtDate(start), endDate: fmtDate(addDays(start, 6)) });
     } else {
       const month = shiftMonth(monthValue, direction === 'prev' ? -1 : 1);
       setMonthValue(month);
@@ -427,6 +433,7 @@ export default function InventoryCalendars() {
     const productId = Number(row.productInfo?.productId || 0);
     const skuId = Number(row.productInfo?.skuId || 0);
     const shopId = Number(row.shopInfo?.shopId || 0);
+    const request = ++dailyRequest.current;
     setDayModal({
       ...closedDayModal(),
       visible: true,
@@ -445,14 +452,16 @@ export default function InventoryCalendars() {
       shopId,
       stockDate: day,
     })
-      .then((detail) =>
+      .then((detail) => {
+        if (dailyRequest.current !== request) return;
         setDayModal((current) => ({
           ...current,
           loading: false,
           slots: (detail.timeSlotStockList || []).map((slot) => ({ ...slot, stockChange: 0 })),
-        })),
-      )
+        }));
+      })
       .catch((error) => {
+        if (dailyRequest.current !== request) return;
         Toast.error({ content: error instanceof Error ? error.message : t('加载失败') });
         setDayModal((current) => ({ ...current, loading: false }));
       });
@@ -664,97 +673,43 @@ export default function InventoryCalendars() {
 
   // ————————————————————— 渲染 —————————————————————
 
+  const today = fmtDate(new Date());
+  const dayList = useMemo(() => {
+    const dates = [];
+    for (let d = new Date(query.startDate + 'T00:00:00'); fmtDate(d) <= query.endDate; d = addDays(d, 1)) {
+      dates.push(fmtDate(d));
+    }
+    return dates;
+  }, [query.startDate, query.endDate]);
+
+  useEffect(() => {
+    const scroll = calendarScroll.current;
+    const currentDay = scroll?.querySelector<HTMLElement>('thead .today');
+    if (scroll && currentDay && timeType === 'month') {
+      scroll.scrollLeft = currentDay.offsetLeft - (scroll.querySelector('th')?.offsetWidth ?? 0);
+    }
+  }, [dayList, timeType, page]);
+
   const renderDayCell = (row: CalendarRow, day: string) => {
     const data = row.dayMap?.[day];
-    if (!Number(row.productInfo?.productId) || !Number(row.shopInfo?.shopId)) {
-      return <span className="cal-cell-empty">-</span>;
-    }
-    if (!data || Number(data.totalStock) === 0) {
-      return (
-        <div className="cal-cell">
-          <Button size="small" theme="borderless" onClick={() => openDayModal(row, day, 'set')}>
-            {t('设置库存')}
-          </Button>
-        </div>
-      );
-    }
+    if (!row.productInfo?.productId || !row.shopInfo?.shopId) return '—';
+    const configured = data && data.totalStock > 0;
+    const available = data?.availableStock ?? 0;
+    const used = data?.usedStock ?? 0;
+    const status = !configured ? 'unset' : available > 0 ? 'open' : 'full';
+    const label = configured ? t('修改库存') + ' · ' + t('可预约数：') + available + ' · ' + t('已预约数：') + used : t('设置库存');
     return (
-      <div className="cal-cell">
-        <span className="cal-cell-stock" title={t('可预约数')}>
-          {t('可预约数：')}{data.availableStock}
-        </span>
-        <span className="cal-cell-used" title={t('已预约数')}>
-          {t('已预约数：')}{Number(data.usedStock) || 0}
-        </span>
-        <Button size="small" theme="borderless" onClick={() => openDayModal(row, day, 'edit')}>
-          {t('修改库存')}
-        </Button>
-      </div>
+      <button type="button" className={'cal-cell ' + status} title={label}
+        aria-label={[row.productInfo.productName, row.shopInfo.shopName, day, label].join(' ')}
+        onClick={() => openDayModal(row, day, configured ? 'edit' : 'set')}>
+        {configured ? <>
+          <strong>{available > 0 ? available : t('约满')}</strong>
+          <span>{t('已约')} {used}</span>
+          <i><b style={{ width: Math.min(100, 100 * used / data.totalStock) + '%' }} /></i>
+        </> : <><Plus size={16} />{t('设置')}</>}
+      </button>
     );
   };
-
-  const columns = useMemo(() => {
-    const fixedColumns = [
-      {
-        title: t('商品信息'),
-        dataIndex: 'productInfo',
-        key: 'productInfo',
-        width: 280,
-        fixed: 'left' as const,
-        render: (_value: unknown, row: CalendarRow) => (
-          <div className="cal-product">
-            <Image
-              src={row.productInfo?.productImage}
-              width={40}
-              height={40}
-              style={{ objectFit: 'contain' }}
-            />
-            <span className="cal-product-name" title={row.productInfo?.productName}>
-              {row.productInfo?.productName || '-'}
-            </span>
-          </div>
-        ),
-      },
-      {
-        title: t('规格'),
-        dataIndex: 'specValue',
-        key: 'specValue',
-        width: 150,
-        fixed: 'left' as const,
-        render: (_value: unknown, row: CalendarRow) => (
-          <span className="cal-ellipsis" title={formatSpecValue(row.productInfo?.specValue)}>
-            {formatSpecValue(row.productInfo?.specValue)}
-          </span>
-        ),
-      },
-      {
-        title: t('门店'),
-        dataIndex: 'shopInfo',
-        key: 'shopInfo',
-        width: 140,
-        fixed: 'left' as const,
-        render: (_value: unknown, row: CalendarRow) => (
-          <span className="cal-ellipsis" title={row.shopInfo?.shopName}>
-            {row.shopInfo?.shopName || '-'}
-          </span>
-        ),
-      },
-    ];
-    const dayColumns = dayList.map((day) => ({
-      title: (
-        <div className="cal-day-head">
-          {timeType === 'week' ? <span className="cal-day-week">{t(weekLabel(day))}</span> : null}
-          <span className="cal-day-date">{shortDay(day)}</span>
-        </div>
-      ),
-      dataIndex: day,
-      key: day,
-      width: dayList.length > 10 ? 150 : 130,
-      render: (_value: unknown, row: CalendarRow) => renderDayCell(row, day),
-    }));
-    return [...fixedColumns, ...dayColumns];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dayList, timeType, t]);
 
   const renderExcludeBlock = (
     isExcluded: 0 | 1,
@@ -788,154 +743,152 @@ export default function InventoryCalendars() {
             value={excludeDay}
             onChange={(next) => onChange({ excludeDay: (next as number[]) || [] })}
           />
-          <p className="cal-exclude-tip">{t('仅修改商品在改日期范围内的可预约数量')}</p>
+          <p className="cal-exclude-tip">{t('仅修改商品在该日期范围内的可预约数量')}</p>
         </>
       ) : null}
     </div>
   );
 
-  const scrollX = 570 + dayList.length * (dayList.length > 10 ? 150 : 130);
+  const filtered = Boolean(query.productName || selectedStoreId);
+  const refresh = () => setReloadKey((key) => key + 1);
+  const reset = () => {
+    setProductName('');
+    setSelectedStoreId(0);
+    search({ productName: '', shopIds: '', shopScopeType: 0 });
+  };
+  const week = timeType === 'week';
+  const period = week ? query.startDate.replace(/-/g, '.') + ' – ' +
+    (query.startDate.slice(0, 4) === query.endDate.slice(0, 4) ? shortDay(query.endDate) : query.endDate).replace(/-/g, '.') :
+    monthValue.replace('-', '.');
 
   return (
     <div className="stock-calendar-page">
-      <Card className="table-card" shadows="hover">
-      <Table
-        className="stock-calendar-table"
-        loading={loading}
-        dataSource={rows}
-        rowKey="rowKey"
-        empty={isDemo() ? t('演示模式下不加载库存日历数据') : t('暂无数据')}
-        scroll={scrollX > 1000 ? { x: scrollX } : undefined}
-        rowSelection={{
-          selectedRowKeys: selectedKeys,
-          onChange: (keys: Array<string | number> = [], selectedRows: CalendarRow[] = []) => {
-            // 旧页为单选：仅保留最后一次勾选的行
-            const nextKey = keys.length ? keys[keys.length - 1] : '';
-            const nextRow = selectedRows.find((row) => row.rowKey === nextKey) || null;
-            setSelectedKeys(nextKey ? [nextKey] : []);
-            setSelectedRow(nextRow);
-          },
-        }}
-        pagination={{
-          currentPage: page,
-          pageSize: size,
-          total,
-          pageSizeOpts: [10, 20, 50],
-          showSizeChanger: true,
-          onPageChange: (nextPage: number) => {
-            setPage(nextPage);
-          },
-          onPageSizeChange: (nextSize: number) => {
-            setSize(nextSize);
-            setPage(1);
-          },
-        }}
-        columns={columns as never}
-        title={
-          <div className="stock-calendar-toolbar">
-            <Space wrap>
-              <Input
-                prefix={<IconSearch />}
-                placeholder={t('输入商品名称')}
-                value={productName}
-                onChange={setProductName}
-                onEnterPress={() => search({ productName })}
-                style={{ width: 220 }}
-              />
-              <Select
-                placeholder={t('请选择门店')}
-                filter
-                value={selectedStoreId}
-                optionList={storeSelectOptions}
-                onChange={handleStoreChange}
-                style={{ width: 180 }}
-              />
-              <Select
-                value={timeType}
-                optionList={[
-                  { label: t('按周'), value: 'week' },
-                  { label: t('按月'), value: 'month' },
-                ]}
-                onChange={(next) => changeTimeType(next as 'week' | 'month')}
-                style={{ width: 90 }}
-              />
-              <Button disabled={isPrevDisabled} onClick={() => changePeriod('prev')}>
-                {timeType === 'week' ? t('上一周') : t('上一月')}
-              </Button>
-              {timeType === 'week' ? (
-                <>
-                  <DatePicker
-                    type="date"
-                    format="yyyy-MM-dd"
-                    value={query.startDate}
-                    disabledDate={(date) => (date ? date.getTime() < startOfToday().getTime() : false)}
-                    onChange={(date, dateStr) => {
-                      const startDate = toDateText(dateStr ?? date);
-                      if (startDate) {
-                        search({
-                          startDate,
-                          endDate: fmtDate(addDays(new Date(`${startDate}T00:00:00`), 6)),
-                        });
-                      }
-                    }}
-                    style={{ width: 140 }}
-                  />
-                  <DatePicker type="date" format="yyyy-MM-dd" value={query.endDate} disabled style={{ width: 140 }} />
-                </>
-              ) : (
-                <DatePicker
-                  type="month"
-                  format="yyyy-MM"
-                  value={monthValue}
-                  disabledDate={(date) => {
-                    const first = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-                    return date ? date.getTime() < first.getTime() : false;
-                  }}
-                  onChange={(date, dateStr) => {
-                    const month = pickMonthText(date, dateStr);
-                    if (month) {
-                      setMonthValue(month);
-                      search({ startDate: monthStart(month), endDate: monthEnd(month) });
-                    }
-                  }}
-                  style={{ width: 140 }}
-                />
-              )}
-              <Button onClick={() => changePeriod('next')}>
-                {timeType === 'week' ? t('下一周') : t('下一月')}
-              </Button>
-              <Button icon={<IconRefresh />} onClick={() => setReloadKey((key) => key + 1)}>
-                {t('刷新')}
-              </Button>
-            </Space>
-            <Space wrap>
-              <span className="cal-total">
-                {t('共{count}条', { count: total })}{selectedRow ? t('，已选择1条') : ''}
-              </span>
-              {isAdmin ? (
-                <Button theme="solid" type="primary" onClick={openUnifiedModal}>
-                  {t('统一设置库存')}
-                </Button>
-              ) : null}
-              <Button disabled={!selectedRow} onClick={() => openSlotModal(selectedRow)}>
-                {t('按时段设置库存')}
-              </Button>
-            </Space>
+      <header className="cal-bar">
+        <div className="cal-group cal-filters">
+          <Input prefix={<IconSearch />} placeholder={t('搜索商品名称')} showClear
+            value={productName} onChange={(value) => {
+              setProductName(value);
+              if (!value && query.productName) search({ productName: '' });
+            }} onEnterPress={() => search({ productName: productName.trim() })} />
+          <Select prefix={<Store className="cal-store-icon" size={15} />} filter value={selectedStoreId}
+            optionList={storeSelectOptions} onChange={handleStoreChange} />
+          <Button onClick={() => search({ productName: productName.trim() })}>{t('查询')}</Button>
+          {filtered && <Button theme="borderless" onClick={reset}>{t('重置')}</Button>}
+        </div>
+        <div className="cal-group">
+          <Tooltip content={selectedRow ? selectedRow.productInfo.productName : t('请先选择左侧商品')}>
+            <span><Button icon={<Clock3 size={16} />} disabled={!selectedRow || loading}
+              onClick={() => openSlotModal(selectedRow)}>{t('按时段设置库存')}</Button></span>
+          </Tooltip>
+          {isAdmin && <Button theme="solid" icon={<Layers size={16} />} onClick={openUnifiedModal}>{t('统一设置库存')}</Button>}
+        </div>
+      </header>
+      <section className="cal-panel">
+        <div className="cal-bar">
+          <div className="cal-group cal-nav">
+            <Button icon={<ChevronLeft size={17} />} aria-label={week ? t('上一周') : t('上一月')}
+              disabled={isPrevDisabled} onClick={() => changePeriod('prev')} />
+            <DatePicker key={timeType} type={week ? 'date' : 'month'}
+              value={week ? query.startDate : monthValue}
+              format={week ? 'yyyy-MM-dd' : 'yyyy-MM'}
+              triggerRender={() => <button type="button" className="cal-period"><CalendarDays size={17} />{period}</button>}
+              disabledDate={(date) => Boolean(date && fmtDate(date) < (week ? today : monthStart(today.slice(0, 7))))}
+              onChange={(date, str) => {
+                if (week) {
+                  const startDate = toDateText(str ?? date);
+                  if (startDate) search({ startDate, endDate: fmtDate(addDays(new Date(startDate + 'T00:00:00'), 6)) });
+                } else {
+                  const month = pickMonthText(date, str);
+                  if (month) {
+                    setMonthValue(month);
+                    search({ startDate: monthStart(month), endDate: monthEnd(month) });
+                  }
+                }
+              }} />
+            <Button icon={<ChevronRight size={17} />} aria-label={week ? t('下一周') : t('下一月')}
+              onClick={() => changePeriod('next')} />
+            <Button disabled={isPrevDisabled} onClick={() => changeTimeType(timeType)}>{week ? t('今天') : t('本月')}</Button>
           </div>
-        }
-      />
-      </Card>
+          <div className="cal-group">
+            <div className="cal-switch">
+              {(['week', 'month'] as const).map((type) =>
+                <button key={type} aria-pressed={type === timeType} onClick={() => {
+                  if (type !== timeType) changeTimeType(type);
+                }}>{type === 'week' ? t('按周') : t('按月')}</button>)}
+            </div>
+            <Button theme="borderless" aria-label={t('刷新')} title={t('刷新')} icon={<IconRefresh />} onClick={refresh} />
+          </div>
+        </div>
+        <div className="cal-caption">
+          <span>{selectedRow ? t('已选择1条') : t('共{count}条', { count: total })} · {t('点击日期格设置库存')}</span>
+          <span className="cal-key"><i />{t('可预约')}<i />{t('约满')}<i />{t('未设置')}</span>
+        </div>
+        <Spin spinning={loading}>
+          <div className="cal-scroll" ref={calendarScroll} key={query.startDate + timeType + page} aria-busy={loading}>
+            <table className="cal-grid" aria-label={t('库存日历')}>
+              <thead><tr>
+                <th scope="col">{t('商品信息')} / {t('门店')}</th>
+                {dayList.map((day) => <th key={day} scope="col" className={day === today ? 'today' : ''}>
+                  <span>{day === today ? t('今天') : t(weekLabel(day))}</span>
+                  <strong>{shortDay(day).replace('-', '/')}</strong>
+                </th>)}
+              </tr></thead>
+              <tbody>{!loading && rows.map((row) => {
+                const selected = row.rowKey === selectedRow?.rowKey;
+                const product = row.productInfo;
+                return <tr key={row.rowKey} className={selected ? 'selected' : ''}>
+                  <th scope="row">
+                    <div className="cal-item">
+                      {product?.productImage && <Image src={product.productImage} width={44} height={44} alt={product.productName} />}
+                      <button className="cal-product" aria-pressed={selected}
+                        onClick={() => setSelectedRow(selected ? null : row)}>
+                        <i />
+                        {!product?.productImage && <Package size={22} />}
+                        <span>
+                          <strong title={product?.productName}>{product?.productName || '-'}</strong>
+                          {product?.specValue && <small title={formatSpecValue(product.specValue)}>{formatSpecValue(product.specValue)}</small>}
+                          <small title={row.shopInfo?.shopName}><Store size={12} />{row.shopInfo?.shopName || '-'}</small>
+                        </span>
+                      </button>
+                    </div>
+                  </th>
+                  {dayList.map((day) => <td key={day} className={day === today ? 'today' : ''}>{renderDayCell(row, day)}</td>)}
+                </tr>;
+              })}</tbody>
+            </table>
+          </div>
+          {(!rows.length || loading) && <div className="cal-empty">
+            {!loading && <>
+              <CalendarDays size={34} strokeWidth={1.5} />
+              <strong>{failed ? t('加载失败') : isDemo() ? t('演示模式下不加载库存日历数据') :
+                filtered ? t('没有匹配的商品') : t('当前时段暂无库存记录')}</strong>
+              {failed ? <Button onClick={refresh}>{t('重试')}</Button> : filtered ? <Button onClick={reset}>{t('清空筛选')}</Button> :
+                isAdmin && !isDemo() && <Button onClick={openUnifiedModal}>{t('统一设置库存')}</Button>}
+            </>}
+          </div>}
+        </Spin>
+        {!!total && <Pagination currentPage={page} pageSize={size} total={total} showSizeChanger
+          pageSizeOpts={[10, 20, 50]} onPageChange={setPage}
+          onPageSizeChange={(value) => { setSize(value); setPage(1); }} />}
+      </section>
 
       {/* 某日库存（旧 SetInventory.vue：按时间段增量修改） */}
       <Modal
+        className="cal-dialog"
+        style={{ maxWidth: 'calc(100vw - 24px)' }}
         title={`${dayModal.mode === 'edit' ? t('修改库存') : t('设置库存')}${
           dayModal.day ? `（${dayModal.day}）` : ''
         }`}
         visible={dayModal.visible}
+        okButtonProps={{ disabled: dayModal.loading || !dayModal.slots.length }}
         confirmLoading={dayModal.saving}
         onOk={saveDayModal}
         okText={t('保存')}
-        onCancel={() => setDayModal(closedDayModal())}
+        onCancel={() => {
+          if (dayModal.saving) return;
+          dailyRequest.current++;
+          setDayModal(closedDayModal());
+        }}
         width={dayModal.mode === 'edit' ? 620 : 480}
       >
         <div className="cal-modal-meta">
@@ -985,7 +938,7 @@ export default function InventoryCalendars() {
                   <InputNumber
                     size="small"
                     precision={0}
-                    min={dayModal.mode === 'set' ? 0 : undefined}
+                    min={dayModal.mode === 'set' ? 0 : -Number(slot.availableStock || 0)}
                     style={{ width: 90 }}
                     value={Number(slot.stockChange || 0)}
                     disabled={isTimeSlotDisabled(slot, dayModal.day)}
@@ -1019,6 +972,8 @@ export default function InventoryCalendars() {
 
       {/* 统一设置库存（旧 BatchSetInventory.vue） */}
       <Modal
+        className="cal-dialog"
+        style={{ maxWidth: 'calc(100vw - 24px)' }}
         title={t('统一设置库存')}
         visible={unified.visible}
         confirmLoading={unified.saving}
@@ -1171,6 +1126,8 @@ export default function InventoryCalendars() {
 
       {/* 按时段设置库存（旧 ModifyInventory.vue） */}
       <Modal
+        className="cal-dialog"
+        style={{ maxWidth: 'calc(100vw - 24px)' }}
         title={t('单个设置库存')}
         visible={slotModal.visible}
         confirmLoading={slotModal.saving}
