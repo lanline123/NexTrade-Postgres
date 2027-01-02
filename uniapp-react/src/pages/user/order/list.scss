@@ -1,28 +1,157 @@
-/* 自旧 pages/user/order/list.vue 的 <style lang="scss" scoped> 原样拷出（去 scoped） */
 .user-order-list-order {
-    min-height: calc(100vh - var(--safe-bottom, 0));
-    display: flex;
-    flex-direction: column;
+    --orders-accent: #f56216;
+    min-height: 100vh;
+    padding-bottom: calc(24rpx + env(safe-area-inset-bottom));
+    background: #f5f6f8;
+    color: #18191c;
+    font-size: 26rpx;
+    box-sizing: border-box;
 
-    /* 旧 App.vue 全局工具类（新工程未提供，随页面补齐并限定在 .user-order-list-order 内） */
-    .line1 {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+    .line1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .order-empty { min-height: 55vh; }
+    .order-sticky-header {
+        position: sticky;
+        top: 0;
+        z-index: 600;
+        background: #fff;
     }
-}
+    .orders-search, .orders-cart, .order-menu-nav, .order-list-item-top, .orders-shop,
+    .item-content-product-item-one, .orders-summary, .orders-total, .item-btn-box {
+        display: flex;
+        align-items: center;
+    }
+    .orders-search {
+        width: 100%;
+        height: 66rpx;
+        border-radius: 22rpx;
+        background: #f5f6f8;
+        color: #93969b;
 
-.order-empty {
-    flex: 1;
-    min-height: 300rpx;
-}
 
-.order-sticky-header {
-    position: sticky;
-    position: -webkit-sticky;
-    top: 0;
-    z-index: 600;
-    background-color: #fff;
+        input, taro-input-core { flex: 1; min-width: 0; color: #202124; font-size: 26rpx; }
+        .orders-clear { padding: 0 20rpx; line-height: 64rpx; font-size: 36rpx; }
+    }
+    .orders-cart {
+        position: relative;
+        height: 80rpx;
+        justify-content: center;
+        .icon-gouwuche4 { font-size: 42rpx; }
+        text, taro-text-core {
+            position: absolute;
+            top: 3rpx;
+            right: 10rpx;
+            min-width: 28rpx;
+            padding: 0 3rpx;
+            line-height: 30rpx;
+            text-align: center;
+            color: white;
+            background: var(--orders-accent);
+            border-radius: 18rpx;
+            font-size: 20rpx;
+        }
+    }
+    .order-menu-nav { padding: 8rpx 20rpx 14rpx; gap: 12rpx; }
+    .order-menu-tab {
+        flex: 1;
+        text-align: center;
+        white-space: nowrap;
+        padding: 0 6rpx;
+        line-height: 54rpx;
+        font-size: 26rpx;
+        border-radius: 18rpx;
+        background: #f5f6f8;
+        border: 1rpx solid transparent;
+        transition: background .16s, color .16s;
+        &.active { color: var(--orders-accent); border-color: currentColor; background: #fff4ed; font-weight: 500; }
+    }
+    .scrollable .order-menu-tab { flex: none; padding: 0 22rpx; }
+    .user-order-list-order-list { padding: 20rpx 20rpx 0; }
+    .order-list-item {
+        background: #fff;
+        margin-bottom: 20rpx;
+        padding: 0 24rpx 24rpx;
+        border-radius: 26rpx;
+    }
+    .order-list-item-top {
+        min-height: 84rpx;
+        justify-content: space-between;
+        gap: 14rpx;
+        border-bottom: 1rpx solid #eceef0;
+    }
+    .orders-shop { gap: 10rpx; min-width: 0; font-size: 27rpx; }
+    .icon-wuliu { font-size: 34rpx; color: var(--orders-accent); }
+    .status-name { flex: none; max-width: 50%; text-align: right; color: var(--orders-accent); }
+    .cancel-reason, .item-content-reservation, .autodeliverydays-text {
+        padding-top: 16rpx;
+        color: #797d84;
+        font-size: 23rpx;
+        overflow-wrap: anywhere;
+    }
+    .item-content-product-item-one { gap: 22rpx; padding-top: 26rpx; }
+    .item-content-product-img {
+        position: relative;
+        flex: none;
+        width: 112rpx;
+        height: 112rpx;
+        overflow: hidden;
+        border-radius: 12rpx;
+        background: #f7f8fa;
+        .gift-text {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            color: white;
+            background: var(--orders-accent);
+            font-size: 20rpx;
+            padding: 2rpx 8rpx;
+            border-radius: 0 8rpx 0 0;
+        }
+    }
+    .item-content-product-info { min-width: 0; flex: 1; }
+    .product-item-title {
+        font-size: 29rpx;
+        line-height: 1.4;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+    }
+    .presale-tag, .groupon-tag {
+        font-size: 21rpx;
+        padding: 0 6rpx;
+        margin-right: 6rpx;
+        border: 1rpx solid currentColor;
+        border-radius: 5rpx;
+        color: var(--orders-accent);
+    }
+    .orders-unit { text-align: right; font-size: 29rpx; white-space: nowrap; }
+    .sku-wrap, .orders-unit > text, .orders-unit > taro-text-core {
+        display: block;
+        margin-top: 14rpx;
+        color: #808287;
+        font-size: 22rpx;
+    }
+    .orders-summary, .item-btn-box { gap: 12rpx; flex-wrap: wrap; }
+    .orders-summary { margin-top: 24rpx; justify-content: space-between; font-size: 22rpx; }
+    .orders-date { color: #808287; font-size: 21rpx; }
+    .orders-total { gap: 6rpx; margin-left: auto; }
+    .item-btn-box { justify-content: flex-end; }
+    .item-btn-box:not(:empty) { margin-top: 20rpx; }
+    .item-btn-box .tig-button2.btn-margin {
+        width: auto;
+        min-width: 134rpx;
+        margin: 0;
+        border: 2rpx solid #e3e4e6;
+        border-radius: 15rpx;
+        min-height: 58rpx;
+        padding: 6rpx 18rpx;
+        font-size: 24rpx;
+        background: #fff;
+        color: #202124;
+        &.theme { color: var(--orders-accent); border-color: currentColor; background: #fff; }
+        &:active { background: #f6f6f6; }
+    }
 }
 
 .extraskudata-box {
@@ -86,392 +215,21 @@
     }
 }
 
-.user-order-list-attr-list {
-    padding-bottom: 10rpx;
-
-    .attr-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        height: 45rpx;
-        line-height: 45rpx;
-
-        .sub-title {
-            padding-right: 30rpx;
-        }
-
-        .item-content {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            overflow: hidden;
-
-            .content-text {
-                flex: 1;
-                text-align: end;
-            }
-
-            .right {
-                display: flex;
-                padding-left: 10rpx;
-                color: #242424;
-
-                .num {
-                    padding-left: 10rpx;
-                }
-            }
-        }
-    }
+.user-order-list-order .order-sticky-header .tig-navbar .navbar-box .navbar .navbar-content {
+    padding: 0;
+    box-sizing: border-box;
+    .middle { position: static; transform: none; width: auto; min-width: 0; pointer-events: auto; }
+    .right { padding-right: 0; }
 }
-
-.badgecolor {
-    /* 旧 :deep(.u-badge--error) 平铺；uview-plus 徽标在 React 端不再使用，保留以兼容主题覆盖 */
-    .u-badge--error {
-        background-color: var(--general);
-    }
-}
-
-.user-order-list-order-menu {
-    background-color: #fff;
-    margin-bottom: 20rpx;
-    position: static;
-    z-index: 88;
-    border-top: 2rpx solid #f0f1f2;
-
-    .order-menu-item {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 88rpx;
-        position: relative;
-
-        .order-menu-item-text {
-            padding: 0 10rpx 0 0;
-        }
-
-        &.active {
-            color: #333;
-            font-weight: bold;
-
-            &:after {
-                content: "";
-                position: absolute;
-                bottom: 0;
-                height: 5rpx;
-                width: 60rpx;
-                background-color: var(--general);
-                border-radius: 10rpx;
-            }
-        }
-    }
-
-    /* 旧 up-tabs（uview-plus）→ 基础组件自绘：等分/横向滚动两态 */
-    .order-menu-scroll {
-        width: 100%;
-        white-space: nowrap;
-    }
-
-    .order-menu-nav {
-        display: flex;
-        flex-direction: row;
-        width: 100%;
-        height: 88rpx;
-    }
-
-    .order-menu-tab {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        height: 88rpx;
-        font-size: 28rpx;
-        color: #606266;
-        white-space: nowrap;
-        position: relative;
-        flex-shrink: 0;
-        box-sizing: border-box;
-
-        &.active {
-            color: #303133;
-            font-weight: 500;
-
-            &::after {
-                content: "";
-                position: absolute;
-                bottom: 0;
-                left: 50%;
-                width: 60rpx;
-                height: 3px;
-                background-color: var(--general);
-                border-radius: 10rpx;
-                transform: translateX(-50%);
-            }
-        }
-    }
-}
-
-.user-order-list-order-list {
-    padding-bottom: 10rpx;
-
-    .order-list-item {
-        background-color: #fff;
-        margin-bottom: 20rpx;
-        padding: 30rpx;
-        padding-top: 0;
-        font-size: 24rpx;
-
-        &:last-child {
-            margin-bottom: 0;
-        }
-
-        .order-list-item-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            height: 78rpx;
-            border-bottom: 2rpx solid #f0f1f2;
-            margin-bottom: 10rpx;
-
-            .status-name {
-                font-size: 25rpx;
-                color: #1a1a1a;
-                font-weight: 600;
-                white-space: nowrap;
-                max-width: 45%;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-
-            .right-wrap {
-                display: flex;
-                align-items: center;
-                text-transform: none;
-                font-size: 25rpx;
-
-                .more {
-                    display: flex;
-                    align-items: center;
-
-                    .icon {
-                        margin-left: 15rpx;
-                        font-weight: 600;
-                        font-size: 20rpx;
-                        color: #888b94;
-                    }
-                }
-            }
-        }
-
-        .order-list-item-content {
-            .item-content-product-nav {
-                margin-right: 15rpx;
-
-                &:last-child {
-                    margin-right: 0;
-                }
-            }
-
-            .item-content-product-item {
-                padding-bottom: 15rpx;
-                display: flex;
-
-                &:first-child {
-                    padding-top: 15rpx;
-                }
-
-                .item-content-product-img {
-                    width: 140rpx;
-                    height: 140rpx;
-                    overflow: hidden;
-                    position: relative;
-
-                    .gift-text {
-                        position: absolute;
-                        top: 0;
-                        left: 0;
-                        font-size: 23rpx;
-                        padding: 3rpx 8rpx;
-                        background-color: var(--main-bg);
-                        color: var(--main-text);
-                        border-radius: 0 var(--tag-round-border-radius, 1998rpx) var(--tag-round-border-radius, 1998rpx) 0;
-                    }
-                }
-            }
-
-            .item-content-product {
-                .item-content-product-item-one {
-                    padding-top: 15rpx;
-                    display: flex;
-
-                    .item-content-product-img {
-                        width: 148rpx;
-                        height: 148rpx;
-                        overflow: hidden;
-                        position: relative;
-
-                        .gift-text {
-                            position: absolute;
-                            top: 0;
-                            left: 0;
-                            font-size: 23rpx;
-                            padding: 3rpx 8rpx;
-                            background-color: var(--main-bg);
-                            color: var(--main-text);
-                            border-radius: 0 var(--tag-round-border-radius, 1998rpx) var(--tag-round-border-radius, 1998rpx) 0;
-                        }
-                    }
-
-                    .item-content-product-info {
-                        display: flex;
-                        flex-direction: column;
-                        justify-content: center;
-                        flex: 1;
-                        padding-left: 16rpx;
-                        overflow: hidden;
-
-                        .product-item-title {
-                            font-size: 28rpx;
-                            line-height: 35rpx;
-                            max-height: 70rpx;
-                            overflow: hidden;
-                            text-overflow: ellipsis;
-                            display: -webkit-box;
-                            -webkit-line-clamp: 2;
-                            line-clamp: 2;
-                            -webkit-box-orient: vertical;
-                            word-break: break-word;
-                        }
-
-                        .product-item-detail {
-                            display: flex;
-                            align-items: center;
-                            margin-top: 15rpx;
-
-                            .sku-wrap {
-                                white-space: nowrap;
-                                overflow: hidden;
-                                text-overflow: ellipsis;
-                                display: flex;
-                                align-items: baseline;
-
-                                .sku-item {
-                                    font-size: 26rpx;
-                                    color: #888b94;
-                                    white-space: nowrap;
-                                    overflow: hidden;
-                                    text-overflow: ellipsis;
-                                    line-height: 30rpx;
-                                }
-                            }
-
-                            .product-item-quantity {
-                                flex-shrink: 0;
-                                font-size: 26rpx;
-                                color: #999;
-                                padding-left: 15rpx;
-                            }
-                        }
-                    }
-                }
-            }
-
-            .item-content-reservation {
-                display: flex;
-                align-items: center;
-                column-gap: 6rpx;
-                padding-top: 16rpx;
-                color: #9e9e9e;
-
-                .icon-riqi {
-                    padding-top: 2rpx;
-                    font-size: 16rpx;
-                }
-            }
-
-            /* 旧 :deep(.uni-scroll-view-content) 平铺；H5 使用 Taro 滚动容器，可能不命中 */
-            .uni-scroll-view-content {
-                display: flex;
-            }
-        }
-
-        .order-list-item-btn {
-            display: flex;
-            justify-content: flex-end;
-            padding-top: 24rpx;
-
-            .autodeliverydays {
-                flex: 1;
-                display: flex;
-                align-items: center;
-                overflow: hidden;
-
-                .autodeliverydays-text {
-                    width: 100%;
-                    color: var(--main-bg);
-                }
-            }
-
-            .item-btn-box {
-                display: flex;
-
-                .btn-margin {
-                    /* 订单卡操作按钮（取消/支付/确认收货/删除）热区达标：原 60rpx≈30px */
-                    height: 60rpx;
-                    margin-right: 16rpx;
-
-                    &:last-child {
-                        margin-right: 0;
-                    }
-                }
-
-                /* Java TigButton2 默认按钮为白底深字（rgb(26,26,26)），只有 theme 才是实底。
-                   线上实测普通操作按钮继承到半透明白字，白底上“删除订单/去评价”看不见；
-                   在订单卡作用域显式保护非主题按钮文字色。 */
-                .tig-button2:not(.theme):not(.plain) {
-                    color: rgb(26, 26, 26);
-                }
-            }
-        }
-    }
-}
-
-.groupon-tag-text {
-    display: inline;
-    background: #ee7700;
-    color: #fff;
-    padding: 4rpx 12rpx;
-    border-radius: 4rpx;
-    font-size: 24rpx;
-}
-
-.presale-tag-text {
-    display: inline;
-    background-color: #e47200;
-    color: #fff;
-    padding: 4rpx 12rpx;
-    border-radius: 4rpx;
-    font-size: 24rpx;
-    margin-right: 6rpx;
-}
-
-// 非滚动模式下 5 个状态页签等分整行；滚动模式（英文/窄屏）交回页签自身宽度
-// 旧 :deep(.u-tabs__wrapper__nav__item) → 自绘页签 .order-menu-tab
-.tabs-equal {
-    .order-menu-tab {
-        flex: 1 !important;
-        padding: 0 !important;
-    }
-}
-/* U-M 内联样式迁回（数值不变） */
-.um-inline-720dc20c.um-inline-720dc20c {
-    margin-left: 12rpx;
-    background: #f3efff;
-    color: #792dff;
-    border-radius: 8rpx;
-    padding: 2rpx 12rpx;
-    font-size: 22rpx;
-}
-.um-inline-f16d05ff.um-inline-f16d05ff {
-    display: flex;
+.user-order-list-order .orders-search .orders-magnifier {
+    flex: none;
+    width: 26rpx;
+    height: 26rpx;
+    margin: 0 16rpx 0 20rpx;
+    padding: 0;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 3rpx solid #a8abb1;
+    position: relative;
+    &::before { content: ""; position: absolute; width: 11rpx; height: 3rpx; background: #a8abb1; bottom: -3rpx; right: -8rpx; transform: rotate(45deg); }
 }

@@ -19,6 +19,7 @@ export interface OrderNumItem {
 }
 
 export interface OrderListFilterParams {
+    keyword?: string;
     page: number;
     size: number;
     orderStatus: number;

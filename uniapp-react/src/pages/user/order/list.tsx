@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, Text, View } from "@tarojs/components";
+import { Input, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useDidShow, usePullDownRefresh, useRouter, useUnload } from "@tarojs/taro";
 import dayjs from "dayjs";
 
@@ -19,6 +19,7 @@ import MainHeader from "@/components/mainHeader";
 import { delOrder, getOrderList, orderBuyAgain, confirmReceipt, cancelPaidRefund } from "@/api/user/order";
 import { getJoiningActivityDetail } from "@/api/groupon/groupon";
 import type { OrderListFilterParams, OrderListFilterResult } from "@/types/user/order";
+import { useCartStore } from "@/store/cart";
 import { useConfigStore } from "@/store/config";
 import { useI18nStore } from "@/store/i18n";
 import useList from "@/hooks/useList";
@@ -84,7 +85,7 @@ export default function OrderList() {
         item.items.length === 1 && !item.isPresale && Number(item.items[0]?.productType) === 1;
 
     const menuTypeList: MenuType[] = [
-        { type: "all", value: t("全部订单"), badge: { value: 0 } },
+        { type: "all", value: t("全部"), badge: { value: 0 } },
         { type: "awaitPay", value: t("待支付"), badge: { value: 0 } },
         { type: "awaitShipping", value: t("待发货"), badge: { value: 0 } },
         { type: "awaitReceived", value: t("待收货"), badge: { value: 0 } },
@@ -107,16 +108,9 @@ export default function OrderList() {
     const [currentIndex, setCurrentIndex] = useState(0);
     const isFirstShowRef = useRef(true);
 
-    const windowWidth = Taro.getSystemInfoSync().windowWidth || 375;
-    // 非中文语种标签更长，需要开启横向滚动避免挤压
-    const isNonChinese = !String(langCode || "zh")
-        .toLowerCase()
-        .includes("zh");
-    const shouldTabsScrollable = isNonChinese || windowWidth <= 390;
-    // Taro H5 的 React 内联 style 不会把字符串 rpx 转成 px（实测 padding 被浏览器丢弃，
-    // 五个页签紧贴成「全部订单待支付…」）。这里按 750 设计宽显式换算为设备 px。
-    const tabPaddingPx = ((windowWidth <= 375 ? 4 : windowWidth <= 390 ? 8 : 12) * windowWidth) / 750;
-    const tabTextStyle = { padding: `0 ${tabPaddingPx.toFixed(2)}px` };
+    const cartCount = useCartStore((state) => state.cartCount);
+    const [keyword, setKeyword] = useState("");
+    const isNonChinese = !String(langCode || "zh").toLowerCase().includes("zh");
 
     // 次卡子订单
     const isSubCard = (item: OrderListFilterResult) => {
@@ -151,11 +145,15 @@ export default function OrderList() {
         }
     });
 
-    /**
-     * 切换订单状态筛选
-     * - 待评价状态使用 commentStatus 筛选
-     * - 其他状态使用 orderStatus 筛选
-     */
+    const searchOrders = (value: string) => {
+        const query = value.trim();
+        setKeyword(query);
+        if (query === (filterParams.keyword || "")) return;
+        filterParams.keyword = query;
+        filterParams.page = 1;
+        void getList();
+    };
+
     const changeMenu = (data: MenuType, index: number) => {
         if (currentType === data.type) return;
         setCurrentIndex(index);
@@ -292,7 +290,7 @@ export default function OrderList() {
      * - 其他 -> 普通订单详情页
      */
     const resolveOrderDetailUrl = (item: OrderListFilterResult): string => {
-        if (item.items[0].productType === 8) {
+        if (item.items[0]?.productType === 8) {
             return `/pages/giftCard/order/info?id=${item.orderId}`;
         }
 
@@ -403,6 +401,7 @@ export default function OrderList() {
     }, []);
 
     useDidShow(() => {
+        if (!isOverseasSkin) void useCartStore.getState().fetchCartCount();
         if (isFirstShowRef.current) {
             isFirstShowRef.current = false;
             return;
@@ -427,160 +426,132 @@ export default function OrderList() {
             <View className="user-order-list-order">
                 <View className="order-sticky-header">
                     {isOverseasSkin && <MainHeader position="static" title={t("我的订单")} />}
-                    {!isOverseasSkin && <TigNavbar title={t("我的订单")} fixed={false} needPlaceholder={false} />}
-                    <View className={`user-order-list-order-menu badgecolor${!shouldTabsScrollable ? " tabs-equal" : ""}`}>
-                        {/* TODO(MIGRATION)：旧 up-tabs 的 item.badge 未渲染（当前后端数据 badge.value 均为 0，视觉无差异） */}
-                        {shouldTabsScrollable ? (
-                            <ScrollView scrollX enableFlex className="order-menu-scroll">
-                                <View className="order-menu-nav">
-                                    {visibleMenuTypeList.map((item, index) => (
-                                        <View
-                                            key={item.type}
-                                            className={`order-menu-tab${currentIndex === index ? " active" : ""}`}
-                                            style={tabTextStyle}
-                                            onClick={() => changeMenu(item, index)}
-                                        >
-                                            <Text>{item.value}</Text>
-                                        </View>
-                                    ))}
+                    {!isOverseasSkin && (
+                        <TigNavbar
+                            fixed={false}
+                            needPlaceholder={false}
+                            titleSlot={
+                                <View className="orders-search">
+                                    <View className="orders-magnifier" onClick={() => searchOrders(keyword)} />
+                                    <Input
+                                        value={keyword}
+                                        placeholder={t("搜索订单号或收货人")}
+                                        confirmType="search"
+                                        onInput={(event) => {
+                                            setKeyword(event.detail.value);
+                                            if (!event.detail.value) searchOrders("");
+                                        }}
+                                        onConfirm={(event) => searchOrders(event.detail.value)}
+                                    />
+                                    {keyword && <Text className="orders-clear" onClick={() => searchOrders("")}>×</Text>}
                                 </View>
-                            </ScrollView>
-                        ) : (
-                            <View className="order-menu-nav">
-                                {visibleMenuTypeList.map((item, index) => (
-                                    <View
-                                        key={item.type}
-                                        className={`order-menu-tab${currentIndex === index ? " active" : ""}`}
-                                        style={tabTextStyle}
-                                        onClick={() => changeMenu(item, index)}
-                                    >
-                                        <Text>{item.value}</Text>
-                                    </View>
-                                ))}
-                            </View>
-                        )}
-                    </View>
+                            }
+                            rightSlot={
+                                <View className="orders-cart" onClick={() => redirect({ url: "/pages/cart/index" })}>
+                                    <View className="iconfont-h5 icon-gouwuche4" />
+                                    {cartCount > 0 && <Text>{cartCount > 99 ? "99+" : cartCount}</Text>}
+                                </View>
+                            }
+                        />
+                    )}
+                    <ScrollView scrollX enableFlex className="order-menu-scroll">
+                        <View className={isNonChinese ? "order-menu-nav scrollable" : "order-menu-nav"}>
+                            {visibleMenuTypeList.map((item, index) => (
+                                <View key={item.type} className={currentIndex === index ? "order-menu-tab active" : "order-menu-tab"}
+                                    onClick={() => changeMenu(item, index)}>
+                                    <Text>{item.value}</Text>
+                                </View>
+                            ))}
+                        </View>
+                    </ScrollView>
                 </View>
                 <View className="user-order-list-order-list" data-list-rev="eGprMjI4Mng">
                     {orderList.map((item) => (
                         <View className="order-list-item" key={item.orderId}>
-                            <View className="order-list-item-top">
-                                <View className="status-name">{item.orderStatusName}</View>
-                                {item.paidCancelRefundStatus != null && item.paidCancelRefundStatusName ? (
-                                    <View className="cancel-reason">
-                                        {t("买家取消退款")}：{item.paidCancelRefundStatusName}
-                                    </View>
-                                ) : null}
-                                {(item as any).isGiftOrder ? (
-                                    <View className="um-inline-720dc20c"
-                                    >
-                                        {t("礼物")}
-                                        {(item as any).giftStatus === 1 ? `·${t("待领取")}` : (item as any).giftStatus === 2 ? `·${t("已领取")}` : ""}
-                                    </View>
-                                ) : null}
-                                {item.cancelRemark?.trim() ? (
-                                    <View className="cancel-reason">
-                                        {t("取消原因")}：{item.cancelRemark}
-                                    </View>
-                                ) : null}
-                                <View className="right-wrap" onClick={() => handleOrederDetail(item)}>
-                                    <View className="more">
-                                        <FormatPrice
-                                            fontStyle={{ fontWeight: "600", fontSize: "24rpx" }}
-                                            showText={false}
-                                            isBottom={false}
-                                            withExact priceData={item.totalAmount}
-                                        />
-                                        <View className="icon iconfont icon-xiangyou" />
-                                    </View>
+                            <View className="order-list-item-top" onClick={() => handleOrederDetail(item)}>
+                                <View className="orders-shop">
+                                    <Text className="iconfont icon-wuliu" />
+                                    <Text className="line1">{item.shop?.shopTitle || item.shopTitle || item.shopName ||
+                                        (item.shopId === 0 ? t("官方自营店") : item.orderSn)}</Text>
                                 </View>
+                                <Text className="status-name">{item.orderStatusName}</Text>
                             </View>
+                            {item.paidCancelRefundStatus != null && item.paidCancelRefundStatusName ? (
+                                <View className="cancel-reason">
+                                    {t("买家取消退款")}：{item.paidCancelRefundStatusName}
+                                </View>
+                            ) : null}
+                            {(item as any).isGiftOrder ? (
+                                <View className="um-inline-720dc20c">
+                                    {t("礼物")}
+                                    {(item as any).giftStatus === 1 ? `·${t("待领取")}` : (item as any).giftStatus === 2 ? `·${t("已领取")}` : ""}
+                                </View>
+                            ) : null}
+                            {item.cancelRemark?.trim() ? (
+                                <View className="cancel-reason">
+                                    {t("取消原因")}：{item.cancelRemark}
+                                </View>
+                            ) : null}
                             <View className="order-list-item-content">
-                                {item.items.length === 1 ? (
-                                    <View className="item-content-product">
-                                        {item.items.map((subItem) => (
-                                            <View
-                                                key={subItem.itemId}
-                                                className="navigator-hover"
-                                                onClick={() => Taro.navigateTo({ url: getOrderDetailUrl(item) })}
-                                            >
-                                                <View className="item-content-product-item-one">
-                                                    <View className="item-content-product-img">
-                                                        <TigImage src={pickSkuPic(subItem)} />
-                                                        {subItem.isGift === 1 ? <View className="gift-text">{t("赠品")}</View> : null}
-                                                    </View>
-                                                    <View className="item-content-product-info">
-                                                        <View className="product-item-title">
-                                                            {item.isPresale ? (
-                                                                <Text className="presale-tag">
-                                                                    <Text className="presale-tag-text">{t("预售")}</Text>
-                                                                </Text>
-                                                            ) : null}
-                                                            {item.joinStatus ? (
-                                                                <Text className="groupon-tag">
-                                                                    <Text className="groupon-tag-text">{t("拼团")}</Text>
-                                                                </Text>
-                                                            ) : null}
-                                                            {subItem.productName}
-                                                        </View>
-                                                        <View className="product-item-detail">
-                                                            <View className={`sku-wrap${!hasSkuText(subItem.skuData) ? " nodata" : ""}`}>
-                                                                {hasSkuText(subItem.skuData) ? (
-                                                                    <Text className="sku-item">{getSkuText(subItem.skuData)}</Text>
-                                                                ) : null}
-                                                            </View>
-                                                            <View className="product-item-quantity">× {subItem.quantity}</View>
-                                                        </View>
-                                                        {subItem.extraSkuData && subItem.extraSkuData.length ? (
-                                                            <View className="extraskudata-box">
-                                                                <View className="extraskudata">
-                                                                    {subItem.extraSkuData.map((attr: any, attrIndex: number) => (
-                                                                        <View className="extraskudata-item" key={attrIndex}>
-                                                                            <View className="user-order-list-title">{attr.attrName}</View>
-                                                                            <View className="line-box">
-                                                                                <View className="user-order-list-line" />
-                                                                            </View>
-                                                                            <View className="user-order-list-content">
-                                                                                <Text className="content-text">{attr.attrValue}</Text>
-                                                                                <View className="price">
-                                                                                    <FormatPrice showText={false} withExact priceData={attr.attrPrice} />
-                                                                                </View>
-                                                                                <View className="num">x{subItem.quantity}</View>
-                                                                            </View>
-                                                                        </View>
-                                                                    ))}
-                                                                </View>
-                                                            </View>
+                                <View className="item-content-product">
+                                    {item.items.map((subItem) => (
+                                        <View
+                                            key={subItem.itemId}
+                                            className="navigator-hover"
+                                            onClick={() => Taro.navigateTo({ url: getOrderDetailUrl(item) })}
+                                        >
+                                            <View className="item-content-product-item-one">
+                                                <View className="item-content-product-img">
+                                                    <TigImage src={pickSkuPic(subItem)} />
+                                                    {subItem.isGift === 1 ? <View className="gift-text">{t("赠品")}</View> : null}
+                                                </View>
+                                                <View className="item-content-product-info">
+                                                    <View className="product-item-title">
+                                                        {item.isPresale ? (
+                                                            <Text className="presale-tag">
+                                                                <Text className="presale-tag-text">{t("预售")}</Text>
+                                                            </Text>
                                                         ) : null}
+                                                        {item.joinStatus ? (
+                                                            <Text className="groupon-tag">
+                                                                <Text className="groupon-tag-text">{t("拼团")}</Text>
+                                                            </Text>
+                                                        ) : null}
+                                                        {subItem.productName}
                                                     </View>
+                                                    {hasSkuText(subItem.skuData) && (
+                                                        <View className="sku-wrap line1">{getSkuText(subItem.skuData)}</View>
+                                                    )}
+                                                    {subItem.extraSkuData && subItem.extraSkuData.length ? (
+                                                        <View className="extraskudata-box">
+                                                            <View className="extraskudata">
+                                                                {subItem.extraSkuData.map((attr: any, attrIndex: number) => (
+                                                                    <View className="extraskudata-item" key={attrIndex}>
+                                                                        <View className="user-order-list-title">{attr.attrName}</View>
+                                                                        <View className="line-box">
+                                                                            <View className="user-order-list-line" />
+                                                                        </View>
+                                                                        <View className="user-order-list-content">
+                                                                            <Text className="content-text">{attr.attrValue}</Text>
+                                                                            <View className="price">
+                                                                                <FormatPrice showText={false} withExact priceData={attr.attrPrice} />
+                                                                            </View>
+                                                                            <View className="num">x{subItem.quantity}</View>
+                                                                        </View>
+                                                                    </View>
+                                                                ))}
+                                                            </View>
+                                                        </View>
+                                                    ) : null}
+                                                </View>
+                                                <View className="orders-unit">
+                                                    <FormatPrice showText={false} isBottom={false} withExact priceData={subItem.price} />
+                                                    <Text>×{subItem.quantity}</Text>
                                                 </View>
                                             </View>
-                                        ))}
-                                    </View>
-                                ) : null}
-                                {item.items.length > 1 ? (
-                                    <View className="item-content-product">
-                                        <ScrollView className="um-inline-f16d05ff" scrollX enableFlex >
-                                            {item.items.map((subItem) => (
-                                                <View
-                                                    className="item-content-product-nav navigator-hover"
-                                                    key={subItem.itemId}
-                                                    onClick={() => Taro.navigateTo({ url: getOrderDetailUrl(item) })}
-                                                >
-                                                    <View className="item-content-product-item">
-                                                        <View className="item-content-product-img">
-                                                            <TigImage src={subItem.picThumb} />
-                                                            {subItem.isGift === 1 ? (
-                                                                <View className="gift-text">{t("赠品")}</View>
-                                                            ) : null}
-                                                        </View>
-                                                    </View>
-                                                </View>
-                                            ))}
-                                        </ScrollView>
-                                    </View>
-                                ) : null}
-
+                                        </View>
+                                    ))}
+                                </View>
                                 {item.payStatus === 2 &&
                                 item.orderReservation &&
                                 !((item as any).isCycleOrder === 1 && !item.parentOrderId) ? (
@@ -589,6 +560,16 @@ export default function OrderList() {
                                         {item.orderReservation.startTime}～{item.orderReservation.endTime}
                                     </View>
                                 ) : null}
+                            </View>
+                            <View className="orders-summary" onClick={() => handleOrederDetail(item)}>
+                                <Text className="orders-date">{item.addTime?.replace("T", " ").slice(0, 16)}</Text>
+                                <View className="orders-total">
+                                    <Text>{t("共{0}件商品", { 0: item.items.reduce((sum, product) => sum + Number(product.quantity), 0) })}</Text>
+                                    <Text>{item.payStatus === 2 && item.paidAmount != null ? t("实付") : t("合计")}</Text>
+                                    <FormatPrice showText={false} isBottom={false} withExact
+                                        priceData={item.payStatus === 2 && item.paidAmount != null ? item.paidAmount : item.totalAmount}
+                                        fontStyle={{ fontWeight: "600", fontSize: "30rpx" }} />
+                                </View>
                             </View>
                             <View className="order-list-item-btn">
                                 <View className="autodeliverydays">
@@ -601,7 +582,7 @@ export default function OrderList() {
                                 <View className="item-btn-box">
                                     {item.availableActions?.cancelOrder ? (
                                         <TigButton2
-                                            className="btn-margin um-border-dark"
+                                            className="btn-margin"
                                             onClick={() => handleCancelOrder(item.orderId)}
                                         >
                                             {t("取消订单")}
@@ -609,7 +590,7 @@ export default function OrderList() {
                                     ) : null}
                                     {item.availableActions?.cancelPaidRefund ? (
                                         <TigButton2
-                                            className="btn-margin um-border-dark"
+                                            className="btn-margin"
                                             onClick={() => handleCancelPaidRefund(item)}
                                         >
                                             {t("取消并退款")}
@@ -617,7 +598,7 @@ export default function OrderList() {
                                     ) : null}
                                     {item.availableActions?.delOrder ? (
                                         <TigButton2
-                                            className="btn-margin um-border-dark"
+                                            className="btn-margin"
                                             onClick={() => handleDelOrder(item.orderId)}
                                         >
                                             {t("删除订单")}
@@ -625,7 +606,7 @@ export default function OrderList() {
                                     ) : null}
                                     {item.availableActions?.toComment && commentEnabled ? (
                                         <TigButton2
-                                            className="btn-margin um-border-dark"
+                                            className="btn-margin"
                                             onClick={() => handleEvaluate(item.orderId)}
                                         >
                                             {t("去评价")}
@@ -648,7 +629,7 @@ export default function OrderList() {
                                     ) : null}
                                     {canViewOfflineClaim(item) ? (
                                         <TigButton2
-                                            className="btn-margin um-border-dark"
+                                            className="btn-margin"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 handleOfflineClaim(item.orderId, "detail");
@@ -659,7 +640,7 @@ export default function OrderList() {
                                     ) : null}
                                     {canEditOfflineClaim(item) ? (
                                         <TigButton2
-                                            className="btn-margin um-border-dark"
+                                            className="btn-margin"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 handleOfflineClaim(item.orderId, "edit");
@@ -701,7 +682,7 @@ export default function OrderList() {
 
                 {!isLoading && total === 0 ? (
                     <View className="order-empty">
-                        <EmptyBox centerContent height="100%" mode="list" background="#f5f5f5" text={t("暂无订单")} />
+                        <EmptyBox centerContent height="100%" mode="list" background="#f5f5f5" text={filterParams.keyword ? t("未找到匹配的订单") : t("暂无订单")} />
                     </View>
                 ) : null}
             </View>
