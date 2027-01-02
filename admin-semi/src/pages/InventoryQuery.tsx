@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Button, Modal, Table, Tooltip } from '@douyinfe/semi-ui';
-import { CircleHelp, History, Package } from 'lucide-react';
+import { Button, Input, Modal, Select, Spin, Table, Tooltip } from '@douyinfe/semi-ui';
+import { CircleHelp, History, Package, LayoutGrid, List, RefreshCw, Search, SearchX } from 'lucide-react';
 import { apiGet } from '../api';
-import ListPage from '../framework/ListPage';
-import { ListPager } from '../framework/ListControls';
+import { ListPager, StatusFilter, useListWidth } from '../framework/ListControls';
 import { formatListAmount } from '../framework/valueFormat';
 import { useI18n } from '../i18n';
-import type { ColumnConfig } from '../framework/types';
 import './inventory-query.css';
 
 const sources = {
@@ -55,7 +53,7 @@ function Quantity({ row }: { row: InventoryRow }) {
   return <span className="iq-stock" data-empty={value <= 0}>
     <b>{value.toLocaleString()}</b>
     {row.productUnit && <small>{row.productUnit}</small>}
-    {value === 0 && <em>{t('缺货')}</em>}
+    {value <= 0 && <em>{t('缺货')}</em>}
   </span>;
 }
 
@@ -91,12 +89,12 @@ function StockLogs({ row, close }: { row: InventoryRow; close: () => void }) {
       <p className="iq-muted">{t('这里只显示本地出入库记录，上游库存同步不计入明细。')}</p>}
     {error ? <div role="alert">{t('加载失败')} <Button onClick={() => setRetry(n => n + 1)}>{t('重试')}</Button></div> :
       <Table size="small" pagination={false} loading={!result} rowKey="id"
-        scroll={{ y: 380 }} empty={result ? t('暂无出入库记录') : t('加载中')}
+        scroll={{ y: 340 }} empty={result ? t('暂无出入库记录') : t('加载中')}
         dataSource={result?.rows.map((entry, index) => ({ ...entry, id: index })) ?? []}
         columns={[
-          { title: t('时间'), dataIndex: 'createTime', width: 180, render: value => value || '—' },
+          { title: t('时间'), dataIndex: 'createTime', width: '36%', render: value => value || '—' },
           { title: t('出入库类型'), dataIndex: 'desc', render: (value, log) => value || (log.inOrOut === 1 ? t('入库') : log.inOrOut === 2 ? t('出库') : '—') },
-          { title: t('出入库数量'), dataIndex: 'quantity', width: 120, align: 'right',
+          { title: t('出入库数量'), dataIndex: 'quantity', width: '30%', align: 'right',
             render: (value, log) => {
               if (value == null) return '—';
               const amount = log.inOrOut === 2 ? -Math.abs(value) : Number(value);
@@ -107,37 +105,118 @@ function StockLogs({ row, close }: { row: InventoryRow; close: () => void }) {
   </Modal>;
 }
 
+const types = ['全部商品类型', '实物商品', '虚拟商品', '卡密商品', '付费内容', '预约上门', '预约到店'];
+const initialFilters = { keyword: '', hasUpstream: '', productType: 0 };
+type StockPage = { records: InventoryRow[]; total: number };
+
 export default function InventoryQuery() {
   const { t } = useI18n();
+  const { ref, width } = useListWidth();
   const [selected, setSelected] = useState<InventoryRow>();
-  const columns: ColumnConfig<InventoryRow>[] = [
-    { title: '商品信息', dataIndex: 'productName', width: 300, render: (_, row) => <ProductCell row={row} /> },
-    { title: '商品规格', dataIndex: 'productSkuName', width: 155,
-      render: (value, row) => <div className="iq-spec">{value || t('默认规格')}
-        {row.productSkuId != null && <small>SKU {row.productSkuId}</small>}</div> },
-    { title: '库存来源', dataIndex: 'stockSource', width: 115, render: (_, row) => row.stockSource && sources[row.stockSource]
-      ? <span className="iq-source" data-source={row.stockSource}>{t(sources[row.stockSource])}</span> : '—' },
-    { title: <span className="iq-heading">{t('可用库存')}
-        <Tooltip content={t('上游库存取最近同步值。多个货源不能合并发货，显示单一货源最大可售量。')}>
-          <button type="button" aria-label={t('库存说明')}><CircleHelp size={14} /></button>
-        </Tooltip></span>,
-      dataIndex: 'currentProductStock', width: 145, render: (_, row) => <Quantity row={row} /> },
-    { title: '成本', dataIndex: 'productCost', width: 112, render: value => formatListAmount(value) },
-  ];
+  const [grid, setGrid] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [query, setQuery] = useState({ ...initialFilters, page: 1, size: 10 });
+  const [result, setResult] = useState<StockPage>();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const cards = grid || width < 900;
+  const filtered = Boolean(draft || query.productType || query.hasUpstream);
 
-  return <div className="inventory-query-page">
-    <ListPage<InventoryRow> api="/product/stock/page"
-      rowKey={row => row.productId + '-' + (row.productSkuId ?? 0)} actionWidth={130}
-      filters={[
-        { field: 'keyword', label: '关键词', type: 'input', placeholder: '商品名称、规格、编码或条形码', width: 270 },
-        { field: 'hasUpstream', label: '库存来源', type: 'select', width: 145, placeholder: '全部货源',
-          options: [{ label: '含上游货源', value: 'true' }, { label: '仅本地货源', value: 'false' }] },
-        { field: 'productType', label: '商品类型', type: 'select', width: 140, placeholder: '全部商品类型',
-          options: ['实物商品', '虚拟商品', '卡密商品', '付费内容', '预约上门', '预约到店'].map((label, index) => ({ label, value: index + 1 })) },
-      ]}
-      columns={columns}
-      rowActions={row => <Button theme="borderless" size="small" icon={<History size={15} />}
-        onClick={() => setSelected(row)}>{t('出入库明细')}</Button>} />
+  useEffect(() => {
+    if (draft.trim() === query.keyword) return;
+    const timer = window.setTimeout(() => {
+      setQuery(prev => ({ ...prev, keyword: draft.trim(), page: 1 }));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [draft, query.keyword]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(false);
+    apiGet<StockPage>('/product/stock/page', { ...query, productType: query.productType || undefined })
+      .then(data => {
+        if (!active) return;
+        const last = Math.max(1, Math.ceil(data.total / query.size));
+        if (query.page > last) {
+          setQuery({ ...query, page: last });
+          return;
+        }
+        setResult(data);
+      })
+      .catch(() => { if (active) setError(true); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [query]);
+
+  function filter(values: Partial<typeof initialFilters>) {
+    setQuery({ ...query, keyword: draft.trim(), ...values, page: 1 });
+  }
+  function reset() {
+    setDraft('');
+    filter(initialFilters);
+  }
+  const refresh = () => setQuery({ ...query });
+  const stockLabel = <span className="iq-heading">{t('可用库存')}
+    <Tooltip content={t('上游库存取最近同步值。多个货源不能合并发货，显示单一货源最大可售量。')}>
+      <button type="button" aria-label={t('库存说明')}><CircleHelp size={14} /></button>
+    </Tooltip>
+  </span>;
+
+  return <div ref={ref} className="inventory-query-page">
+    <section className="iq-panel">
+      <StatusFilter label={t('库存来源')} value={query.hasUpstream}
+        options={[{ label: t('全部货源'), value: '' }, { label: t('仅本地货源'), value: 'false' }, { label: t('含上游货源'), value: 'true' }]}
+        onChange={hasUpstream => filter({ hasUpstream })} />
+      <div className="iq-tools">
+        <Input prefix={<Search className="iq-search-icon" size={16} />} showClear aria-label={t('关键词')} value={draft}
+          placeholder={t('商品名称、规格、编码或条形码')} onChange={setDraft} onEnterPress={() => filter({})} />
+        <Select aria-label={t('商品类型')} value={query.productType}
+          optionList={types.map((label, value) => ({ label: t(label), value }))}
+          onChange={value => filter({ productType: Number(value) })} />
+        <Button theme="borderless" type="tertiary" disabled={!filtered} onClick={reset}>{t('重置')}</Button>
+        <div className="iq-actions">
+          <Button type="tertiary" theme="borderless" aria-label={t('刷新')} title={t('刷新')}
+            icon={<RefreshCw size={16} />} onClick={refresh} disabled={loading} />
+          {width >= 900 && <div className="iq-switch">
+            {[List, LayoutGrid].map((Icon, index) => {
+              const label = t(index ? '卡片视图' : '列表视图');
+              return <button key={label} type="button" aria-label={label} title={label}
+                aria-pressed={grid === Boolean(index)} onClick={() => setGrid(Boolean(index))}><Icon size={17} /></button>;
+            })}
+          </div>}
+        </div>
+      </div>
+    </section>
+    <div aria-busy={loading}>
+      {error ? <div className="iq-state" role="alert">{t('加载失败')}<Button onClick={refresh}>{t('重试')}</Button></div>
+        : !result ? <div className="iq-state"><Spin />{t('加载中')}</div>
+        : !result.records.length ? <div className="iq-state" role="status"><SearchX size={32} />
+          {loading ? t('加载中') : filtered ? t('没有符合条件的商品') : t('暂无库存数据')}
+          {filtered && <Button onClick={reset}>{t('清空筛选')}</Button>}</div>
+        : <Spin spinning={loading}>
+          <table className={cards ? 'iq-table iq-cards' : 'iq-table'} aria-label={t('库存查询')}>
+            <thead><tr>
+              <th>{t('商品信息')}</th><th>{t('商品规格')}</th><th>{t('库存来源')}</th>
+              <th>{stockLabel}</th><th>{t('成本')}</th><th>{t('操作')}</th>
+            </tr></thead>
+            <tbody>{result.records.map(row => <tr key={row.productId + '-' + (row.productSkuId ?? 0)}>
+              <td><ProductCell row={row} /></td>
+              <td><div className="iq-spec">{row.productSkuName || t('默认规格')}
+                {row.productSkuId != null && <small>SKU {row.productSkuId}</small>}</div></td>
+              <td>{row.stockSource && sources[row.stockSource]
+                ? <span className="iq-source" data-source={row.stockSource}>{t(sources[row.stockSource])}</span> : '—'}</td>
+              <td>{cards && stockLabel}<Quantity row={row} /></td>
+              <td>{cards && <small>{t('成本')}</small>}{formatListAmount(row.productCost)}</td>
+              <td><Button theme={cards ? 'light' : 'borderless'} icon={<History size={15} />}
+                onClick={() => setSelected(row)}>{t('出入库明细')}</Button></td>
+            </tr>)}</tbody>
+          </table>
+          <ListPager page={query.page} pageSize={query.size} total={result.total}
+            onChange={page => setQuery({ ...query, page })}
+            onSizeChange={size => setQuery({ ...query, size, page: 1 })} />
+        </Spin>}
+    </div>
     {selected && <StockLogs row={selected} close={() => setSelected(undefined)} />}
   </div>;
 }
