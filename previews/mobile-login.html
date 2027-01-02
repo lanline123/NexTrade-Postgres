@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>会员登录 · 交互预览</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--blue:#245bfa;--ink:#121b32;--muted:#667389;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+body{margin:0;background:#e9eef6}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0}
+button{cursor:pointer;transition:transform .16s,opacity .16s}
+button:active{transform:scale(.96)}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+main{width:min(100%,460px);min-height:100svh;display:flex;flex-direction:column;position:relative;isolation:isolate;overflow:hidden;margin:auto;padding:calc(10px + env(safe-area-inset-top)) clamp(23px,7.2vw,34px) calc(30px + env(safe-area-inset-bottom));background:radial-gradient(ellipse 95% 32% at 93% 0%,#c7ddff,transparent),linear-gradient(#eef5ff,#fff 36%)}
+.art{position:absolute;inset:20px 0 auto;width:100%;height:280px;z-index:-1;pointer-events:none}
+nav,.row,.actions,.consent,.social,.split{display:flex;align-items:center}
+nav,.actions{justify-content:space-between}
+nav{margin:0 -7px}
+.back,.eye,.clear{width:42px;height:44px;display:grid;place-items:center}
+.back{margin-left:-7px}
+.join{font-weight:550;font-size:14px;padding:10px 8px}
+.logo{margin-top:clamp(28px,6.6svh,64px);height:46px;width:50px;stroke:none}
+h1{font-size:clamp(30px,8.4vw,36px);line-height:1.28;margin:22px 0 0;letter-spacing:.02em;font-weight:700}
+h1:after{content:'';display:inline-block;width:7px;height:7px;border-radius:100%;background:var(--blue);margin-left:5px}
+form{margin-top:clamp(28px,5.3svh,52px)}
+.row{height:64px;gap:14px;border-bottom:1px solid #dfe4ec;position:relative;color:#65728a}
+.row+.row{margin-top:10px}
+.row:after{content:'';position:absolute;inset:auto 0 -1px;height:2px;background:var(--blue);transform:scaleX(0);transition:transform .25s;transform-origin:left}
+.row:focus-within:after{transform:scaleX(1)}
+.row:focus-within>svg{color:var(--blue)}
+.row input{min-width:0;flex:1;outline:none;color:var(--ink);height:100%;font-size:16px}
+input::placeholder{color:#8793a7}
+.eye,.clear{margin-right:-9px;color:#79859a}
+.clear svg{width:18px}
+.consent{margin:23px 0 25px;gap:7px;color:var(--muted);font-size:12px;flex-wrap:nowrap}
+.consent button,.actions button,.send{color:var(--blue);font-weight:500}
+.consent input{appearance:none;flex:none;margin:0;width:17px;height:17px;border-radius:50%;border:1.3px solid #aeb9ca;cursor:pointer;display:grid;place-items:center;transition:.18s}
+.consent input:checked{background:var(--blue);border-color:var(--blue)}
+.consent input:checked:after{content:'';width:7px;height:4px;border:solid white;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.primary{width:100%;height:54px;border-radius:28px;background:linear-gradient(110deg,#366fff,#204ef2);color:white;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;box-shadow:0 10px 24px -10px #265df585}
+.actions{margin-top:11px;font-size:14px}
+.actions button,.send{min-height:44px}
+.actions #forgot{color:var(--muted)}
+.send{font-size:14px}
+.send:disabled{color:var(--muted)}
+footer{margin-top:auto;padding-top:clamp(35px,8svh,100px)}
+.split{justify-content:center;gap:17px;font-size:12px;color:#8792a5}
+.split:before,.split:after{content:'';height:1px;width:54px;background:#e2e7ef}
+.social{justify-content:center;gap:24px;margin-top:20px}
+.social button{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:1px solid #e6eaf1;background:white}
+.social svg{width:26px;height:26px;stroke:none}
+[hidden]{display:none!important}
+dialog{border:none;border-radius:24px;padding:24px;width:min(330px,88%);color:var(--ink);box-shadow:0 16px 70px #11245524}
+dialog::backdrop{background:#0d183d50;backdrop-filter:blur(5px)}
+dialog h2{margin:0;font-size:20px}
+dialog p{margin:12px 0 22px;color:var(--muted);font-size:14px}
+dialog .primary{height:46px;font-size:15px}
+#cancel{display:block;margin:16px auto 0;color:var(--muted)}
+.appear{animation:appear .32s ease-out}
+@keyframes appear{from{opacity:0;transform:translateY(7px)}}
+@media(min-width:600px){body{display:grid;place-items:center;min-height:100vh;padding:24px}main{width:390px;min-height:844px;border-radius:38px;box-shadow:0 25px 85px #25355721;padding-inline:28px}}
+@media(max-height:730px){.logo{margin-top:20px;height:39px;width:43px}h1{margin-top:14px}form{margin-top:18px}.row{height:54px}.consent{margin:17px 0 20px}footer{padding-top:27px}.social{margin-top:14px}.art{height:225px}}
+@media(max-width:355px){.consent{font-size:11px;gap:5px}.row{gap:9px}.send{font-size:12px}}
+@media(max-height:600px){main{padding-bottom:12px}.logo{margin-top:12px}footer{padding-top:12px}.social{margin-top:10px}.social button{width:46px;height:46px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main>
+<svg class="art" viewBox="0 0 390 280" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wave" x1="0" x2="1"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".48" stop-color="#fff"/><stop offset="1" stop-color="#689eff"/></linearGradient></defs><g id="lines" stroke="url(#wave)" stroke-width=".8"></g></svg>
+<nav><button class="back" aria-label="返回" data-info="返回"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button><button class="join" data-info="注册">注册</button></nav>
+<svg class="logo" viewBox="0 0 50 46" role="img" aria-label="示例标志"><defs><linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1436b9"/><stop offset=".48" stop-color="#3472ff"/><stop offset="1" stop-color="#102fb1"/></linearGradient></defs><path fill="#245bfa" d="M1 43V10Q1 2 9 2h7v29Q16 43 1 43Z"/><path fill="#4689ff" d="M49 3v33q0 8-8 8h-7V15Q34 3 49 3Z"/><path fill="url(#fold)" d="M8 2h10q4 0 7 6l16 31q2 4 5 3-2 2-6 2h-9q-4 0-7-6L8 7Q6 3 3 5q2-3 5-3"/></svg>
+<h1>欢迎回来</h1>
+<form novalidate autocomplete="off">
+<div id="fields">
+<div class="row"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.3"/><path d="M4 21a8 7.5 0 0 1 16 0"/></svg><input id="account" aria-label="账号" placeholder="用户名 / 手机号 / 邮箱" enterkeyhint="next"><button class="clear" type="button" aria-label="清空" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 9 6 6m0-6-6 6"/></svg></button></div>
+<div class="row"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg><input id="secret" type="password" aria-label="密码" placeholder="请输入密码" autocomplete="new-password"><button class="eye" type="button" aria-label="显示密码"><svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M4 4 20 20" hidden/></svg></button><button class="send" type="button" hidden>获取验证码</button></div>
+</div>
+<div class="consent"><input type="checkbox" id="agree" aria-label="同意协议"><div><label for="agree">我已阅读并同意</label><button type="button" data-info="服务协议">《服务协议》</button>和<button type="button" data-info="隐私协议">《隐私协议》</button></div></div>
+<button class="primary" type="submit">登录</button>
+<div class="actions"><button type="button" id="mode">验证码登录</button><button type="button" id="forgot" data-info="忘记密码">忘记密码</button></div>
+</form>
+<footer><div class="split">其他登录方式</div><div class="social">
+<button aria-label="微信登录" data-info="微信登录"><svg viewBox="0 0 32 32" fill="#07bf61" style="fill:#07bf61"><path d="M13 3C6.5 3 1 7.5 1 13q0 5 5 8l-1 4 4-2.5 3 .5C8 14 17 9 24 11 23 6.5 18 3 13 3"/><ellipse cx="22" cy="20" rx="9.5" ry="8"/><path d="m24 27 5 3-1-5"/><g fill="white"><circle cx="9" cy="10" r="1.5"/><circle cx="17" cy="10" r="1.5"/><circle cx="19" cy="18" r="1.3"/><circle cx="25" cy="18" r="1.3"/></g></svg></button>
+<button aria-label="Google 登录" data-info="Google 登录"><svg viewBox="0 0 24 24"><path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5 5 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09Z"/><path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76A6.6 6.6 0 0 1 5.8 14.1H2.1v2.84A11 11 0 0 0 12 23Z"/><path fill="#fbbc05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.1a11 11 0 0 0 0 9.88Z"/><path fill="#ea4335" d="M12 5.36c1.62 0 3.07.56 4.21 1.65l3.15-3.15A10.55 10.55 0 0 0 12 1a11 11 0 0 0-9.9 6.06L5.8 9.9A6.56 6.56 0 0 1 12 5.36Z"/></svg></button>
+</div></footer>
+</main>
+<dialog><h2></h2><p></p><button class="primary" id="ok">知道了</button><button id="cancel" hidden>取消</button></dialog>
+<script>
+const $=q=>document.querySelector(q),a=$('#account'),s=$('#secret'),eye=$('.eye'),send=$('.send'),modal=$('dialog'),agree=$('#agree');
+for(let i=0;i<42;i++){
+ const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+ path.setAttribute('d','M60 '+(118+i*2.5)+' C220 '+(240-i*3.6)+' 267 '+(-32+i*5.2)+' 430 '+(54+i*2.5));
+ path.setAttribute('opacity',.65-i*.009);$('#lines').append(path)
+}
+let sms=false,account='',phone='';
+function show(title,description,action){
+ $('h2').textContent=title;$('dialog p').textContent=description;$('#ok').textContent=action?'同意并继续':'知道了';$('#cancel').hidden=!action;
+ $('#ok').onclick=()=>{modal.close();if(action){agree.checked=true;action()}};modal.showModal()
+}
+$('#cancel').onclick=()=>modal.close();
+function consent(fn){if(agree.checked)fn();else show('请先阅读并同意协议','继续前，请确认你已阅读并同意《服务协议》和《隐私协议》。',fn)}
+document.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>show(b.dataset.info,'当前为本地设计预览，此入口未连接线上服务。'));
+a.oninput=()=>$('.clear').hidden=!a.value;
+$('.clear').onclick=()=>{a.value='';a.oninput();a.focus()};
+a.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();s.focus()}};
+function reveal(on){s.type=on?'text':'password';eye.setAttribute('aria-label',on?'隐藏密码':'显示密码');$('#slash').toggleAttribute('hidden',!on)}
+eye.onclick=()=>{reveal(s.type==='password');s.focus()};
+$('#mode').onclick=()=>{
+ if(sms)phone=a.value;else account=a.value;
+ sms=!sms;a.value=sms?(/^\d{11}$/.test(account)?account:phone):(account||phone);a.oninput();
+ a.placeholder=sms?'请输入手机号':'用户名 / 手机号 / 邮箱';a.type=sms?'tel':'text';a.setAttribute('aria-label',sms?'手机号':'账号');
+ s.value='';reveal(false);if(sms)s.type='text';s.inputMode=sms?'numeric':'text';s.placeholder=sms?'请输入短信验证码':'请输入密码';s.setAttribute('aria-label',sms?'验证码':'密码');
+ eye.hidden=$('#forgot').hidden=sms;send.hidden=!sms;$('#mode').textContent=sms?'密码登录':'验证码登录';
+ const f=$('#fields');f.classList.remove('appear');void f.offsetWidth;f.classList.add('appear')
+};
+function valid(){if(!a.value.trim()||sms&&!/^1\d{10}$/.test(a.value)){a.focus();show(sms?'请输入正确的手机号':'请输入账号','可用示例手机号 13800000000 体验交互。');return false}return true}
+send.onclick=()=>{if(valid())consent(()=>{let n=60;send.disabled=true;send.textContent=n+' 秒';const timer=setInterval(()=>{send.textContent=--n+' 秒';if(!n){clearInterval(timer);send.disabled=false;send.textContent='重新获取'}},1000);show('验证码预览','请输入 123456 体验登录，预览不会发送短信。')})};
+$('form').onsubmit=e=>{e.preventDefault();if(!valid())return;if(!s.value||sms&&s.value!=='123456'){s.focus();show(sms?'请输入预览验证码':'请输入密码',sms?'预览验证码为 123456。':'请使用任意示例密码，勿填写真实密码。');return}consent(()=>{s.value='';show('登录交互演示完成','本页未连接服务器，没有提交或保存账号信息。')})}
+</script>
+</html>
