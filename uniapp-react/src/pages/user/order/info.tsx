@@ -57,7 +57,7 @@ export default function OrderInfo() {
     const configIntegralName = useConfigStore((s) => s.integralName);
     const serviceConfig = useUserStore((s) => s.serviceConfig);
     const comments = useConfigStore(s => s.productCommentEnabled === 1);
-    const [details, setDetails] = useState(true);
+    const [details, setDetails] = useState(false);
     const [tracking, setTracking] = useState(false);
     const [refundOpen, setRefundOpen] = useState(false);
     const busy = useRef(false);
@@ -329,31 +329,8 @@ export default function OrderInfo() {
         setCardViewStates((prev) => ({ ...prev, [cardKey]: !prev[cardKey] }));
     };
 
-    const getMaskedCardNumber = (cardNumber: string, cardKey: string | number) => {
-        if (cardViewStates[cardKey]) {
-            return cardNumber;
-        }
-        if (!cardNumber || cardNumber.length <= 5) {
-            return cardNumber;
-        }
-        const firstChar = cardNumber[0];
-        const lastFour = cardNumber.slice(-4);
-        const maskedLength = cardNumber.length - 5;
-        return firstChar + "*".repeat(maskedLength) + lastFour;
-    };
+    const maskCode = (value: string) => value.length > 5 ? "•••• •••• " + value.slice(-4) : "••••••";
 
-    const getMaskedCardPassword = (cardPwd: string, cardKey: string | number) => {
-        if (cardViewStates[cardKey]) {
-            return cardPwd;
-        }
-        if (!cardPwd || cardPwd.length <= 5) {
-            return cardPwd;
-        }
-        const firstChar = cardPwd[0];
-        const lastFour = cardPwd.slice(-4);
-        const maskedLength = cardPwd.length - 5;
-        return firstChar + "*".repeat(maskedLength) + lastFour;
-    };
 
     /**
      * 获取订单详情
@@ -664,6 +641,11 @@ export default function OrderInfo() {
         } catch { Taro.showToast({ title: t("操作失败，请重试"), icon: "none" }); }
         finally { busy.current = false; }
     };
+    const canApplyOrder = ordinary && actions.toAftersales && !orderInfo.afterSalesIng &&
+        !hasItemAftersales && !giftCardAftersalesBlocked && !isGiftCardExchangeOrder &&
+        !pickupAftersalesDisabled && !refunded && !refunding;
+    const multipleProducts = (orderInfo.items?.filter(item => !item.isGift).length ?? 0) > 1;
+
     const showBottomBar =
         (orderInfo?.availableActions?.reschedule ||
             orderInfo?.availableActions?.reschedulePickup ||
@@ -676,13 +658,7 @@ export default function OrderInfo() {
             canViewOfflineClaim ||
             canEditOfflineClaim ||
             orderInfo?.availableActions?.confirmReceipt ||
-            (orderInfo?.availableActions?.toAftersales &&
-                !orderInfo?.afterSalesIng &&
-                !hasItemAftersales &&
-                !giftCardAftersalesBlocked &&
-                !isGiftCardExchangeOrder &&
-                !pickupAftersalesDisabled &&
-                !isLotteryOrder)) &&
+            canApplyOrder) &&
         orderInfo?.orderSource !== "pos" &&
         !isLotteryOrder;
 
@@ -1022,6 +998,7 @@ export default function OrderInfo() {
                                                     !isLotteryOrder ? (
                                                         <View className="item-btn">
                                                             {orderInfo.availableActions?.toAftersales &&
+                                                            (!canApplyOrder || multipleProducts) && !refunded && !refunding &&
                                                             canItemApplyAftersales(item) &&
                                                             !isGiftCardExchangeOrder &&
                                                             orderInfo.orderSource !== "pos" &&
@@ -1032,7 +1009,7 @@ export default function OrderInfo() {
                                                             ) &&
                                                             item.quantity > (item.aftersalesNumber || 0) ? (
                                                                 <TigButton2 className="btn" onClick={() => handleAfterSale(item.itemId)}>
-                                                                    {t("申请售后")}
+                                                                    {multipleProducts ? t("单品售后") : t("申请售后")}
                                                                 </TigButton2>
                                                             ) : item.aftersalesItem ? (
                                                                 <TigButton2
@@ -1066,7 +1043,7 @@ export default function OrderInfo() {
                                                         <View className="virtualsample-card">
                                                             <View className="virtualsample-item">
                                                                 <Text selectable style={{ wordBreak: "break-all", whiteSpace: "pre-wrap", flex: 1 }}>{content}</Text>
-                                                                <View className="virtualsample-view-btn" style={{ position: "static", transform: "none", marginLeft: 12 }}
+                                                                <View className="virtualsample-view-btn"
                                                                     onClick={() => copy(content, () => Taro.showToast({ title: t("已复制"), icon: "none" }))}>
                                                                     <Text className="view-text">{t("复制")}</Text>
                                                                 </View>
@@ -1086,56 +1063,35 @@ export default function OrderInfo() {
                                                         </View>
                                                     </View>
                                                     {item.eCard.map((subItem, cardIndex) => {
-                                                        const cardKey = `${cardKeyBase}-${cardIndex}`;
+                                                        const cardKey = cardKeyBase + "-" + (subItem.cardId || cardIndex);
+                                                        const visible = !!cardViewStates[cardKey];
+                                                        const password = subItem.cardPwd || (subItem as { cardPassword?: string }).cardPassword;
+                                                        const fields = [
+                                                            { label: t("卡号"), value: subItem.cardNumber },
+                                                            { label: t("卡密"), value: password }
+                                                        ];
                                                         return (
                                                             <View className="virtualsample-card" key={cardKey}>
-                                                                <View className="virtualsample-item">
-                                                                    <View className="virtualsample-item-con">
-                                                                        <View className="label">{t("卡号")}：</View>
-                                                                        <View className="user-order-info-value">
-                                                                            {getMaskedCardNumber(subItem.cardNumber, cardKey)}
-                                                                        </View>
-                                                                    </View>
-                                                                    <View
-                                                                        className="virtualsample-view-btn"
-                                                                        onClick={() => toggleCardView(cardKey)}
-                                                                    >
-                                                                        <Text
-                                                                            className={`iconfont-h5 ${
-                                                                                cardViewStates[cardKey] ? "icon-xianshi" : "icon-buxianshi"
-                                                                            }`}
-                                                                        />
-                                                                        <Text className="view-text">{t("查看券码")}</Text>
-                                                                    </View>
-                                                                    <View
-                                                                        className="virtualsample-view-btn"
-                                                                        onClick={() => {
-                                                                            copy(subItem.cardNumber, () => {
-                                                                                Taro.showToast({ title: t("卡号已复制"), icon: "none" });
-                                                                            });
-                                                                        }}
-                                                                    >
-                                                                        <Text className="view-text">{t("复制")}</Text>
+                                                                <View className="od-code-tools">
+                                                                    {item.eCard.length > 1 && <Text>{cardIndex + 1} / {item.eCard.length}</Text>}
+                                                                    <View className="od-reveal" onClick={() => toggleCardView(cardKey)}>
+                                                                        {visible ? t("隐藏券码") : t("查看券码")}
                                                                     </View>
                                                                 </View>
-                                                                <View className="virtualsample-item">
-                                                                    <View className="virtualsample-item-con">
-                                                                        <View className="label">{t("卡密")}：</View>
-                                                                        <View className="user-order-info-value">
-                                                                            {getMaskedCardPassword(subItem.cardPwd, cardKey)}
+                                                                {fields.map(({ label, value }) => value ? (
+                                                                    <View key={label} className="virtualsample-item">
+                                                                        <View className="virtualsample-item-con">
+                                                                            <Text className="label">{label}</Text>
+                                                                            <Text selectable={visible} className="user-order-info-value">
+                                                                                {visible ? value : maskCode(value)}
+                                                                            </Text>
+                                                                        </View>
+                                                                        <View className="virtualsample-view-btn" aria-label={t("复制") + label}
+                                                                            onClick={() => handleCopy(value)}>
+                                                                            <Text className="view-text">{t("复制")}</Text>
                                                                         </View>
                                                                     </View>
-                                                                    <View
-                                                                        className="virtualsample-view-btn"
-                                                                        onClick={() => {
-                                                                            copy(subItem.cardPwd, () => {
-                                                                                Taro.showToast({ title: t("卡密已复制"), icon: "none" });
-                                                                            });
-                                                                        }}
-                                                                    >
-                                                                        <Text className="view-text">{t("复制")}</Text>
-                                                                    </View>
-                                                                </View>
+                                                                ) : null)}
                                                             </View>
                                                         );
                                                     })}
@@ -1482,23 +1438,6 @@ export default function OrderInfo() {
                                                     {t("修改申请")}
                                                 </TigButton2>
                                             ) : null}
-                                            {orderInfo.availableActions?.confirmReceipt ? (
-                                                <TigButton2 className="btn" onClick={() => handleConfirmReceipt(orderInfo.orderId)}>
-                                                    {t("确认已收货")}
-                                                </TigButton2>
-                                            ) : null}
-                                            {orderInfo.availableActions?.toAftersales &&
-                                            !orderInfo.afterSalesIng &&
-                                            !hasItemAftersales &&
-                                            !giftCardAftersalesBlocked &&
-                                            !isGiftCardExchangeOrder &&
-                                            orderInfo.orderSource !== "pos" &&
-                                            !pickupAftersalesDisabled &&
-                                            !isLotteryOrder ? (
-                                                <TigButton2 className="btn" onClick={() => handleAfterSale(null)}>
-                                                    {t("申请售后")}
-                                                </TigButton2>
-                                            ) : null}
                                             {orderInfo.grouponPromotionRecordId ? (
                                                 <TigButton2
                                                     className="btn"
@@ -1508,6 +1447,16 @@ export default function OrderInfo() {
                                                     {t("拼团详情")}
                                                 </TigButton2>
                                             ) : null}
+                                            {canApplyOrder && (
+                                                <TigButton2 className="btn" onClick={() => handleAfterSale(null)}>
+                                                    {multipleProducts ? t("整单售后") : t("申请售后")}
+                                                </TigButton2>
+                                            )}
+                                            {actions.confirmReceipt && (
+                                                <TigButton2 theme className="btn" onClick={() => handleConfirmReceipt(orderInfo.orderId)}>
+                                                    {t("确认已收货")}
+                                                </TigButton2>
+                                            )}
                                             </>}
                                             {complete && ordinary && !refunded && !refunding && (!actions.toAftersales || pickupAftersalesDisabled) &&
                                                 <View className="od-pill od-disabled">{t("申请售后")}</View>}

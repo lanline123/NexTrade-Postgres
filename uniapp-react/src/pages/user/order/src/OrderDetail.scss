@@ -61,7 +61,7 @@
             .user-order-info-sku-card { margin: 4rpx 0; max-width: 85%; padding: 0; background: none; color: #838383; font-size: 22rpx; }
         }
         .product-card-item .item-btn { position: static; width: 100%; justify-content: flex-end; }
-        .item-btn .btn { margin-top: 10rpx; }
+        .item-btn .btn { width: auto; margin-top: 10rpx; border-radius: 32rpx; padding: 8rpx 22rpx; }
     }
     .od-banner {
         padding: 12rpx 16rpx;
