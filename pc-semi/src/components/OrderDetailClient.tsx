@@ -17,6 +17,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Button, Card, Modal, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
+import CardOrderDetail from './CardOrderDetail';
 import DigitalGiftPanel from './DigitalGiftPanel';
 import type { DigitalAccess } from '@/lib/guest';
 import { cancelGiftOrder, regenerateGiftShareToken } from '@/lib/gift-api';
@@ -30,7 +31,7 @@ import PresaleSteps from '@/components/PresaleSteps';
 
 import { useTranslation } from 'react-i18next';
 import { formatDisplayPriceWithExact, formatPrice } from '@/lib/currency';
-interface OrderItem {
+export interface OrderItem {
   itemId?: number;
   productId?: number;
   productName?: string;
@@ -62,7 +63,7 @@ interface GiftCardInfo {
   statusName?: string;
 }
 
-interface OrderDetail {
+export interface OrderDetail {
   orderId?: number;
   orderSn?: string;
   orderStatus?: number;
@@ -419,6 +420,20 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
   // 一律显示「线下支付」，会误导用户以为是线下付款订单（2026-11-22 体检修复）
   const payText =
     isGiftCardExchange ? t('礼品卡兑换') : Number(detail.payTypeId) === 1 ? t('在线支付') : Number(detail.payTypeId) === 2 ? t('货到付款') : Number(detail.payTypeId) === 3 ? t('线下支付') : '-';
+
+  // 仅替换已付的普通纯卡密订单。预售、退款、混合商品等保留各自的操作区。
+  if (
+    payStatus === 2 && [1, 2, 5].includes(orderStatus) && [0, 1, 8].includes(orderType) &&
+    items.length > 0 && items.every(item => Number(item.productType) === 3) &&
+    (!detail.digitalAccess || detail.digitalAccess.paid) && (!detail.isGiftOrder || detail.digitalAccess) &&
+    !detail.isPresale && !detail.paidCancelRefundStatusName && !hasItemAftersales &&
+    !deliveryFileItems.length && !shippingRefundable && !detail.trackingNo && orderSource !== 'pos' &&
+    !actionEnabled(actions, 'cancelOrder', 'cancelPaidRefund', 'offlinePaymentClaimDetail', 'toPay')
+  ) {
+    return <CardOrderDetail key={orderId} detail={detail} orderId={orderId} payment={payText}
+      canApply={actionEnabled(actions, 'toAftersales', 'toAfterSales') && !giftCardBlocked && !isPickupCompleted}
+      refresh={load} confirm={confirm} buyAgain={buyAgain} remove={deleteOrder} cancelGift={cancelGift} />;
+  }
 
   return (
     <div className="info-row">

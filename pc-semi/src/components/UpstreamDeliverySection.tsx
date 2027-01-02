@@ -70,7 +70,7 @@ const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
   failed: { color: '#c0392b', bg: '#fdecea' },
 };
 
-export default function UpstreamDeliverySection({ orderId }: { orderId: number }) {
+export default function UpstreamDeliverySection({ orderId, deliveredItems = [] }: { orderId: number; deliveredItems?: Array<number | undefined> }) {
   const { t } = useTranslation();
   const [rows, setRows] = useState<UpstreamDeliveryRow[]>([]);
 
@@ -89,13 +89,18 @@ export default function UpstreamDeliverySection({ orderId }: { orderId: number }
     };
   }, [orderId]);
 
-  if (!rows.length) return null;
+  // 本地卡组也会登记货源记录。已在卡密区展示的行无需再显示空的交付框。
+  const visibleRows = rows.filter((row) =>
+    !deliveredItems.includes(row.orderItemId) || upstreamStatusKind(row.status, row) !== 'done' ||
+    row.items?.length || row.resultText || row.fulfillUrl || row.errorZh,
+  );
+  if (!visibleRows.length) return null;
 
   return (
     <div className="page-info-body">
       <div className="sub-title">{t('上游货源交付')}</div>
       <div style={{ marginTop: 16 }}>
-        {rows.map((row, index) => {
+        {visibleRows.map((row, index) => {
           const kind = upstreamStatusKind(row.status, row);
           const style = STATUS_STYLE[kind];
           const statusText = kind === 'done' ? t('已完成') : kind === 'failed' ? t('采购失败') : t('服务处理中');
