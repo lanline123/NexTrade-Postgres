@@ -97,9 +97,11 @@ export function DigitalPanel({ access, orderId, grant, refresh }: {
 }
 
 type Content = { contents?: string[]; fulfillUrl?: string; resultText?: string; productName: string; virtualSample?: string; eCard?: {cardNumber: string; cardPwd: string; linkUrl?: string}[]; files: {fileName: string; url: string}[] };
-export function DigitalReceipt({ token, orderId, claimed, loggedIn, onLogin, onReceived }: {
+type ReceiptProps = {
     token?: string; orderId?: number; claimed: boolean; loggedIn: boolean; onLogin?: () => void; onReceived?: () => void;
-}) {
+};
+
+export function useGiftReceipt({ token, orderId, loggedIn, onReceived }: ReceiptProps) {
     const [contact, setContact] = useState("");
     const [password, setPassword] = useState("");
     const [items, setItems] = useState<Content[]>();
@@ -113,28 +115,28 @@ export function DigitalReceipt({ token, orderId, claimed, loggedIn, onLogin, onR
         }
         setBusy(true); setError("");
         try {
-            setItems(await request<any>({ url: "order/gift/receipt", method: "post",
+            setItems(await request<{ message: string; data: Content[] }>({ url: "order/gift/receipt", method: "post",
                 data: { token, orderId, cartSession: guestCart(), guest: loggedIn ? undefined : { contact, password } } }));
             onReceived?.();
         } catch (e: any) { setError(e?.message || e?.msg || "暂时无法领取，请稍后重试"); }
         finally { setBusy(false); }
     }
-    return <View className="dg-receipt">
-        {!loggedIn && !items && <>
-            <View className="dg-action" onClick={onLogin}>登录后{claimed ? "提取" : "领取"}</View>
-            <IdentityFields recipient repeat={claimed} contact={contact} password={password} setContact={setContact} setPassword={setPassword} />
-        </>}
-        {items && <>
-            <View className="dg-heading">已领取</View>
-            {!items.length && <View>暂时没有可提取的内容</View>}
-            {items.map((item, i) => <View className="dg-content" key={i}>
-                <View className="dg-label">{item.productName}</View>
+    return { contact, password, setContact, setPassword, items, busy, error, receive, setError };
+}
+
+export type GiftCard = NonNullable<Content["eCard"]>[number] & { cardPassword?: string };
+
+export function ReceiptContents({ items, renderCard }: {
+    items: Content[]; renderCard?: (card: GiftCard, index: number) => ReactNode;
+}) {
+    return <>{items.map((item, i) => <View className="dg-content" key={i}>
+                {(!renderCard || items.length > 1) && <View className="dg-label">{item.productName}</View>}
                 {item.virtualSample && <RichText nodes={item.virtualSample} />}
-                {item.eCard?.map((card, j) => {
+                {renderCard ? item.eCard?.map(renderCard) : item.eCard?.map((card, j) => {
                     const value = card.linkUrl || [card.cardNumber, card.cardPwd].filter(Boolean).join("  ");
                     return <View key={j}><Text selectable>{value}</Text><Text className="dg-toggle" onClick={() => Taro.setClipboardData({ data: value })}>复制</Text></View>;
                 })}
-                {item.files.map(file => <View key={file.url} className="dg-toggle" onClick={() => {
+                {item.files?.map(file => <View key={file.url} className="dg-toggle" onClick={() => {
                     if (process.env.TARO_ENV === "h5") window.location.assign(baseUrl + file.url);
                     else Taro.setClipboardData({ data: baseUrl + file.url });
                 }}>下载 {file.fileName}</View>)}
@@ -144,8 +146,23 @@ export function DigitalReceipt({ token, orderId, claimed, loggedIn, onLogin, onR
                     const key = item.fulfillUrl?.match(/\/fulfill\/([^/?#]+)/)?.[1];
                     if (key) Taro.navigateTo({ url: "/pages/fulfill/index?token=" + encodeURIComponent(key) });
                 }}>填写领取信息</View>}
-                {!item.contents?.length && !item.resultText && !item.fulfillUrl && !item.virtualSample && !item.eCard?.length && !item.files.length && <View>等待商家交付，请稍后再次提取。</View>}
+                {!item.contents?.length && !item.resultText && !item.fulfillUrl && !item.virtualSample && !item.eCard?.length && !item.files?.length && <View>等待商家交付，请稍后再次提取。</View>}
             </View>)}
+    </>;
+}
+
+export function DigitalReceipt(props: ReceiptProps) {
+    const { loggedIn, claimed, onLogin } = props;
+    const { contact, password, setContact, setPassword, items, busy, error, receive } = useGiftReceipt(props);
+    return <View className="dg-receipt">
+        {!loggedIn && !items && <>
+            <View className="dg-action" onClick={onLogin}>登录后{claimed ? "提取" : "领取"}</View>
+            <IdentityFields recipient repeat={claimed} contact={contact} password={password} setContact={setContact} setPassword={setPassword} />
+        </>}
+        {items && <>
+            <View className="dg-heading">已领取</View>
+            {!items.length && <View>暂时没有可提取的内容</View>}
+            <ReceiptContents items={items} />
         </>}
         {error && <View className="dg-error">{error}</View>}
         <View className="dg-action" onClick={receive}>{busy ? "处理中…" : items ? "刷新交付内容" : (loggedIn ? "" : "游客") + (claimed ? "提取礼物" : "确认领取")}</View>

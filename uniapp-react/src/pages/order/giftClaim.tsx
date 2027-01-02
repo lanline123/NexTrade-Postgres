@@ -1,5 +1,5 @@
 import { convertInlineRpx } from "@/utils/inlineRpxH5";
-import { DigitalReceipt, GiftCover } from "./src/DigitalGift";
+import { GiftLanding, GiftHelp } from "./src/GiftLanding";
 import "./giftClaim.scss";
 import "../../styles/um-shared.scss";
 import { useState } from "react";
@@ -112,6 +112,13 @@ export default function GiftClaimPage() {
         Taro.redirectTo({ url: "/pages/user/giftReceived" });
     };
 
+    if (preview?.digital && !loadError) {
+        return <TigLayout title={t("领取礼物")} background="#ffe4cf" color="#42251f" borderBottom={false} navbarRightSlot={<GiftHelp />}>
+            <GiftLanding key={token} preview={preview} token={token} loggedIn={loggedIn} onLogin={goLogin}
+                onReceived={() => setPreview({ ...preview, canClaim: false, giftStatus: 2, giftStatusName: t("已领取") })} />
+        </TigLayout>;
+    }
+
     return (
         <TigLayout title={t("领取礼物")}>
             {loadError && (
@@ -119,20 +126,6 @@ export default function GiftClaimPage() {
                     <Text className="um-inline-34b2910f" >{loadError}</Text>
                 </View>
             )}
-            {preview?.digital && <>
-                <GiftCover title={preview.buyerNameMasked + " 送你一份礼物"} subtitle={preview.giftMessage || "愿这份小小的心意，给你带来惊喜。"}>
-                    <View className="dg-fine">{preview.giftStatusName}{preview.giftStatus === 1 && preview.expireTime ? " · 请在 " + preview.expireTime + " 前领取" : ""}</View>
-                </GiftCover>
-                <View className="um-gift-card">
-                    {preview.items.map(item => <View className="um-inline-dfc143aa" key={item.itemId}>
-                        <Image className="um-inline-82f4f456" src={item.picThumb} mode="aspectFill" />
-                        <View className="um-inline-d5e9a23d">{item.productName} × {item.quantity}</View>
-                    </View>)}
-                    {preview.giftStatus === 1 && !preview.canClaim && <View>你是送礼人，请将链接发给好友领取。</View>}
-                </View>
-                {(preview.canClaim || preview.giftStatus === 2) && <DigitalReceipt token={token} claimed={preview.giftStatus === 2} loggedIn={loggedIn} onLogin={goLogin}
-                    onReceived={() => setPreview({ ...preview, canClaim: false, giftStatus: 2, giftStatusName: t("已领取") })} />}
-            </>}
             {preview && !preview.digital && (
                 <>
                     <View className="um-gift-card">
