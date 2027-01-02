@@ -1124,6 +1124,14 @@
       "fixup": 0,
       "skipped": 0,
       "appendix": 0
+    },
+    {
+      "file": "rust/migrations/108_kitchen_dish.sql",
+      "structure": 6,
+      "seed": 0,
+      "fixup": 0,
+      "skipped": 0,
+      "appendix": 0
     }
   ],
   "excluded": [
@@ -1479,7 +1487,7 @@
     "unsigned_dropped": 57,
     "on_update_dropped": 12,
     "index_prefix_dropped": 1,
-    "baseline_statements": 5965
+    "baseline_statements": 5971
   },
   "duplicate_table_definitions": {
     "shop_member": [
@@ -1545,8 +1553,8 @@
   },
   "outputs": {
     "baseline.sql": {
-      "bytes": 927474,
-      "sha256": "96bb307217dbbc1a79473f251a0addbf177bfc067ad6d26c68acd018648871a8"
+      "bytes": 932167,
+      "sha256": "890f3ced1ef4978f2e2c89921f909c8098dcd31d6448bc694316384823f4e829"
     },
     "seed.sql": {
       "bytes": 1675226,

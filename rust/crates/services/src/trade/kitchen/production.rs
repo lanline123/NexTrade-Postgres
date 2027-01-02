@@ -153,7 +153,7 @@ impl KitchenService {
         let shops: Vec<i32> = if let Some(shop) = scope {
             vec![shop]
         } else {
-            sqlx::query_scalar("SELECT shop_id FROM kitchen_workspace UNION SELECT shop_id FROM \"order\" WHERE order_status=1 AND is_valid=1 AND is_del=0 ORDER BY 1").fetch_all(&mut *tx).await.map_err(db_error)?
+            sqlx::query_scalar("SELECT shop_id FROM kitchen_workspace UNION SELECT shop_id FROM \"order\" o WHERE EXISTS(SELECT 1 FROM order_item i WHERE i.order_id=o.order_id AND i.is_dish) AND order_status=1 AND is_valid=1 AND is_del=0 ORDER BY 1").fetch_all(&mut *tx).await.map_err(db_error)?
         };
         let shop = scope
             .or(requested)
@@ -232,6 +232,18 @@ impl KitchenService {
         if rev != c.revision && !cancelled {
             return Err(conflict());
         }
+        if cancelled {
+            let only_dishes: bool = sqlx::query_scalar(
+                "SELECT coalesce(bool_and(is_dish), false) FROM order_item WHERE order_id=$1",
+            )
+            .bind(c.order_id)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(db_error)?;
+            if !only_dishes {
+                return Err(Error::biz_msg("混合订单或非餐饮订单请在订单管理中处理"));
+            }
+        }
         if cancelled && c.aftersale_id > 0 {
             let pending=sqlx::query("INSERT INTO kitchen_cancel_pending(order_id,aftersale_id,shop_id,keep,worker_id,worker_name,reason)
  SELECT o.order_id,a.aftersale_id,o.shop_id,$4,$5,$6,$7 FROM \"order\" o JOIN aftersales a ON a.order_id=o.order_id
@@ -269,6 +281,7 @@ impl KitchenService {
         let ids: Vec<i32> = orders.into_iter().collect();
         let locked: Vec<i32> = sqlx::query_scalar(
             r#"SELECT order_id FROM "order" WHERE order_id=ANY($1) AND shop_id=$2
+ AND EXISTS(SELECT 1 FROM order_item d WHERE d.order_id="order".order_id AND d.is_dish)
  AND order_status=$3 AND ($3=3 OR NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id="order".order_id)) AND shipping_status=0 AND is_del=0 AND (is_valid=1 OR $3=3)
  AND (coalesce(parent_order_id,0)>0 OR coalesce(is_store_splited,0)=0) ORDER BY order_id FOR UPDATE"#,
         )
@@ -317,7 +330,7 @@ impl KitchenService {
                     .await
                     .map_err(db_error)?;
                 let cancelled_ids: Vec<i32> =
-                    sqlx::query_scalar("SELECT item_id FROM order_item WHERE order_id=$1")
+                    sqlx::query_scalar("SELECT item_id FROM order_item WHERE order_id=$1 AND is_dish")
                         .bind(c.order_id)
                         .fetch_all(&mut *tx)
                         .await
@@ -354,7 +367,7 @@ impl KitchenService {
                     let item = int(&row["itemId"])?;
                     let reset = cancelled || status == 1 || c.selected.contains(&item);
                     let completed = int(&row["completed"])?;
-                    if c.keep && reset && completed > 0 {
+                    if c.keep && row["batch"] == true && reset && completed > 0 {
                         change(&mut stock, row, completed, i64::from(now))?;
                         returned += completed;
                     }
@@ -395,6 +408,11 @@ impl KitchenService {
                 );
             } else {
                 let source = map.get(&c.item_id).ok_or_else(conflict)?;
+                // Single-order dishes may only report their own remaining quantity.
+                if source["batch"] != true && !(c.kind == "batch" && c.lines.len() == 1
+                    && c.lines[0].item_id == c.item_id && c.lines[0].amount == c.amount) {
+                    return Err(conflict());
+                }
                 let mut seen = BTreeSet::new();
                 let mut used = 0i32;
                 for l in &c.lines {
@@ -402,6 +420,7 @@ impl KitchenService {
                     if !seen.insert(l.item_id)
                         || row["orderId"] != l.order_id
                         || row["active"] != true
+                        || (row["batch"] != true && l.item_id != c.item_id)
                         || row["dish"] != source["dish"]
                         || row["status"] == 2
                         || l.amount < 1
@@ -440,7 +459,7 @@ impl KitchenService {
  .bind(id).bind(shop).bind(now).execute(&mut *tx).await.map_err(db_error)?;
                     if settings["ship"] == true {
                         sqlx::query("UPDATE order_kitchen SET kitchen_status=2,done_time=$2 WHERE order_id=$1 AND NOT EXISTS
- (SELECT 1 FROM order_item i LEFT JOIN order_kitchen_item k USING(order_id,item_id) WHERE i.order_id=$1 AND coalesce(k.completed,0)<i.quantity)")
+ (SELECT 1 FROM order_item i LEFT JOIN order_kitchen_item k USING(order_id,item_id) WHERE i.order_id=$1 AND i.is_dish AND coalesce(k.completed,0)<i.quantity)")
  .bind(id).bind(now).execute(&mut *tx).await.map_err(db_error)?;
                     }
                 }
@@ -526,7 +545,7 @@ impl KitchenService {
             let mut available = int(&entry["amount"])?;
             let mut lines = Vec::new();
             for row in &rows {
-                if row["dish"] != *key
+                if row["batch"] != true || row["dish"] != *key
                     || row["status"] != 0
                     || int(&row["paid"])? <= int(&entry["since"])?
                 {

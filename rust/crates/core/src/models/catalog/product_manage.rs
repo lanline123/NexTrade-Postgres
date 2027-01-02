@@ -467,6 +467,7 @@ pub struct ServicesVO {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProductListItemVO {
+    pub is_dish: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card_promotion: Option<super::product::CardPromotion>,
     pub category_id: i32,
@@ -623,6 +624,8 @@ pub struct BarcodeLookupVO {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AdminProductDetailVO {
+    pub is_dish: bool,
+    pub kitchen_batch: bool,
     pub product_id: i32,
     pub product_name: String,
     pub seo_identification: Option<String>,
@@ -813,6 +816,8 @@ pub struct PresaleSettings {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ProductSaveDTO {
+    pub is_dish: Option<bool>,
+    pub kitchen_batch: Option<bool>,
     pub presale_config: Option<PresaleSettings>,
     pub product_id: Option<i32>,
     pub product_type: Option<i32>,

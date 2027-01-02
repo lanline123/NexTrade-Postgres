@@ -85,6 +85,8 @@ export function bindingFromApi(item: any, index: number): UpstreamBindingRow {
 }
 export const emptyValues: Fields = {
   productType: 1,
+  isDish: false,
+  kitchenBatch: true,
   productName: '',
   productSn: '',
   productTsn: '',
@@ -160,6 +162,8 @@ export function fromDetail(detail: Fields): Fields {
     if (!values[field]) values[field] = undefined;
   }
   values.supplierIds = [...new Set([values.suppliersId, ...(detail.supplierIds || [])].map(Number).filter(id => id > 0))];
+  values.isDish = values.productType === 1 && detail.isDish === true;
+  values.kitchenBatch = detail.kitchenBatch !== false;
   values.cardGroupId = Number(detail.cardGroupId || 0);
   values.presaleConfig = detail.presaleInfo || undefined;
   values.productVideo ||= detail.productVideoInfo?.[0]?.videoUrl || '';
@@ -342,7 +346,7 @@ function groupParams(params: Fields[]) {
 }
 
 export function productPayload(v: Fields, productId?: number) {
-  const data: Fields = { productId };
+  const data: Fields = { productId, isDish: v.productType === 1 && !!v.isDish, kitchenBatch: v.kitchenBatch !== false };
   for (const key of numbers) data[key] = Number(v[key] || 0);
   for (const key of flags) data[key] = v[key] ? 1 : 0;
   for (const key of ['productSn', 'productTsn', 'keywords', 'productBrief', 'productUnit', 'remark', 'productVideo', 'transparentPicUrl',

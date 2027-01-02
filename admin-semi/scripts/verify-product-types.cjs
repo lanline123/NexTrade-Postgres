@@ -272,6 +272,12 @@ const root = path.resolve(__dirname, '..');
       const savedPicture = fromDetail(productPayload(pictured)).matrix[0].choices[0].meta;
       if (savedPicture.attrPic !== 'large.png' || savedPicture.attrPicThumb !== 'small.png')
         throw Error('规格图保存回读失败');
+      const dish = productPayload({ ...base, productType: 1, isDish: true, kitchenBatch: false });
+      const restored = fromDetail(dish);
+      if (!restored.isDish || restored.kitchenBatch || restored.productType !== 1)
+        throw Error('菜品配置保存回读失败');
+      if (productPayload({ ...restored, productType: 2 }).isDish)
+        throw Error('虚拟商品不能进入后厨');
       const tests = [];
       for (let i = 1; i <= 8; i++) {
         const v = {
@@ -393,7 +399,7 @@ const root = path.resolve(__dirname, '..');
     await p.getByLabel('搜索商品品牌').press('Enter');
     assert.equal(await p.locator('.idCurrent strong').innerText(), '小米');
     await p.locator('.pw-kind').click();
-    assert.equal(await p.locator('dialog[open] .pe-types button').count(), 8);
+    assert.equal(await p.locator('dialog[open] .pe-types button').count(), 9);
     await snap('dialog');
     const popup = await p.locator('dialog[open]').boundingBox();
     assert.equal(popup.width, 700);
@@ -499,6 +505,13 @@ const root = path.resolve(__dirname, '..');
     await spec.getByRole('button', {name:'删除参数 1'}).click();
     assert.equal(await spec.locator('.pp-pic, input').count(), 0);
 
+    await tab('商品信息');
+    await p.locator('.pw-kind').click();
+    await p.getByRole('radio', { name: /餐饮菜品/ }).click();
+    await tab('销售设置');
+    await p.locator('[data-field=kitchenGrams]').waitFor();
+    await p.locator('[data-field=kitchenStation]').waitFor();
+    await p.locator('[data-field=kitchenBatch] .semi-switch').click();
     for (const [i, name] of [
       [1, '销售设置'],
       [2, '货源与交付'],
@@ -512,11 +525,11 @@ const root = path.resolve(__dirname, '..');
       await tab('商品信息');
       await p.locator('.pw-kind').click();
       await p
-        .locator('.pe-types button')
-        .nth(i - 1)
+        .locator(`.pe-types button[value="${i}"]`)
         .click();
       await tab(name);
       if (i === 1) {
+        assert.equal(await p.locator('[data-field=kitchenGrams]').count(), 0);
         await p.locator('[data-field=saleMode] button').nth(1).click();
         await p.getByText('定金预售', { exact: true }).click();
         await p.locator('.pw-pre input[type=range]').waitFor();
@@ -679,7 +692,7 @@ const root = path.resolve(__dirname, '..');
     await mainImage.locator('button').first().focus();
     assert.deepEqual(await mainFrame(), singleBorder);
     await p.locator('.pw-kind').click();
-    assert.equal(await p.locator('dialog[open] .pe-types button:disabled').count(), 8);
+    assert.equal(await p.locator('dialog[open] .pe-types button:disabled').count(), 9);
     await p.locator('dialog[open] header button').click();
     await p.locator('.pwSupplyLink').click();
     await p
@@ -819,6 +832,29 @@ const root = path.resolve(__dirname, '..');
       assert.deepEqual(writes.at(-1).body, { ids: [42], type });
       assert(writes.at(-1).u.endsWith('/product/product/batch'));
     }
+    assert.deepEqual(errors, []);
+    item = { ...item, productType: 1, productName: '黑椒牛肉饭', productStatus: 0,
+      productPrice: 25, productStock: 20, noShipping: 1, productList: [], isDish: false };
+    await p.evaluate(() => { window.saved = false; window.show(42); });
+    await p.locator('.pw-kind').filter({ hasText: '普通商品' }).click();
+    assert.equal(await p.locator('.pe-types button:enabled').count(), 2);
+    await p.getByRole('radio', { name: /餐饮菜品/ }).click();
+    await tab('销售设置');
+    await p.locator('[data-field=kitchenStation] input').fill('热菜档');
+    await p.locator('[data-field=kitchenGrams] input').fill('350');
+    await p.locator('[data-field=kitchenBatch] .semi-switch').click();
+    if (process.env.OUTPUT_DIR) await p.waitForTimeout(3300);
+    await snap('dish');
+    const beforeDish = writes.length;
+    await p.locator('.pw-bar').getByText('保存修改').click();
+    await p.waitForFunction(() => window.saved);
+    const dishWrites = writes.slice(beforeDish);
+    const dish = dishWrites.find(w => w.u.endsWith('/product/update')).body;
+    assert.equal(dish.isDish, true);
+    assert.equal(dish.kitchenBatch, false);
+    assert.equal(dish.productType, 1);
+    assert.deepEqual(dishWrites.find(w => w.u.endsWith('/kitchen/saveRecipes')).body.rows[0],
+      { skuId: 0, grams: 350, station: '热菜档' });
     assert.deepEqual(errors, []);
     console.log('PASS');
   } finally {

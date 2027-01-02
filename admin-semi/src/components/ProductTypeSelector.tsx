@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   Box,
+  CookingPot,
   Cloud,
   KeyRound,
   BookOpen,
@@ -20,8 +21,9 @@ export const productTypeLabels: Record<number, string> = {
   6: '上门服务',
   7: '实体礼品卡',
   8: '电子礼品卡',
+  9: '餐饮菜品',
 };
-const icons = [Box, Cloud, KeyRound, BookOpen, CalendarDays, House, Gift, CreditCard];
+const icons = [Box, Cloud, KeyRound, BookOpen, CalendarDays, House, Gift, CreditCard, CookingPot];
 const hints = [
   '快递、配送或自提',
   '链接、附件或上游货源',
@@ -31,6 +33,7 @@ const hints = [
   '预约上门时段',
   '配送实体卡片',
   '在线领取卡号与卡密',
+  '下单后进入后厨制作',
 ];
 export function TypeIcon({ value }: { value: number }) {
   const Icon = icons[value - 1] || Box;
@@ -78,24 +81,28 @@ export default function ProductTypeSelector({
             <X size={18} />
           </button>
         </header>
-        <p>{t(locked ? '已保存的商品不能更改类型。' : '保存后不可更改商品类型。')}</p>
+        <p>{t(locked && ![1, 9].includes(value) ? '已保存的商品不能更改类型。' : '普通商品和餐饮菜品可互相转换，仅影响新订单。其他类型保存后不可更改。')}</p>
         <div className="pe-types" role="radiogroup" aria-label={t('商品类型')}>
-          {icons.map((Icon, i) => (
-            <button
-              type="button"
-              role="radio"
-              key={i}
-              aria-checked={value === i + 1}
-              disabled={locked}
-              onClick={() => onChange(i + 1)}
-            >
-              <Icon size={22} />
-              <span>
-                {t(productTypeLabels[i + 1])}
-                <small>{t(hints[i])}</small>
-              </span>
-            </button>
-          ))}
+          {[1, 9, 2, 3, 4, 5, 6, 7, 8].map((kind) => {
+            const Icon = icons[kind - 1];
+            return (
+              <button
+                type="button"
+                role="radio"
+                key={kind}
+                value={kind}
+                aria-checked={value === kind}
+                disabled={locked && !([1, 9].includes(value) && [1, 9].includes(kind))}
+                onClick={() => onChange(kind)}
+              >
+                <Icon size={22} />
+                <span>
+                  {t(productTypeLabels[kind])}
+                  <small>{t(hints[kind - 1])}</small>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </dialog>

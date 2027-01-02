@@ -2396,6 +2396,10 @@ fn apply_dto_to_product(product: &mut Product, dto: ProductSaveDTO, is_create: b
     }
 
     set_some!(product_type, dto.product_type);
+    product.is_dish = product.product_type.unwrap_or(1) == 1 && dto.is_dish.unwrap_or(product.is_dish);
+    if is_create || dto.kitchen_batch.is_some() {
+        product.kitchen_batch = dto.kitchen_batch.unwrap_or(true);
+    }
     set_opt!(sale_mode, dto.sale_mode);
     set_opt!(delivery_mode, dto.delivery_mode);
     set_opt!(product_stock, dto.product_stock);
@@ -2758,6 +2762,7 @@ fn to_list_item(
 ) -> ProductListItemVO {
     let sku_vo: Vec<ProductSkuVO> = skus.iter().map(to_sku_vo).collect();
     ProductListItemVO {
+        is_dish: p.is_dish,
         card_promotion: None,
         category_id: p.category_id,
         brand_id: p.brand_id,
@@ -2845,6 +2850,8 @@ fn to_admin_detail(
     let attr_list = group_attributes(attrs);
     let sku_type = resolve_sku_type(&attr_list, sku_vo.len());
     AdminProductDetailVO {
+        is_dish: p.is_dish,
+        kitchen_batch: p.kitchen_batch,
         product_id: p.product_id,
         product_name: p.product_name.clone(),
         seo_identification: p.seo_identification.clone(),

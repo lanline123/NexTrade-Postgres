@@ -1155,6 +1155,8 @@ pub(crate) fn build_save_dto(
         }
     }
     ProductSaveDTO {
+        is_dish: None,
+        kitchen_batch: None,
         presale_config: None,
         supplier_ids: None,
         transparent_pic_url: None,

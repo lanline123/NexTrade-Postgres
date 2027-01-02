@@ -394,7 +394,7 @@ def convert_seed_insert(stmt: str, table_columns: dict) -> str:
 
 STRUCT_RE = re.compile(
     r"^(CREATE\s+(UNIQUE\s+)?(TABLE|INDEX)|ALTER\s+TABLE|DROP\s+(TABLE|INDEX)|"
-    r"COMMENT\s+ON|CREATE\s+EXTENSION|CREATE\s+OR\s+REPLACE\s+VIEW\b)", re.I)
+    r"COMMENT\s+ON|CREATE\s+EXTENSION|CREATE\s+OR\s+REPLACE\s+(VIEW|FUNCTION)\b|(CREATE|DROP)\s+TRIGGER\b)", re.I)
 DATA_RE = re.compile(r"^(INSERT\s+INTO|UPDATE|DELETE\s+FROM|DO\b)", re.I)
 SKIP_RE = re.compile(r"^(BEGIN|COMMIT|SET\b|SELECT|\\echo|\\set)", re.I)
 

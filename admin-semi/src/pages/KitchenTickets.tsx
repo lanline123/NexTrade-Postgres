@@ -187,7 +187,8 @@ function formatSku(raw: string) {
 }
 
 function OrderMenu({ order, busy }: { order: KitchenOrderVO; busy: boolean }) {
-  const { command } = useContext(KitchenContext);
+  const { command, canCancel } = useContext(KitchenContext);
+  const allowCancel = canCancel(order.orderId);
   const [shown, show] = useState(false),
     wrap = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null);
@@ -237,7 +238,7 @@ function OrderMenu({ order, busy }: { order: KitchenOrderVO; busy: boolean }) {
             <Undo2 size={16} />
             {order.kitchenStatus === 2 ? '退回制作中' : '退回待制作'}
           </button>
-          <button onClick={() => pick(true)}>
+          <button disabled={!allowCancel} title={allowCancel ? undefined : '混合订单请在订单管理中处理'} onClick={() => pick(true)}>
             <CircleX size={16} />
             取消订单
           </button>

@@ -322,6 +322,10 @@ pub struct Product {
     pub product_status: i32,
     /// 商品类型 1实物商品 2虚拟商品 3卡密商品 4付费内容 5预约到店 6预约上门
     pub product_type: Option<i32>,
+    #[sqlx(default)]
+    pub is_dish: bool,
+    #[sqlx(default)]
+    pub kitchen_batch: bool,
     /// 交付模式：1-单次交付，2-多次交付（周期购） [NOT NULL]
     pub delivery_mode: i32,
     /// 销售模式：0-现货销售，1-全款预售，2-定金预售 [NOT NULL]

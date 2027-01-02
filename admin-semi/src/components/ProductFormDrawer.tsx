@@ -44,6 +44,7 @@ import {
   SlidersHorizontal,
   Search,
   Truck,
+  CookingPot,
   NotebookPen,
   Store,
   Tags,
@@ -121,7 +122,7 @@ const standardTabs = [
     id: 'sales',
     label: '销售设置',
     icon: SlidersHorizontal,
-    sections: ['publish', 'presale', 'shipping', 'vendors'],
+    sections: ['publish', 'presale', 'kitchen', 'shipping', 'vendors'],
   },
   { id: 'seo', label: '搜索与备注', icon: Search, sections: ['seo', 'note'] },
 ];
@@ -131,6 +132,7 @@ const icons: Record<string, typeof Package> = {
   media: Tags,
   parameters: ClipboardList,
   shipping: Truck,
+  kitchen: CookingPot,
   delivery: FileDown,
   vendors: Store,
   recommend: Tags,
@@ -352,6 +354,8 @@ function ProductEditor({
   };
   const ctx = { values: v, formApi: { setValue: set, getValue: (key: string) => v[key] } };
   const type = v.productType;
+  // Dishes share physical fulfillment and only differ in kitchen routing.
+  const displayType = type === 1 && v.isDish ? 9 : type;
   const fulfillment = useFulfillment(v, patch);
   const [noteDraft, editNote] = useState<string>();
   const [requestedSource, requestSource] = useState<{ key: string }>();
@@ -725,12 +729,18 @@ function ProductEditor({
   );
   const typeSelector = (
     <ProductTypeSelector
-      value={type}
+      value={displayType}
       locked={!!productId}
       close={() => toggleTypes(false)}
       onChange={(next) => {
         toggleTypes(false);
-        if (next === type) return;
+        if (next === displayType) return;
+        const isDish = next === 9;
+        if (isDish) next = 1;
+        if (next === type) {
+          patch({ isDish });
+          return;
+        }
         const change = () => {
           const skuRows = v.skuRows
             .filter((r: Fields) => !r.fromPicker)
@@ -740,6 +750,7 @@ function ProductEditor({
           tryPrice(undefined);
           patch({
             productType: next,
+            isDish,
             giftCardGroupsId: undefined,
             cardGroupId: 0,
             saleMode: 0,
@@ -1166,6 +1177,54 @@ function ProductEditor({
       '预售方式',
       field('presale', '', <PresaleEditor v={v} patch={patch} trial={trial} focus={focus} />, 3),
     );
+  if (displayType === 9)
+    section(
+      'kitchen',
+      '后厨制作',
+      <>
+        {v.kitchenUnavailable ? (
+          <p role="alert">{t('无法读取菜品净重和档口，请重新打开商品编辑页后重试。')}</p>
+        ) : (
+          <>
+            {field(
+              'kitchenGrams',
+              '菜品净重（克/份）',
+              <InputNumber
+                min={1}
+                max={99999}
+                precision={0}
+                value={v.kitchenGrams ?? ''}
+                onChange={(n) =>
+                  setValues((prev) => ({ ...prev, kitchenGrams: n, recipesChanged: true }))
+                }
+              />,
+              1,
+              false,
+              '不含包装，规格净重优先。',
+            )}
+            {field(
+              'kitchenStation',
+              '后厨档口',
+              <Input
+                value={v.kitchenStation || ''}
+                maxLength={64}
+                onChange={(n) =>
+                  setValues((prev) => ({ ...prev, kitchenStation: n, recipesChanged: true }))
+                }
+              />,
+            )}
+          </>
+        )}
+        {field(
+          'kitchenBatch',
+          '',
+          toggle('kitchenBatch', '支持批量制作'),
+          3,
+          false,
+          '关闭后仅可按订单报数，不参与批量分配和成品暂存。',
+        )}
+      </>,
+    );
   if (physical)
     section(
       'shipping',
@@ -1230,37 +1289,6 @@ function ProductEditor({
           3,
         )}
         {number('productWeight', '商品重量 (kg)', 3)}
-        {v.productType === 1 && !v.kitchenUnavailable && (
-          <>
-            {field(
-              'kitchenGrams',
-              '菜品净重（克/份）',
-              <InputNumber
-                min={1}
-                max={99999}
-                precision={0}
-                value={v.kitchenGrams ?? ''}
-                onChange={(n) =>
-                  setValues((prev) => ({ ...prev, kitchenGrams: n, recipesChanged: true }))
-                }
-              />,
-              1,
-              false,
-              '不含包装，规格净重优先。',
-            )}
-            {field(
-              'kitchenStation',
-              '后厨档口',
-              <Input
-                value={v.kitchenStation || ''}
-                maxLength={64}
-                onChange={(n) =>
-                  setValues((prev) => ({ ...prev, kitchenStation: n, recipesChanged: true }))
-                }
-              />,
-            )}
-          </>
-        )}
         {number('productVolume', '商品体积 (m³)', 5)}
         {field(
           'service',
@@ -1490,9 +1518,9 @@ function ProductEditor({
                           aria-expanded={typesOpen}
                           onClick={() => toggleTypes(true)}
                         >
-                          <TypeIcon value={type} />
-                          {t(productTypeLabels[type])}
-                          {productId ? <Info size={14} /> : <ChevronDown size={14} />}
+                          <TypeIcon value={displayType} />
+                          {t(productTypeLabels[displayType])}
+                          {productId && type !== 1 ? <Info size={14} /> : <ChevronDown size={14} />}
                         </button>
                       )}
                       {s.id === 'overview' && (

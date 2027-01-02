@@ -21,7 +21,7 @@ export async function saveProduct(v: Fields, productId?: number): Promise<SavedP
   const held = !!v.productStatus && (files.length>0 || changes.length > 0 || (!productId && v.scheduleChanged));
   if (held) payload.productStatus = 0;
   const recipeRows = v.skuType === 2 ? (v.skuRows as Fields[]).filter(row => row.recipeChanged || row.kitchenGrams) : [];
-  const saveRecipes = !v.kitchenUnavailable && (v.recipesChanged || recipeRows.length > 0);
+  const saveRecipes = v.productType === 1 && v.isDish && !v.kitchenUnavailable && (v.recipesChanged || recipeRows.length > 0);
   const needsId = saveRecipes || files.length>0 || changes.length > 0 || !!v.scheduleChanged;
   const url = productId ? '/product/product/update' : '/product/product/create' + (needsId ? '?returnProductId=true' : '');
   const response = await apiPost<string>(url, payload);

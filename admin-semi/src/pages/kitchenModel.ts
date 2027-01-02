@@ -7,10 +7,13 @@ export const KitchenContext = createContext({
   switchView: (_v: boolean) => {},
   sync: () => {},
   report: (_itemId: number) => {},
+  canCancel: (_orderId: number): boolean => false,
   command: (_orderId: number, _cancel: boolean) => {},
 });
 export interface Line {
   paidOrder: boolean;
+  mixed: boolean;
+  batch: boolean;
   active: boolean;
   shopId: number;
   itemId: number;
@@ -80,16 +83,16 @@ export function description(l: Line) {
 }
 export function dishes(data: Data) {
   const entries = new Map<string, Line>();
-  for (const l of data.lines) if (!entries.has(l.dish) || l.active) entries.set(l.dish, l);
+  for (const l of data.lines) if (l.batch !== false && (!entries.has(l.dish) || l.active)) entries.set(l.dish, l);
   return Array.from(entries.values());
 }
-export function demand(data: Data, dish: string, pref: Settings) {
+export function demand(data: Data, dish: string, pref: Settings, singleItem?: number) {
   const remaining = data.lines.filter((l) => l.active && l.status !== 2 && l.completed < l.quantity);
   const count = new Map<number, number>();
   for (const l of remaining) count.set(l.orderId, (count.get(l.orderId) || 0) + 1);
   const priority = [[0, 1, 2], [2], [0, 2], [1, 2], pref.priority][pref.strategy] ?? [0, 1, 2];
   return remaining
-    .filter((l) => l.dish === dish)
+    .filter((l) => l.dish === dish && (singleItem === undefined ? l.batch !== false : l.itemId === singleItem))
     .map((l) => ({
       ...l,
       key: l.itemId,

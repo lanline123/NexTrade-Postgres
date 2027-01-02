@@ -41,6 +41,7 @@ struct OrderHead {
     shop_id: i32,
     order_status: i32,
     is_valid: i32,
+    in_kitchen: bool,
 }
 
 fn conflict() -> Error {
@@ -67,7 +68,11 @@ impl KitchenService {
 
     async fn load_order_head(&self, order_id: i32) -> Result<Option<OrderHead>> {
         let row = sqlx::query(
-            "SELECT order_sn, user_id, shop_id, order_status::int, is_valid::int FROM \"order\" \
+            "SELECT order_sn, user_id, shop_id, order_status::int, is_valid::int,
+             (o.shipping_status=0 AND (coalesce(o.parent_order_id,0)>0 OR coalesce(o.is_store_splited,0)=0)
+              AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id)
+              AND EXISTS(SELECT 1 FROM order_item i WHERE i.order_id=o.order_id AND i.is_dish)) AS in_kitchen
+             FROM \"order\" o \
              WHERE order_id = $1 AND is_del = 0",
         )
         .bind(order_id)
@@ -80,6 +85,7 @@ impl KitchenService {
             shop_id: r.get::<i32, _>("shop_id"),
             order_status: r.get::<i32, _>("order_status"),
             is_valid: r.get::<i32, _>("is_valid"),
+            in_kitchen: r.get("in_kitchen"),
         }))
     }
 
@@ -132,7 +138,7 @@ impl KitchenService {
             "SELECT COALESCE(k.kitchen_status, 0)::int AS ks, COUNT(*)::bigint AS c, \
                     COALESCE(SUM(COALESCE(k.urge_unread, 0)) , 0)::bigint AS unread_orders \
              FROM \"order\" o LEFT JOIN order_kitchen k ON k.order_id = o.order_id \
-             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
+             WHERE EXISTS(SELECT 1 FROM order_item d WHERE d.order_id=o.order_id AND d.is_dish) AND o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
                AND (coalesce(o.parent_order_id,0)>0 OR COALESCE(o.is_store_splited, 0) = 0) \
                AND ($1::int IS NULL OR o.shop_id = $1) \
              GROUP BY COALESCE(k.kitchen_status, 0)",
@@ -158,7 +164,7 @@ impl KitchenService {
         let total: i64 = sqlx::query_scalar(
             "SELECT COUNT(*)::bigint FROM \"order\" o \
              LEFT JOIN order_kitchen k ON k.order_id = o.order_id \
-             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
+             WHERE EXISTS(SELECT 1 FROM order_item d WHERE d.order_id=o.order_id AND d.is_dish) AND o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
                AND (coalesce(o.parent_order_id,0)>0 OR COALESCE(o.is_store_splited, 0) = 0) \
                AND ($1::int IS NULL OR o.shop_id = $1) \
                AND ($2::int IS NULL OR COALESCE(k.kitchen_status, 0) = $2) \
@@ -179,7 +185,7 @@ impl KitchenService {
                     COALESCE(k.last_urge_time, 0) AS last_urge_time, \
                     COALESCE(k.urge_unread, 0)::int AS urge_unread \
              FROM \"order\" o LEFT JOIN order_kitchen k ON k.order_id = o.order_id \
-             WHERE o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
+             WHERE EXISTS(SELECT 1 FROM order_item d WHERE d.order_id=o.order_id AND d.is_dish) AND o.order_status = 1 AND o.is_valid = 1 AND o.is_del = 0 AND o.shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending cp WHERE cp.order_id=o.order_id) \
                AND (coalesce(o.parent_order_id,0)>0 OR COALESCE(o.is_store_splited, 0) = 0) \
                AND ($1::int IS NULL OR o.shop_id = $1) \
                AND ($2::int IS NULL OR COALESCE(k.kitchen_status, 0) = $2) \
@@ -209,7 +215,7 @@ impl KitchenService {
                  FROM order_item i LEFT JOIN order_kitchen_item k USING (order_id,item_id)
                  LEFT JOIN kitchen_recipe s ON s.product_id=i.product_id AND s.sku_id=i.sku_id
                  LEFT JOIN kitchen_recipe p ON p.product_id=i.product_id AND p.sku_id=0
-                 WHERE i.order_id = ANY($1) ORDER BY i.item_id ASC",
+                 WHERE i.is_dish AND i.order_id = ANY($1) ORDER BY i.item_id ASC",
             )
             .bind(&order_ids)
             .fetch_all(&self.repos.pool)
@@ -296,6 +302,7 @@ impl KitchenService {
             .map_err(db_error)?;
         let shop: i32 = sqlx::query_scalar(
             r#"SELECT shop_id FROM "order" WHERE order_id = $1 AND is_del = 0 AND is_valid = 1
+               AND EXISTS(SELECT 1 FROM order_item d WHERE d.order_id=$1 AND d.is_dish)
                AND order_status = 1 AND shipping_status=0 AND NOT EXISTS(SELECT 1 FROM kitchen_cancel_pending WHERE order_id=$1) AND (coalesce(parent_order_id,0)>0 OR COALESCE(is_store_splited,0) = 0)
                FOR UPDATE"#)
             .bind(id).fetch_optional(&mut *tx).await.map_err(db_error)?
@@ -326,7 +333,7 @@ impl KitchenService {
             return Err(conflict());
         }
         let quantity: i32 = sqlx::query_scalar(
-            "SELECT quantity::int FROM order_item WHERE order_id=$1 AND item_id=$2 FOR UPDATE",
+            "SELECT quantity::int FROM order_item WHERE order_id=$1 AND item_id=$2 AND is_dish FOR UPDATE",
         )
         .bind(dto.order_id)
         .bind(dto.item_id)
@@ -383,7 +390,7 @@ impl KitchenService {
                 "SELECT COUNT(k.item_id)>0 AND
                 COALESCE(bool_or(COALESCE(k.completed,0)<i.quantity),false)
                 FROM order_item i LEFT JOIN order_kitchen_item k USING(order_id,item_id)
-                WHERE i.order_id=$1",
+                WHERE i.order_id=$1 AND i.is_dish",
             )
             .bind(order_id)
             .fetch_one(&mut *tx)
@@ -456,6 +463,7 @@ impl KitchenService {
             .await?
             .ok_or_else(|| Error::NotFound("订单不存在".into()))?;
         Self::ensure_shop_scope(scope_shop_id, head.shop_id)?;
+        if !head.in_kitchen { return Err(conflict()); }
         let now = utils::now_seconds() as i32;
         sqlx::query(
             "UPDATE order_kitchen SET urge_unread = 0, update_time = $2 WHERE order_id = $1",
@@ -502,7 +510,7 @@ impl KitchenService {
             .await?
             .filter(|h| h.user_id == user_id)
             .ok_or_else(|| Error::NotFound("订单不存在".into()))?;
-        if head.order_status != 1 || head.is_valid != 1 {
+        if !head.in_kitchen || head.order_status != 1 || head.is_valid != 1 {
             return Err(Error::Biz {
                 code: 1001,
                 msg: "订单不在制作阶段，无法催菜".into(),
@@ -602,7 +610,7 @@ impl KitchenService {
             .await?
             .filter(|h| h.user_id == user_id)
             .ok_or_else(|| Error::NotFound("订单不存在".into()))?;
-        let in_kitchen = head.order_status == 1 && head.is_valid == 1;
+        let in_kitchen = head.in_kitchen && head.order_status == 1 && head.is_valid == 1;
         let ks = self.current_status(order_id).await?;
         let urge_count: i32 = sqlx::query_scalar(
             "SELECT COALESCE(urge_count, 0) FROM order_kitchen WHERE order_id = $1",

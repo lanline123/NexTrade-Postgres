@@ -137,7 +137,7 @@ function OrderAction({
   const [chosen, setChosen] = useState(rows.map((i) => i.itemId));
   if (!rows.length) return <p>订单已更新，请刷新。</p>;
   const redo = !cancel && rows[0].status === 2;
-  const qty = sum(rows.filter((i) => !redo || chosen.includes(i.itemId)).map((i) => i.completed));
+  const qty = sum(rows.filter((i) => i.batch !== false && (!redo || chosen.includes(i.itemId))).map((i) => i.completed));
   return (
     <div className="rollback">
       <div className="line">
@@ -231,7 +231,7 @@ function Report({
   send: Send;
 }) {
   const item = data.lines.find((l) => l.itemId === keyId);
-  const list = demand(data, item?.dish || '', settings),
+  const list = demand(data, item?.dish || '', settings, item?.batch === false ? keyId : undefined),
     mine = list.find((r) => r.key === keyId),
     others = list.filter((r) => r.key !== keyId);
   const [qty, setQty] = useState(mine?.need || 1),
@@ -269,7 +269,7 @@ function Report({
           <b>本次做好</b>
           <small>本单还需 {mine.need} 份</small>
         </div>
-        <Step label="本次做好" value={qty} min={1} onChange={change} />
+        <Step label="本次做好" value={qty} min={1} max={item?.batch === false ? mine.need : undefined} onChange={change} />
       </div>
       {!!mine.grams && (
         <div className="weightnote">
@@ -520,6 +520,7 @@ export default function KitchenBoard() {
     let cancelled = false;
     try {
       if (command.kind === 'cancelled') {
+        if (typeof command.orderId !== 'number' || !active.canCancel(command.orderId)) throw new Error('混合订单请在订单管理中处理');
         if (data.lines.some((l) => l.orderId === command.orderId && l.paidOrder)) {
           const result = await apiPost<{ aftersaleId: number }>('/order/order/cancelOrderByAdmin', {
             orderId: command.orderId,
@@ -589,7 +590,7 @@ export default function KitchenBoard() {
   if (!data) return <Spin />;
   const needs = new Map<string, number>();
   for (const l of data.lines) {
-    if (l.active && l.status !== 2) needs.set(l.dish, (needs.get(l.dish) || 0) + l.quantity - l.completed);
+    if (l.batch !== false && l.active && l.status !== 2) needs.set(l.dish, (needs.get(l.dish) || 0) + l.quantity - l.completed);
   }
   const filtered = menu.filter(
     (l) =>
@@ -597,6 +598,7 @@ export default function KitchenBoard() {
       [l.name, description(l), l.station].join('').includes(query.trim()),
   );
   const active = {
+    canCancel: (orderId: number) => data.lines.some((l) => l.orderId === orderId && l.active && !l.mixed),
     shopId: data.shopId,
     detail: view === 1,
     switchView: (v: boolean) => switchMode(v ? 1 : 0),
@@ -690,7 +692,7 @@ export default function KitchenBoard() {
           <KitchenTickets key={data.shopId} viewTabs={viewTabs} actions={actions} />
         </KitchenContext.Provider>
       ) : !id ? (
-        <div className="nothing">暂无待处理菜品或暂存成品</div>
+        <div className="nothing">暂无可批量制作的菜品或暂存成品</div>
       ) : (
         <div className="split">
           <aside className="library">

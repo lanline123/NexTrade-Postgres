@@ -44,4 +44,11 @@ for (const n of [0, 1, 10, 15, 18]) {
 }
 assert.equal(weight(350, 10), '3.5 kg');
 assert.equal(weight(350, 2), '700 g');
+// The same SKU may have different batch policies across order snapshots.
+const single = { ...lines[0], batch: false, itemId: 99, orderId: 100 };
+const mixed = { lines: [single, ...lines] };
+assert.equal(model.dishes({ lines: [single] }).length, 0);
+assert.equal(model.dishes(mixed).length, 1);
+assert.deepEqual(demand(mixed, 'rice', defaults).map(r => r.key).sort(), [1, 2, 3, 4, 5]);
+assert.deepEqual(demand(mixed, 'rice', defaults, 99).map(r => r.key), [99]);
 console.log('Kitchen allocation tests passed');

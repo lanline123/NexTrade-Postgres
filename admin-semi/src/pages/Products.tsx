@@ -604,8 +604,8 @@ export default function Products() {
                     <div>
                       <div className="product-name" title={value}>{value}</div>
                       {record.productType != null && productTypeLabels[record.productType] && (
-                        <Tag size="small" color={record.productType === 1 ? 'grey' : 'blue'} style={{ marginRight: 6 }}>
-                          {t(productTypeLabels[record.productType])}
+                        <Tag size="small" color={record.isDish ? 'green' : record.productType === 1 ? 'grey' : 'blue'} style={{ marginRight: 6 }}>
+                          {t(productTypeLabels[record.isDish ? 9 : record.productType])}
                         </Tag>
                       )}
                       <Text type="tertiary" size="small">
