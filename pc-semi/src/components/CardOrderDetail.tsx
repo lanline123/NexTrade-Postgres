@@ -11,15 +11,12 @@ import {
   IconShieldStroked,
   IconCustomerSupportStroked,
   IconCheckCircleStroked,
-  IconShoppingBagStroked,
-  IconHelpCircleStroked,
   IconArrowLeft,
   IconRefresh,
 } from '@douyinfe/semi-icons';
 import { useTranslation } from 'react-i18next';
 import { apiPost } from '@/lib/client-api';
-import { productHref } from '@/lib/link';
-import { formatDisplayPriceWithExact as price } from '@/lib/currency';
+import OrderSummaryRail from './OrderSummaryRail';
 import type { OrderDetail, OrderItem } from './OrderDetailClient';
 import UpstreamDeliverySection from './UpstreamDeliverySection';
 import './card-order-detail.scss';
@@ -209,18 +206,6 @@ export default function CardOrderDetail({
     ...(shipped || ready ? [[t('卡密已发放'), detail.shippingTime]] : []),
     [t('支付成功'), detail.payTime],
     [t('提交订单'), detail.addTime],
-  ];
-  const amountRows: [string, unknown][] = [
-    [t('商品总额'), detail.productAmount ?? detail.totalAmount],
-    [t('运费'), detail.shippingFee],
-    [t('附加费用'), detail.serviceFee],
-    [t('优惠券抵扣'), -Number(detail.couponAmount)],
-    [t('积分抵扣'), -Number(detail.pointsAmount)],
-    [t('优惠金额'), -Number(detail.discountAmount)],
-    [t('余额支付'), balance],
-    [t('在线支付'), detail.onlinePaidAmount],
-    [t('线下支付'), detail.offlinePaidAmount],
-    [t('信用支付'), detail.creditAmount],
   ];
   return (
     <div className="nt-card-order">
@@ -418,91 +403,7 @@ export default function CardOrderDetail({
             )}
           </section>
         </div>
-        <div className="right">
-          <section className="box summary">
-            <h2 className="section-title">{t('商品与支付')}</h2>
-            {items.map((item, i) => {
-              const href = productHref(item) || '/search';
-              const pic = item.picThumb || item.productPicThumb || item.picUrl;
-              const sku = Array.isArray(item.skuData)
-                ? item.skuData.map((s) => [s.name, s.value].filter(Boolean).join('：')).join(' / ')
-                : item.skuData || item.skuValue;
-              return (
-                <div className="item" key={item.itemId || i}>
-                  <Link className="thumb" href={href}>
-                    {pic ? (
-                      <img src={pic} alt={item.productName || ''} />
-                    ) : (
-                      <IconShoppingBagStroked />
-                    )}
-                  </Link>
-                  <div>
-                    <Link className="name" href={href}>
-                      {item.productName}
-                    </Link>
-                    <div className="spec">{sku || item.productSn}</div>
-                    {item.extraSkuData?.map((extra, j) => (
-                      <div className="spec" key={j}>
-                        {extra.attrName}：{extra.attrValue}
-                      </div>
-                    ))}
-                    <div className="between">
-                      <b>{price(item.price)}</b>
-                      <span className="muted">× {item.quantity}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            <div className="rule" />
-            {amountRows.map(([name, value], i) =>
-              i === 0 || Number(value) ? (
-                <div key={i} className="price">
-                  <span>{name}</span>
-                  {price(value)}
-                </div>
-              ) : null,
-            )}
-            <div className="total">
-              {t('实付款')}
-              <b>{price(detail.totalAmount)}</b>
-            </div>
-            {(canApply || actions.rebuy) && (
-              <div className="secondary">
-                {canApply && (
-                  <Link href={'/member/return/info?orderId=' + orderId}>
-                    <IconHelpCircleStroked />
-                    {items.length > 1 ? t('整单售后') : t('申请售后')}
-                  </Link>
-                )}
-                {canApply && items.length > 1 && (
-                  <Link href={'/member/aftersales/apply?orderId=' + orderId}>
-                    {t('按商品售后')}
-                  </Link>
-                )}
-                {canApply && actions.rebuy && <i />}
-                {actions.rebuy && (
-                  <button onClick={buyAgain}>
-                    <IconShoppingBagStroked />
-                    {t('再次购买')}
-                  </button>
-                )}
-              </div>
-            )}
-          </section>
-          <section className="box timeline">
-            <h2 className="section-title">{t('订单进度')}</h2>
-            {steps.map(([name, stamp], i) => (
-              <div className={i === 0 ? 'step current' : 'step'} key={i}>
-                <span className="dot">{i > 0 && <IconCheckCircleStroked />}</span>
-                <div className="between">
-                  <strong>{name}</strong>
-                  <time>{stamp}</time>
-                </div>
-              </div>
-            ))}
-          </section>
-        </div>
+        <OrderSummaryRail detail={detail} orderId={orderId} steps={steps} canApply={canApply} buyAgain={buyAgain} />
       </div>
     </div>
   );

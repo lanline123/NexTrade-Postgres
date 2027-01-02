@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { Button, Card, Modal, Toast } from '@douyinfe/semi-ui';
 import { apiGet, apiPost } from '@/lib/client-api';
 import CardOrderDetail from './CardOrderDetail';
+import PhysicalOrderDetail from './PhysicalOrderDetail';
 import DigitalGiftPanel from './DigitalGiftPanel';
 import type { DigitalAccess } from '@/lib/guest';
 import { cancelGiftOrder, regenerateGiftShareToken } from '@/lib/gift-api';
@@ -435,6 +436,56 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
       refresh={load} confirm={confirm} buyAgain={buyAgain} remove={deleteOrder} cancelGift={cancelGift} />;
   }
 
+  const orderDialogs = (
+    <>
+      {/* 取消订单原因弹窗（CancelOrderReasonDialog 对照） */}
+      <MemberCancelOrderDialog
+        visible={cancelVisible}
+        orderId={orderId}
+        onClose={() => setCancelVisible(false)}
+        onSuccess={() => { window.dispatchEvent(new Event('member-badges-changed')); load(); }}
+      />
+
+      {/* 取消并退款弹窗（我方新增） */}
+      <MemberPaidCancelRefundDialog
+        visible={paidCancelVisible}
+        orderId={orderId}
+        onClose={() => setPaidCancelVisible(false)}
+        onSuccess={() => { window.dispatchEvent(new Event('member-badges-changed')); load(); }}
+      />
+
+      {/* 物流跟踪（LogisticsTracking 对照） */}
+      <MemberLogisticsDialog
+        visible={shippingVisible}
+        orderId={orderId}
+        trackingNo={detail.trackingNo}
+        logisticsName={detail.logisticsName}
+        shippingMethod={detail.shippingMethod}
+        onClose={() => setShippingVisible(false)}
+      />
+    </>
+  );
+
+  // 仅普通快递订单使用物流卡片；特殊履约、退款进度和认款沿用完整详情。
+  const physicalOrder = [0, 1].includes(orderType) && [0, 1, 2, 5].includes(orderStatus) &&
+    items.length > 0 && items.every(item => Number(item.productType) === 1) &&
+    !detail.isPickup && !isPickupOrder && !isLocalDeliveryOrder && !isNoDelivery &&
+    ![2, 3].includes(Number(detail.shippingMethod)) && !detail.isReservationHome &&
+    !detail.isPresale && !detail.isGiftOrder && !Number(detail.isCycleOrder) && !detail.digitalAccess &&
+    !detail.paidCancelRefundStatusName && !hasItemAftersales && !detail.joinStatusDesc &&
+    !isOfflineOrder && !actions.offlinePaymentClaimDetail && orderSource !== 'pos' &&
+    !ecardItems.length && !deliveryFileItems.length && !giftCardInfo.length;
+  if (physicalOrder) {
+    return <>
+      <PhysicalOrderDetail key={orderId} detail={detail} orderId={orderId} payment={payText}
+        countdown={payCountdown} canApply={actionEnabled(actions, 'toAftersales', 'toAfterSales')}
+        itemReturns={showItemAftersalesAction} refundShipping={shippingRefundable > 0}
+        cancel={() => setCancelVisible(true)} refund={() => setPaidCancelVisible(true)}
+        confirm={confirm} buyAgain={buyAgain} remove={deleteOrder} openShipping={openShipping} copy={copyText} />
+      {orderDialogs}
+    </>;
+  }
+
   return (
     <div className="info-row">
       <div className="title-or-tabs right-info">
@@ -828,32 +879,7 @@ export default function OrderDetailClient({ orderId }: { orderId: number }) {
         </div>
       </div>
 
-      {/* 取消订单原因（CancelOrderReasonDialog.vue） */}
-      {/* 取消订单原因弹窗（CancelOrderReasonDialog 对照） */}
-      <MemberCancelOrderDialog
-        visible={cancelVisible}
-        orderId={orderId}
-        onClose={() => setCancelVisible(false)}
-        onSuccess={() => { window.dispatchEvent(new Event('member-badges-changed')); load(); }}
-      />
-
-      {/* 取消并退款弹窗（我方新增） */}
-      <MemberPaidCancelRefundDialog
-        visible={paidCancelVisible}
-        orderId={orderId}
-        onClose={() => setPaidCancelVisible(false)}
-        onSuccess={() => { window.dispatchEvent(new Event('member-badges-changed')); load(); }}
-      />
-
-      {/* 物流跟踪（LogisticsTracking 对照） */}
-      <MemberLogisticsDialog
-        visible={shippingVisible}
-        orderId={orderId}
-        trackingNo={detail.trackingNo}
-        logisticsName={detail.logisticsName}
-        shippingMethod={detail.shippingMethod}
-        onClose={() => setShippingVisible(false)}
-      />
+      {orderDialogs}
     </div>
   );
 }
