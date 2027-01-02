@@ -99,6 +99,6 @@ signature = HMAC-SHA256(signKey, payload) 的 hex 小写
 
 ## 部署
 
-独立 systemd 服务 `nextrade-auth`（www 用户、Node 24、端口 3011）+ 宝塔站点
+独立 systemd 服务 `nextrade-auth`（www 用户、Node 24、端口 3011）+ 站点
 `auth.recy.cc` nginx 全量反代 127.0.0.1:3011；管理员口令部署时在服务器侧随机生成，
 只存服务器 `.env`（600）。部署细节与验收见交付报告（平台线维护）。

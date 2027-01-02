@@ -31,22 +31,22 @@
 set -u
 umask 022
 
-CONF="${NEXTRADE_UPDATER_CONF:-/www/wwwroot/rust/updater/updater.conf}"
+CONF="${NEXTRADE_UPDATER_CONF:-/opt/nextrade/updater/updater.conf}"
 [ -f "$CONF" ] || { echo "updater.conf 不存在: $CONF" >&2; exit 2; }
 # shellcheck disable=SC1090
 . "$CONF"
 
 : "${SPOOL_DIR:?updater.conf 缺 SPOOL_DIR}"
 : "${TOKEN_FILE:?updater.conf 缺 TOKEN_FILE}"
-BACKUP_DIR="${BACKUP_DIR:-/www/backup/hot-update}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/nextrade/hot-update}"
 PC_SERVICE="${PC_SERVICE:-nextrade-pc}"
-ADMIN_URL="${ADMIN_URL:-https://admin.recy.cc}"
+ADMIN_URL="${ADMIN_URL:-https://shop.recy.cc/admin}"
 PC_LOCAL_URL="${PC_LOCAL_URL:-http://127.0.0.1:3005}"
-H5_URL="${H5_URL:-https://battery.recy.cc/mobile}"
+H5_URL="${H5_URL:-https://shop.recy.cc/mobile}"
 DRY_RUN="${NEXTRADE_UPDATER_DRY_RUN:-0}"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-# P3 可选项（updater.conf 可覆盖；缺省即现行部署口径，补丁 4/5 引用）
-BACKEND_BIN="${BACKEND_BIN:-/www/wwwroot/rust/nextrade}"
+# P3 可选项（updater.conf 可覆盖；路径仅为示例，补丁 4/5 引用）
+BACKEND_BIN="${BACKEND_BIN:-/opt/nextrade/bin/nextrade}"
 BACKEND_SERVICE="${BACKEND_SERVICE:-nextrade}"
 
 JOBS_DIR="$SPOOL_DIR/jobs"
@@ -494,7 +494,7 @@ process_job() {
   # P3 补丁 4：后端先行——先换后端并严验版本，成功登记进 SWAPPED，其余
   # 面随后；后端健康失败已在 backend-swap 内自动回滚（迁移不回滚）
   if [[ " $SURFACES " == *" backend "* ]]; then
-    export HU_BACKEND_BIN="${BACKEND_BIN:-/www/wwwroot/rust/nextrade}"
+    export HU_BACKEND_BIN="${BACKEND_BIN:-/opt/nextrade/bin/nextrade}"
     export HU_BACKEND_UNIT="${BACKEND_SERVICE:-nextrade}"
     local brc
     hu3_swap_backend_phase "$JOB_FILE" "$WORK_DIR"; brc=$?

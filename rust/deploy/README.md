@@ -79,7 +79,7 @@ cd uniapp-react && npm ci --legacy-peer-deps && npm run build:h5
 
 | 端 | 源码 | 产物 | 部署到 |
 |---|---|---|---|
-| 管理端 | `admin-semi/` | `dist/` | 静态托管 `/admin-semi/`（宝塔：`/www/wwwroot/<站点>/public/admin-semi/`） |
+| 管理端 | `admin-semi/` | `dist/` | 1Panel 静态站点 `https://shop.recy.cc/admin/` |
 | PC 商城 | `pc-semi/` | `.next` + `public` | Node 服务 `node server.js`（端口 3004），nginx 反向代理 `/` |
 
 - 另有 `auth-semi/`：认证服务（Node，`node src/server.js`），不是前端构建。

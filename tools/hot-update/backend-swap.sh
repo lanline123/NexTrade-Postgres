@@ -14,7 +14,7 @@
 #        --expect-git-sha <清单 backend.stamp> --job-id <id>
 #
 # 环境变量（均可覆盖，演练靠覆盖指向沙箱）：
-#   HU_BACKEND_BIN        二进制路径（默认 /www/wwwroot/rust/nextrade）
+#   HU_BACKEND_BIN        二进制路径（默认 /opt/nextrade/bin/nextrade）
 #   HU_BACKEND_UNIT       systemd 单元名（默认 nextrade）
 #   HU_BACKEND_HEALTH_URLS 版本端点候选（空格分隔，任一命中即算通；
 #                         默认本机 18080/18181 的 /version——后端自报端点
@@ -39,7 +39,7 @@
 # job 或人工按图回滚；回滚件命名 <bin>_pre_hotupdate_<job 前 8 位>，
 # 沿用现行 nextrade_pre_<轮次> 纪律、至少保留上一版（红线 12）。
 
-HU_BACKEND_BIN=${HU_BACKEND_BIN:-/www/wwwroot/rust/nextrade}
+HU_BACKEND_BIN=${HU_BACKEND_BIN:-/opt/nextrade/bin/nextrade}
 HU_BACKEND_UNIT=${HU_BACKEND_UNIT:-nextrade}
 HU_BACKEND_HEALTH_URLS=${HU_BACKEND_HEALTH_URLS:-"http://127.0.0.1:18080/version http://127.0.0.1:18181/version"}
 HU_BACKEND_LEGACY_URLS=${HU_BACKEND_LEGACY_URLS:-"http://127.0.0.1:18181/api/common/config/themeSettings http://127.0.0.1:18080/api/home/index"}

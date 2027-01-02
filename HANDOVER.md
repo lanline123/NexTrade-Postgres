@@ -1,107 +1,13 @@
-# NexTrade-Postgres 交接文档
+# NexTrade 环境与交接
 
-> 更新时间：2026-11-11
-> 范围：PostgreSQL 迁移版仓库的**环境接入**——服务器、宝塔面板、GitHub、生产 PG。
-> 迁移进度与缺陷台账见 `MIGRATION-AUDIT-2026-11-09.md`（被 `.gitignore` 排除，仅存本地）。
-> **本仓库是唯一来源**：业务口径、前端源码、构建产物、部署与运维全部以本仓库为准，不存在第二个代码仓库。
+## 1. 当前生产环境
 
----
+旧服务器已过期。仅使用已授权的 1Panel 站点。下文带日期的构建和排障记录用于追溯历史，不能据此选择生产主机、路径、凭据或执行发布。
 
-## 0. 速查
-
-| 目标 | 方式 | 入口 | 本机是否可用 |
-|---|---|---|---|
-| 宝塔面板 | 面板 HTTP API（HTTPS + 签名） | `C:\Users\Public\bt2api.ps1` | ✅ 已实测 |
-| GitHub | git over HTTPS + Windows 凭据管理器 | `credential.helper=manager` | ✅ 已推送 `afbf86e` |
-| 服务器 shell | 未开放 | 无 SSH 私钥；面板 API 不含命令执行 | ❌ |
-| 生产 PostgreSQL | 需在服务器上执行 `psql` | `/www/server/pgsql/bin/psql` | ❌ 本地不可直连 |
-
-**首要原则：本仓库是公开仓库**（`https://github.com/lanline123/NexTrade-Postgres`，匿名 API 返回 200）。
-因此**面板 IP、API 密钥、数据库口令一律不写进本文件，也不提交**。本文只写机制与文件位置。
-
-**推送范围（2026-11-12 用户指令，长期有效）：只推送本仓库 `NexTrade-Postgres`。**
-前端源码就是本仓库的 `pc-semi/` / `admin-semi/` / `pos-semi/`，构建直接在仓库内进行；
-`admin-semi` / `pc-semi` 之外不再有第二份源码副本。详见 §2.2 与 §16。
-
----
-
-## 1. 宝塔面板（HTTP API）
-
-### 1.1 接入原理
-
-服务器未开放 SSH，但宝塔面板开放了带签名的 HTTP API。所有调用都是 POST 表单：
-
-```text
-POST {panel_base}/{module}?action={Action}
-form: request_time, request_token, ...业务参数
-```
-
-签名算法：
-
-```text
-api_md5       = md5_hex(api_key)
-request_time  = 当前 Unix 秒（字符串）
-request_token = md5_hex(request_time + api_md5)
-```
-
-`request_time` 与服务端时间偏差过大会被拒，注意本机时钟是否准确。
-
-### 1.2 凭证位置（仅本机，不入库）
-
-`C:\Users\Public\bt2api.ps1`（843 字节）提供四个符号：
-
-| 符号 | 含义 |
-|---|---|
-| `$script:base` | 面板地址，形如 `https://<ip>:8888` |
-| `$script:api` | 32 位 API 密钥 |
-| `New-BTAuth` | 返回 `@{ request_time; request_token }` |
-| `Invoke-BTPost <route> <hashtable>` | 带签名 POST，返回响应文本 |
-
-调用方：
-
-- `tools/upload-to-bt.ps1`（本仓库）—— 分片上传（`/files?action=UploadFile`）
-- `tools/deploy-rust-bt.ps1`（本仓库）—— 后端发布：上传 → 合并 → 停服 → 备份 → 切换 → 探活 → 失败回滚
-
-> ⚠️ 该文件位于 `C:\Users\Public\`，本机所有用户可读。建议移到 `%USERPROFILE%\.bt\bt2api.ps1` 并收紧 ACL，同时同步修改上述两个脚本里 `. 'C:\Users\Public\bt2api.ps1'` 的路径。
-> `tools/README-upload-to-bt.md` 第 108 行也写明「不要把宝塔 API token 写进脚本或提交到仓库」。
-
-### 1.3 快速验证（只读）
-
-```powershell
-. 'C:\Users\Public\bt2api.ps1'
-Invoke-BTPost 'system?action=GetSystemTotal' @{}
-```
-
-2026-11-09 实测返回：面板 `13.2.0`、`OpenCloudOS 9.4 x86_64`、4 核、3.6 GB 内存、已运行 18 天。
-
-### 1.4 可用接口
-
-| 用途 | 调用 | 读/写 | 验证状态 |
-|---|---|---|---|
-| 系统概况 | `system?action=GetSystemTotal` | 读 | ✅ 已实测 |
-| 列目录 | `files?action=GetDir`（`path=`） | 读 | ✅ 已实测 |
-| 读文件 | `files?action=GetFileBody`（`path=`） | 读 | 待验证 |
-| 写文件 | `files?action=SaveFileBody`（`path=`、`data=`） | 写 | 待验证 |
-| 分片上传 | `files?action=UploadFile`（`zunfile`、`path`、`fname`、`f_size`、`f_start`） | 写 | 见 §1.2 脚本 |
-| 建目录 | `files?action=CreateDir` | 写 | 待验证 |
-| 站点列表 | `site?action=GetSiteList` | 读 | 待验证 |
-| 计划任务 | `crontab?action=GetCrontab` / `AddCrontab` | 读/写 | 待验证 |
-
-「待验证」表示来自宝塔通用 API，首次使用前先用只读调用确认一次。
-
-**已知行为**：`SaveFileBody` 按 `utf-8` 处理，且会被 WAF 剥离请求体里的双引号；需要写含引号的 JSON 时改走 multipart `UploadFile`（见 `tools/README-upload-to-bt.md`）。
-
-### 1.5 没有 shell 怎么执行命令
-
-面板 API 不含命令执行。要跑服务器脚本（例如仓库根的 `probe-pg-pks.sh`），两种做法：
-
-1. **计划任务**：`UploadFile` 上传脚本 → `AddCrontab` 建一条每分钟任务 → `GetDir` / `GetFileBody` 取输出 → 删除任务。
-2. **本地执行、只传产物**（部署场景推荐）。
-
-> 任何写操作（改文件、加计划任务、重启服务）都会影响线上，执行前必须先确认。
-> 历史上有 `/www/backup/pc-*.sh` 每分钟把部署回滚成旧包的历史坑——**动手前先 `crontab?action=GetCrontab` 查一遍**。
-
----
+- 管理后台为 https://shop.recy.cc/admin/ 。从已核对的 Git 提交隔离构建，保留 shared、pc-semi 和 uniapp-react 的引用资源。按本机发布说明先检查站点和文件差异，再增量上传，最后切换入口并校验公网文件。
+- PostgreSQL 在同一站点的 1Panel 中，业务库为 `nextrade`。按 [迁移规范](rust/migrations/README.md) 核对登记表、文件哈希和实际结构，仅执行缺少的迁移。不要把建库基线用于存量库。
+- Admin、数据库与后端分别发布。静态站点工具仅负责 Admin。构建成功不表示后端已部署。
+- 凭据由本机安全存储管理，不写入仓库、日志或命令参数。
 
 ## 2. GitHub
 
@@ -113,7 +19,7 @@ Invoke-BTPost 'system?action=GetSystemTotal' @{}
 | 可见性 | **public** |
 | 分支 | `main` |
 | 认证 | `credential.helper=manager`（Windows 凭据管理器，已存 github.com 凭据） |
-| `gh` CLI | 未安装 |
+| `gh` CLI | 可用，通过 `gh auth status` 确认账号 |
 | SSH 密钥 | 无（`~/.ssh` 只有 `known_hosts`） |
 | git | 2.55.0.windows.3 |
 
@@ -153,81 +59,7 @@ git push origin main
 
 ---
 
-## 3. 服务器结构
-
-下表为 2026-11-09 通过面板 `GetDir` 实测核对的结果，
-末尾「实测差异」是与更早记录的出入。
-
-| 组件 | 路径 / 单元 | 端口 |
-|---|---|---|
-| PC 商城 `battery.recy.cc` | `/www/wwwroot/battery.recy.cc`（Next.js SSR，`nextrade-pc`） | 3005 |
-| PC 前端源码 | 本仓库 `pc-semi/`（唯一源码与生产构建源；差距与待办见 §16） | — |
-| 后台 `admin.recy.cc` | `/www/wwwroot/admin.recy.cc`（admin-semi 静态） | — |
-| Rust 后端 | `/www/wwwroot/nextrade/nextrade`（systemd `nextrade`） | 8080 `/adminapi`、8181 `/api` `/static` |
-| nginx 主配置 | `/www/server/panel/vhost/nginx/html_<域名>.conf`（面板生成） | 80/443 |
-| nginx 业务配置 | `/www/server/panel/vhost/nginx/extension/<域名>/custom.conf`（手工维护） | — |
-| 证书 | `/www/server/panel/vhost/cert/<域名>/` | — |
-| 备份 | `/www/backup/` | — |
-
-必须保留的 nginx 片段（否则页面白屏）：面板默认配置里的 `location ~ .*\.(js|css)?$` 会把 `/_next/`
-当成静态文件返回 404：
-
-```nginx
-location ^~ /_next/ {
-    proxy_pass http://127.0.0.1:3005;
-}
-```
-
-`/adminapi` 必须关闭缓冲，否则 SSE 消息不推送：
-
-```nginx
-proxy_buffering off;
-proxy_cache off;
-proxy_read_timeout 3600s;
-```
-
-**实测差异（与更早记录不一致，待确认）**：
-
-- `/www/wwwroot/battery.recy.cc` 属主是 `lighthouse`（文档写 `www`）
-- `/www/wwwroot/nextrade` 属主是 `root`（文档写 `www`）
-- 多出 `battery.recy.cc.bak.20261109005101`（11-09 00:51 的备份，早期记录未记）
-
----
-
-## 4. 生产 PostgreSQL
-
-| 项 | 值 |
-|---|---|
-| 客户端 | `/www/server/pgsql/bin/psql` |
-| 连接 | `-h 127.0.0.1 -U NexTrade -d nextrade`（本机 trust/peer，脚本中无明文口令） |
-| 主键导出脚本 | 仓库根 `probe-pg-pks.sh`，输出 `/www/backup/nextrade-pks.tsv` |
-| 已有导出副本 | 未入库（仅本机）；需要时用本仓库根 `probe-pg-pks.sh` 重新导出 |
-
-5432 **未对公网开放**，本地无法直连。需要查询时按 §1.5 上传脚本 + 计划任务执行，或用 `psql` 输出
-到 `/www/backup/` 再用 `GetFileBody` 取回。
-
-> 实测补充：公网 :5432 是「TCP 能握手、协议无响应」的黑洞；`postgresql.conf` 里
-> `listen_addresses` 与 `port` 都是注释状态（默认只监听 127.0.0.1）。`pg_hba.conf` 里虽然有一条
-> `host nextrade NexTrade 0.0.0.0/0 md5`，但没有监听就无从连起。不要试图直连。
-
-### 4.1 已验证的服务器侧执行流程
-
-```text
-1. multipart 上传 <tag>.sql 与 <tag>.sh 到 /www/backup/
-2. crontab?action=AddCrontab 建一条 minute-n 任务（sBody=/bin/bash /www/backup/<tag>.sh）
-3. crontab?action=StartTask 立即执行（不必等 cron 触发）
-4. files?action=GetFileBody 轮询 /www/backup/<tag>.out，直到出现 ##FINISHED
-5. crontab?action=DelCrontab 删除任务
-6. files?action=DeleteFile 清理临时文件（**path 必须是完整文件路径** /www/backup/<name>；
-   filename 参数不参与删除。曾误传 path=/www/backup 把整个目录移进回收站）
-```
-
-脚本模板见 `scratch/run_pg_sql.py`（本机，未入库）。执行 SQL 时统一加
-`-v ON_ERROR_STOP=1`，写操作包在 `BEGIN; SET LOCAL lock_timeout='10s'; ... COMMIT;` 里，
-失败整体回滚。
-
-**注意**：脚本末尾会自动 `crontab -l | grep -v <tag> | crontab -` 自删系统 cron，
-但面板数据库里的任务记录仍需 `DelCrontab` 清理。
+## 4. PostgreSQL 与构建历史记录
 
 ### 4.2 Schema 对齐记录
 
@@ -273,20 +105,6 @@ proxy_read_timeout 3600s;
 
 1. 触发：Actions → `build-rust-staging` → Run workflow（分支 `main`）
 2. 完成后在该运行页下载 Artifact `rustshop-staging-linux-x86_64`
-3. 部署：
-
-```bash
-sha256sum -c rustshop-staging.sha256
-systemctl stop nextrade
-cp -a /www/wwwroot/nextrade/nextrade /www/backup/nextrade.pre$(date +%Y%m%d%H%M).bak
-install -m755 rustshop-staging /www/wwwroot/nextrade/nextrade
-systemctl start nextrade
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/adminapi/health
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8181/api/health
-```
-
-**正式上线走 release**：同样三步，产物换成 Release 里的 `nextrade` + `nextrade.sha256`。
-注意 staging 包没有 tag、不记录版本，只用于验证；最终对外版本仍以 Release 为准。
 
 > ⚠️ **构建策略（2026-11-09 起，长期有效）**
 >
@@ -557,7 +375,6 @@ stdout/stderr，所以 CI 日志里这些用例只是计为 passed，`[skip]` �
 2. `rust/docker-compose.yml` 已改 `postgres:16-alpine`（`TIG_JWT_SECRET` 必填、`AUTO_MIGRATE=false`），
    `rust/Dockerfile` 去掉 MySQL 客户端、换 `postgresql-client`（2026-11-10）。
 3. `rust/deploy/README.md` 已改 PG 口径并补全新安装流程；`rust/deploy/mysql-init/` 已标注为停用遗留物。
-4. 若面板地址或 API 密钥发生轮换，只需改 `C:\Users\Public\bt2api.ps1`，本文无需变更（本文不含具体值）。
 
 ---
 
@@ -666,7 +483,6 @@ stdout/stderr，所以 CI 日志里这些用例只是计为 passed，`[skip]` �
 | 2026-11-12 | **登记 CI 基础设施故障**：`check-rust` 的 `Install system dependencies` 连续两次因 runner 无法解析 `azure.archive.ubuntu.com` 失败，`Cargo Check`/`Cargo Test` 被 skipped（非代码问题）。该步骤失败不要误判为代码错，可直接重跑或改走 `build-staging`（容器内 dnf，不受影响）。 |
 | 2026-11-11 | **分组轮播Banner 图片圆角不可控修复 + 新增「图片边角」独立控件**（详见 §15，提交 `990106e`）：后台把「容器圆角」设 0 也改不动图片圆角（`globals.scss` 的 `.dec-group-banner a{border-radius:var(--pc-radius)}`(0,1,1) 压过 `__link`(0,1,0)，写死 12px；编辑器预览 `__link` 又写死 8px）。改为图片圆角走 `--dec-item-radius`，并新增「图片边角」直角/圆角（老数据回退容器圆角）。admin 入口 `index-BrRNhaWB.js`、PC `YOw5lnBPjaQx14UN9JNOb`，公网实测 12px → 0px，装修数据未改动。 |
 | 2026-11-11 | **banner2 冷缓存空白根治（数据热替换 + 轮播就绪门控）**：用户复报「只显示第一张、第二三张没加载、点不进去」。实测根因**不是图片 404、也不是 §7 里 58.10 的 `loading` 没改对**，而是 `useCarousel` 是纯 5 秒 `setInterval`、**从不检查下一张图是否就绪**；冷缓存下首页约 85 张图抢带宽，第 2/3 张分别要 **18.1s / 36.2s** 才就绪，而轮播 **14.1s / 19.1s** 就翻过去了 → 整屏纯白（`elementFromPoint` 只命中容器 `dec-banner2__inner`，图与 `<a>` 都不在那一点，所以「点不进去」）。两手修复：① **数据**（已生效、零构建零重启）装修页 10023 的 `pc-banner2` 三个 `picUrl` 换成 `?x-oss-process=image/resize,m_fill,w_1364,h_600/format,webp/quality,q_80`，合计 1.19 MB → **89 KB**（第 2 张原图 858 KB，其「缩略」变体还是 318 KB 的 PNG），冷缓存三张就绪时刻 **5.0/18.1/36.2s → 2.0/2.0/2.0s**，早于 8.2s 的首次翻页；② **代码** `useCarousel(length, delay, allowAdvance?)` 新增可选门控（目标帧未就绪则原地不动、下周期再试，门控放 ref 不重建定时器）+ `Banner2` 用 `onLoad/onError` 记账 + **8 秒兜底**（坏图不会把轮播卡死）+ 未就绪项占位底色 `#f5f6f8`。部署 PC 构建 `OPmsTCUT3ykC-Z2WvOmGD`（替换 `lBoAEJXL_XOK5_oApvmtm`；包 sha256 `9950939f…ab3d` / 3,837,869 B，含当前工作区未提交的 `globals.scss`/`modules-source.scss`；备份 `/www/backup/pc_pre_20261111_234146.tgz`），3005 健康 200、`service=active`、公网 buildId 已切新、20 模块完好。**门控确定性验证**：把三张图人为延迟 6s，`ready=0` 期间 `idx` 始终停在 0（5 秒定时器被挡住），图到位后才翻到 1。脚本 `scratch/banner2-timeline.cjs`（冷/热时间线）、`banner2-webp-fix.py`（数据改动，默认 dry-run）、`verify-banner2-gate.cjs`（门控实验）、`diag-banner2-visible.cjs`（可见性判定）；排查陷阱见 §4.8 第 9 条 |
-| 2026-11-12 | **仓库收敛为单一来源 + 同步状态盘点**（详见 §16）：本仓库 `NexTrade-Postgres` 定为唯一代码仓库，交接文档中所有「上游仓库 / 另一套构建源 / 不要向上游 remote 推送」的表述**全部移除**，构建路径改写为本仓库 `pc-semi/`、`admin-semi/`；`tools/upload-to-bt.ps1`、`tools/deploy-rust-bt.ps1`、`tools/README-upload-to-bt.md` 复制入库。盘点：本地与 `origin/main` 完全一致（`664c854`）、无未推送提交；唯一未提交的已跟踪文件是本文件。**发现 `pc-semi/` 有 52 个文件的最新版本没进 GitHub**（11-10 的换币/多语言/middleware/会员订单一批修复；三重证据：这 52 个文件在本仓库自 `a88258d` 初次导入后再无提交、11-10 的 8 个修复提交在本仓库 0 存在、`middleware.ts` 内容比对为本仓库缺 `x-forwarded-host`），已在 §16.2 列为待办并警示「从仓库直接构建 ≠ 线上版本」；`admin-semi` 单独核对后确认**不受影响** |
 
 ---
 
@@ -778,22 +594,6 @@ tar -czf scratch/nextrade-pc-nav3.tgz -C scratch/pc-out .
 sha256sum scratch/nextrade-pc-nav3.tgz
 ```
 
-上传与服务器切换：
-
-```bash
-# 注意 Git Bash 会把 /www/backup 转成 Windows 路径，必须加 MSYS_NO_PATHCONV=1
-MSYS_NO_PATHCONV=1 pwsh tools/upload-to-bt.ps1 \
-  -File <仓库根>\scratch\nextrade-pc-nav3.tgz \
-  -RemoteDir /www/backup/ -PartPrefix pcnav3z_
-
-python scratch/run_shell.py scratch/dep-pcnav3.sh depnav3
-```
-
-部署脚本逻辑：合并分片 → 校验 sha/字节数 → 备份
-`.next public next.config.mjs package.json DEPLOY_INFO.txt` 到
-`/www/backup/pc_pre_<ts>.tgz` → `systemctl stop/start nextrade-pc` → 3005 健康检查 →
-失败自动回滚 → 清理分片。本次备份：`pc_pre_20261111_102631.tgz`（50.9MB）。
-
 ### 10.5 验收指标（6 张图的当前线上数据）
 
 | 项 | 期望 |
@@ -807,7 +607,6 @@ python scratch/run_shell.py scratch/dep-pcnav3.sh depnav3
 
 ### 10.6 其他坑
 
-- `GetDir /www/backup` 分页：新上传分片可能在第二页，不要只看第一页就判断上传失败。
 - 本地 `next start` 端口残留会导致 `EADDRINUSE`；换端口或确认旧进程退出。
 - 本机 `git push` 依赖 `127.0.0.1:20705` 代理，代理未起时推送会失败。
 
@@ -921,51 +720,6 @@ python scratch/run_shell.py scratch/dep-pcnav3.sh depnav3
 - 本地完整构建 → `next start -p 3031` 实测：箭头 y=711~759（中心 **735**，与图片中心重合）、
   `top:90px`、`left:0/right:0` 不变、z-index 6；截图 `scratch/category-nav-before.png` / `category-nav-after.png`。
 - 线上热更新后用**禁用缓存**的浏览器复测（原因见 §12.4 缓存坑）。
-
-### 12.4 线上部署：CSS 热更新（用户 2026-11-11 指令：不整体打包替换）
-
-做法 = **只在服务器已有 CSS 文件末尾追加规则**，不动 JS / HTML / manifest / `.next` 其余文件，
-不 `systemctl restart nextrade-pc`，不上传整包。
-
-1. **定位目标 CSS**：首页 12 个 `/_next/static/css/*.css` 里，含 `dec-swiper-nav` + `seckill_list_wrap`
-   的那份。2026-11-11 实测为 `a3166646ccc0de4a.css`（556 KB，单行压缩、末尾是完整 `}`）。
-   **文件名带内容 hash，每次重新构建都会变，别照抄**，重跑一遍 grep 定位。
-2. **动手前必做**：`crontab?action=GetCrontab` 查 §1.5 的历史每分钟回滚脚本坑。
-   2026-11-11 实测只剩 1 条 Let's Encrypt 续签，安全。
-3. **通道**：`python scratch/run_shell.py tools/maintenance/scratch-2026-11/hotfix-nav-css.sh hotfixnavcss`
-   （面板 `UploadFile` 上传脚本 → 一次性 `AddCrontab`/`StartTask`/`DelCrontab` → 读 `/www/backup/<tag>.out`）。
-   脚本内：① `cp` 备份到 `/www/backup/pc_css_<ts>.css`；② `cat >> "$CSS" <<'HOTFIX'` 追加单行规则
-   （无双引号、无 `$`，避开 WAF 剥离引号）；③ `grep -c 'dec-cat-image-size'` 自检，失败自动用备份还原；
-   ④ 带幂等保护，重复执行会直接 ABORT。
-4. **两层缓存，必须一起处理**（2026-11-11 实测）：
-   - **nginx 层**：`/www/server/nginx/conf/proxy.conf:12` 全局 `proxy_cache cache_one`，
-     而 `/_next/` 的 location（`extension/battery.recy.cc/custom.conf:128`）**没有** `proxy_cache off`，
-     同名 URL 会一直返回旧副本（响应头 `Last-Modified`/`ETag` 都是旧值，带 `?v=xxx` 才回源拿新内容）。
-     清理方法：`grep -rl '<css 文件名>' /www/server/nginx/proxy_cache_dir/` → `mv` 到
-     `/www/backup/nginx_cache_<ts>/`（用移动不用删除，可回滚）。**顺序必须是先改源站、再清缓存**，
-     否则清完立刻又被旧内容重新填充。
-   - **浏览器层**：该 CSS 响应头 `Cache-Control: public, max-age=31536000, immutable`。
-     同名 patch 不改 URL，**已访问过的浏览器一年内不会重新请求**，只有新访客 / 无缓存 / Ctrl+F5 能立刻看到。
-     彻底解决二选一：① nginx 对该文件加 `proxy_hide_header Cache-Control; add_header Cache-Control "no-cache" always;`
-     后 reload（不重启 Next）；② 下次完整构建时 CSS 换新 hash 文件名，自然破缓存。
-     本次按用户要求只做热更新，**未改 nginx 配置**。
-5. **回滚**：`cp /www/backup/pc_css_<ts>.css <目标 CSS>` + 清一次 proxy_cache，秒级、无需重启。
-6. **验证要三处一致**：服务器 `curl http://127.0.0.1:3005/<css>`、`curl https://battery.recy.cc/<css>`、
-   本机 `curl` 都 `grep -c 'dec-cat-image-size'` ≥1；再用 Playwright **全新 context**
-   （`Network.setCacheDisabled` + `Network.clearBrowserCache`）读 `getComputedStyle`。
-   默认 context 会命中浏览器内存缓存，出现「文件已是新的、页面还是旧样式」的假失败。
-
-**实际执行记录（2026-11-11 13:25–13:35，两次才成功）**
-
-| 时间 | 事件 |
-|---|---|
-| 13:25 | `hotfix-nav-css.sh` 首次追加成功（556539→557048B，marker=1），但只改了源站、没清 nginx 缓存 |
-| 13:28 | 源站 CSS 被外部写回旧内容（556483B，marker=0）；系统 crontab 有 `*/1` 宝塔任务，最近的 `pc_pre_*.tgz` 是 10:48，**未定位到明确写入方**，疑似并行会话/面板任务。热更新后必须立即复验，备份不能省 |
-| 13:31 | 用 **`tools/maintenance/scratch-2026-11/hotfix-nav-css-v2.sh`**（幂等追加 + 备份 + 清 proxy_cache + 三处自检）重做：556483→556992B、marker=1、清 3 个缓存条目；3005 直连与公网 URL 均 marker=1 |
-| 13:33 | 线上无缓存 context 实测：`arrowCenter === imageCenter === 735`（delta 0）、`top:90px`、底色 0.32、z-index 6、`prevLeft=38` / `nextRight=1385` 贴边；截图 `scratch/category-nav-online-after.png` |
-
-> 最终可复用脚本是 `tools/maintenance/scratch-2026-11/hotfix-nav-css-v2.sh`；`tools/maintenance/scratch-2026-11/hotfix-nav-css.sh` 是只改源站的首版，
-> **不要单独使用**（会留下 nginx 旧缓存）。备份：源站 `/www/backup/pc_css_*.css`、缓存 `/www/backup/nginx_cache_*`。
 
 ### 12.5 需要重新打包时才看：本地 `next build` 的三个坑
 
@@ -1491,12 +1245,6 @@ PC_API_BASE=https://battery.recy.cc NODE_ENV=production npx next build
 
 `admin-semi` 同理（`npx vite build`）。构建产物目录 `.next-*` / `dist*` 一律不入库。
 
-### 16.4 部署工具已入库
-
-`tools/upload-to-bt.ps1`、`tools/deploy-rust-bt.ps1`、`tools/README-upload-to-bt.md`
-已于 2026-11-12 复制进本仓库（此前只存在于本机另一目录）。凭据仍走
-`C:\Users\Public\bt2api.ps1`（§1.2），**不在仓库内、也不要提交**。
-
 ### 16.5 失效引用修复与残留清理（2026-11-12）
 
 **① 修掉"本仓库那侧确定失效"的引用**（品牌文案一律保留）
@@ -1702,7 +1450,6 @@ PC_API_BASE=https://battery.recy.cc NODE_ENV=production npx next build
 ### 21.4 坑与注意（本轮新踩）
 
 - **沙箱不能构建 PC**：仓库 `node_modules` 是 Windows 装的，Linux 沙箱缺 rollup/esbuild/SWC 原生绑定（补装 `*-linux-x64*` 后 admin 可构建，约 100s；`next build` 在 2 vCPU + fuse 挂载下 150s 仍停在 "Creating an optimized production build"，CPU 仅 3.5% = I/O 饿死）。**PC 一律走 GitHub CI**：`build-pc.yml` 82s 出包并发 Release 资产，比本地快且不依赖 Windows 环境。
-- **沙箱取凭据**：宝塔 `C:\Users\Public\bt2api.ps1` 通过「连接文件夹」可读（`scratch/bt_api.py` 新增 `BT_HELPER` 环境变量覆盖，默认路径不变）；GitHub 凭据在 Windows 凭据管理器（不落盘），沙箱需按 §2.1 一次性导出到 `C:\Users\Public\gh_token.txt` 才能 push / 触发 CI，**跑完即删并吊销**。`git push` 在沙箱需清代理并用 `GIT_ASKPASS` 提供 token（`git credential fill` 在沙箱无存储）。
 - **CRLF 假脏**：Windows 检出 + 沙箱 git 无 `core.autocrlf`（仓库也无 `.gitattributes`）→ `git status` 会把 600+ 个文本文件报成 modified（`styles.css` 9281/9281 纯行尾差异）。提交前必看 `--numstat` 增删是否成对，且只 `git add <具体文件>`。
 - **提交范围**：本轮改的 3 个文件里含同批**未提交**的标题契约改动（`normalizeLegacyTitle` 等，`273fc72` 中并不存在），无法只挑单个 hunk，故 `ad790b5` = 「该基线 + 本轮改动」；已上线的 admin 包与 PC 构建都基于此版本，双端因此一致。
 - `run_shell.py` 输出可能被客户端超时截断（本次停在 `=== 4. health ===`，且夹带一行 `##LOCKED-SKIP`）→ 判成功要看 `.out` 末尾的 `##FINISHED`，或独立复核（本次用公网 buildId + chunk 标记复核，见 §21.3）。

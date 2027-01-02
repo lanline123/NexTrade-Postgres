@@ -6,7 +6,7 @@
 Description=NextTrade 热更新任务监视（spool/jobs）
 
 [Path]
-PathExistsGlob=/www/wwwroot/rust/updater/spool/jobs/*.json
+PathExistsGlob=/opt/nextrade/updater/spool/jobs/*.json
 Unit=nextrade-updater.service
 
 [Install]

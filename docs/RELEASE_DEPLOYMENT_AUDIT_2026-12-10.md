@@ -47,7 +47,7 @@
 
 ### DEPLOY-001：Admin 静态站部署缺少失败即停与备份校验
 
-文件：`tools/deploy-admin.sh`
+文件：ADMIN 旧服务器发布脚本（已移除）
 
 **证据**
 - 脚本设置 `set -u`，未启用 `set -e` / `pipefail`。
@@ -71,7 +71,7 @@
 
 ### DEPLOY-002：PC 部署脚本在停止、清理、解包、启动失败时仍可能继续
 
-文件：`tools/deploy-pc.sh`
+文件：PC 旧服务器发布脚本（已移除）
 
 **证据**
 - 脚本仅设置 `set -u`。
@@ -135,7 +135,7 @@
 
 - `build-rust.yml` 具备 SHA256 产物校验文件，这是优点；但 checksum 由同一构建流程生成，不等同于签名或来源证明。
 - `build-backend.yml` 仅有 `contents: read` 并上传短期 artifact，权限边界优于直接发布 Release 的 workflow。
-- `tools/deploy-admin.sh` 和 `tools/deploy-pc.sh` 都以 HTTP 200 作为主要健康判据，缺少版本标识验证。
+- ADMIN 旧服务器发布脚本（已移除） 和 PC 旧服务器发布脚本（已移除） 都以 HTTP 200 作为主要健康判据，缺少版本标识验证。
 - 本轮没有实际检查服务器 systemd unit、Nginx 配置、文件系统挂载和服务用户权限；这些需要单独运行环境审计。
 
 ## 7. 建议执行顺序

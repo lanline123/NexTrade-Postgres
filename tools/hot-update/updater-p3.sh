@@ -39,7 +39,7 @@
 #   backing_up → migrating → swapping，如实反映实际顺序。）
 # 补丁 4 · swapping 循环前先行后端，并把 backend 登记进 SWAPPED：
 #     if [[ " $SURFACES " == *" backend "* ]]; then
-#       export HU_BACKEND_BIN="${BACKEND_BIN:-/www/wwwroot/rust/nextrade}"
+#       export HU_BACKEND_BIN="${BACKEND_BIN:-/opt/nextrade/bin/nextrade}"
 #       export HU_BACKEND_UNIT="${BACKEND_SERVICE:-nextrade}"
 #       hu3_swap_backend_phase "$JOB_FILE" "$WORK_DIR"; brc=$?
 #       case $brc in
