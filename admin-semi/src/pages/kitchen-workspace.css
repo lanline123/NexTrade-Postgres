@@ -1280,3 +1280,131 @@
     margin-top: 0;
   }
 }
+
+.page-inner:has(> .kitchen-live),
+.kitchen-live,
+.kitchen-live .admin-page,
+.kitchen-live .kb {
+  border: none;
+  box-shadow: none;
+}
+.kitchen-live.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: var(--bg);
+}
+.kitchen-live .mast.kb-tools {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin-bottom: 14px;
+}
+.kitchen-live .mast {
+  gap: 12px;
+}
+.kitchen-live .mast .views {
+  order: 0;
+}
+.kitchen-live .mast .views button {
+  padding: 0 12px;
+  height: 36px;
+  border: 0;
+}
+.kitchen-live .mast .tools {
+  gap: 4px;
+}
+.kitchen-live .mast .tools button {
+  padding: 0 8px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 9px;
+  border: 0;
+}
+.kitchen-live .mast .tools button:last-child {
+  color: var(--primary);
+  background: var(--surface);
+}
+.kitchen-live .mast .tools button:hover {
+  background: var(--primary-soft);
+}
+.kitchen-live .mast .kb-search {
+  flex: 1 1 270px;
+  flex-wrap: nowrap;
+}
+.kitchen-live .mast .kb-search .semi-input-wrapper {
+  background: var(--surface);
+  min-width: 0;
+  flex: 1;
+  max-width: 320px;
+}
+.kitchen-live .mast .kb-sync {
+  gap: 10px;
+  width: auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+@container (max-width: 1360px) {
+  .kitchen-live .mast .kb-sync > span,
+  .kitchen-live .mast .tools span,
+  .kitchen-live .mast .kb-sync button span {
+    display: none;
+  }
+  .kitchen-live .mast .kb-sync button {
+    padding: 0 9px;
+  }
+}
+@container (max-width: 1080px) {
+  .kitchen-live .mast {
+    gap: 8px;
+  }
+  .kitchen-live .mast .views button {
+    padding: 0 8px;
+  }
+  .kitchen-live .mast .views svg {
+    display: none;
+  }
+  .kitchen-live .mast .kb-search {
+    flex-basis: 246px;
+  }
+  .kitchen-live .mast .kb-filter {
+    padding: 0 6px;
+  }
+  .kitchen-live .mast .tools select {
+    max-width: 94px;
+  }
+}
+@container (min-width: 831px) and (max-width: 960px), (max-width: 420px) {
+  .kitchen-live .mast .kb-sync label > span:not(.semi-switch) {
+    display: none;
+  }
+}
+@container (max-width: 830px) {
+  .kitchen-live .mast .kb-search {
+    order: 1;
+    flex-basis: 55%;
+  }
+  .kitchen-live .mast .kb-sync {
+    order: 2;
+  }
+}
+@container (max-width: 530px) {
+  .kitchen-live .mast .views,
+  .kitchen-live .mast .kb-search {
+    width: 100%;
+    flex-basis: 100%;
+  }
+  .kitchen-live .mast .views button {
+    flex: 1;
+  }
+  .kitchen-live .mast .kb-sync {
+    margin-left: 0;
+  }
+  .kitchen-live .mast .tools {
+    order: 3;
+    margin-left: auto;
+  }
+}

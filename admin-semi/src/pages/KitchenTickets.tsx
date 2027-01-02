@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Input, Pagination, Spin, Switch, Toast } from '@douyinfe/semi-ui';
 import {
   BellRing,
@@ -393,7 +393,7 @@ function Ticket({
   );
 }
 
-export default function KitchenTickets() {
+export default function KitchenTickets({ viewTabs, actions }: { viewTabs: ReactNode; actions: ReactNode }) {
   const { t } = useI18n();
   const { detail, switchView, shopId, version, sync } = useContext(KitchenContext);
   const [focusId, setFocusId] = useState<number>();
@@ -558,7 +558,8 @@ export default function KitchenTickets() {
   return (
     <AdminPage variant="workspace">
       <section className="kb">
-        <div className="kb-tools">
+        <div className="mast kb-tools">
+          {viewTabs}
           <div className="kb-search">
             <Input
               prefix={<Search size={16} />}
@@ -591,9 +592,9 @@ export default function KitchenTickets() {
                 {t('更新于')} {updated}
               </span>
             )}
-            <label>
+            <label title={t('自动刷新') + ' · 30s'}>
               <Switch size="small" aria-label={t('自动刷新')} checked={automatic} onChange={setAutomatic} />
-              {t('自动刷新')} · 30s
+              <span>{t('自动刷新')} · 30s</span>
             </label>
             <button
               disabled={loading}
@@ -604,9 +605,10 @@ export default function KitchenTickets() {
               aria-label={t('刷新')}
             >
               <RefreshCw size={16} />
-              {t('刷新')}
+              <span>{t('刷新')}</span>
             </button>
           </div>
+          {actions}
         </div>
         {failed && (
           <div className="kb-error" role="alert">

@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import {
+  Maximize,
+  Minimize,
   Columns3,
   PanelLeft,
   CookingPot,
@@ -358,6 +360,43 @@ function Report({
 }
 
 export default function KitchenBoard() {
+  const [fullscreen, setFullscreen] = useState(false);
+  const ownsFullscreen = useRef(false);
+  useEffect(() => {
+    const changed = () => {
+      if (ownsFullscreen.current && !document.fullscreenElement) {
+        ownsFullscreen.current = false;
+        setFullscreen(false);
+      }
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open], .semi-modal') && !ownsFullscreen.current)
+        setFullscreen(false);
+    };
+    document.addEventListener('fullscreenchange', changed);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('fullscreenchange', changed);
+      document.removeEventListener('keydown', escape);
+      if (ownsFullscreen.current && document.fullscreenElement) void document.exitFullscreen();
+    };
+  }, []);
+  const toggleFullscreen = async () => {
+    setFullscreen(!fullscreen);
+    if (fullscreen) {
+      if (ownsFullscreen.current && document.fullscreenElement) await document.exitFullscreen();
+      return;
+    }
+    // Keep body-mounted dialogs and notifications visible in native fullscreen.
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      try {
+        await document.documentElement.requestFullscreen();
+        ownsFullscreen.current = true;
+      } catch {
+        // Embedded browsers may only support filling the current viewport.
+      }
+    }
+  };
   const [data, setData] = useState<Data>(),
     [shop, setShop] = useState<number>(),
     [error, setError] = useState(''),
@@ -580,64 +619,75 @@ export default function KitchenBoard() {
       );
     },
   };
-  return (
-    <div className="kitchen-live" aria-busy={busy}>
-      <div className="mast">
-        <div className="views">
-          {views.map(([label, Icon], i) => (
-            <button key={i} aria-pressed={i === view} onClick={() => switchMode(i)}>
-              <Icon />
-              {label}
-            </button>
+  const viewTabs = (
+    <div className="views">
+      {views.map(([label, Icon], i) => (
+        <button key={i} aria-pressed={i === view} onClick={() => switchMode(i)}>
+          <Icon />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const actions = (
+    <div className="tools">
+      {data.shops.length > 1 && (
+        <select
+          value={data.shopId}
+          aria-label="店铺"
+          onChange={(e) => {
+            setData(undefined);
+            setDish('');
+            setManual(null);
+            setSource(0);
+            setStrategy(undefined);
+            setStation('全部档口');
+            setShop(+e.target.value);
+            void load(+e.target.value);
+          }}
+        >
+          {data.shops.map((n) => (
+            <option key={n} value={n}>
+              {n ? '店铺 ' + n : '平台自营'}
+            </option>
           ))}
-        </div>
-        <div className="tools">
-          {data.shops.length > 1 && (
-            <select
-              value={data.shopId}
-              aria-label="店铺"
-              onChange={(e) => {
-                setData(undefined);
-                setDish('');
-                setManual(null);
-                setSource(0);
-                setStrategy(undefined);
-                setStation('全部档口');
-                setShop(+e.target.value);
-                void load(+e.target.value);
-              }}
-            >
-              {data.shops.map((n) => (
-                <option key={n} value={n}>
-                  {n ? '店铺 ' + n : '平台自营'}
-                </option>
-              ))}
-            </select>
-          )}
-          <button onClick={() => open('出品记录')} title="出品记录">
-            <History />
-            <span>出品记录</span>
-          </button>
-          <button onClick={() => open('分配设置')} title="分配设置">
-            <Settings2 />
-            <span>分配设置</span>
-          </button>
-          {view === 2 && (
-            <button
-              aria-label="刷新"
-              onClick={() => {
-                setManual(null);
-                void load(data.shopId);
-              }}
-            >
-              <RefreshCcw />
-            </button>
-          )}
-        </div>
-      </div>
+        </select>
+      )}
+      <button onClick={() => open('出品记录')} title="出品记录">
+        <History />
+        <span>出品记录</span>
+      </button>
+      <button onClick={() => open('分配设置')} title="分配设置">
+        <Settings2 />
+        <span>分配设置</span>
+      </button>
+      {view === 2 && (
+        <button
+          aria-label="刷新"
+          onClick={() => {
+            setManual(null);
+            void load(data.shopId);
+          }}
+        >
+          <RefreshCcw />
+        </button>
+      )}
+      <button
+        onClick={toggleFullscreen}
+        title={fullscreen ? '退出全屏' : '全屏'}
+        aria-label={fullscreen ? '退出全屏' : '全屏'}
+        aria-pressed={fullscreen}
+      >
+        {fullscreen ? <Minimize /> : <Maximize />}
+      </button>
+    </div>
+  );
+  return (
+    <div className={fullscreen ? 'kitchen-live is-fullscreen' : 'kitchen-live'} aria-busy={busy}>
+      {view === 2 && <div className="mast">{viewTabs}{actions}</div>}
       {view !== 2 ? (
         <KitchenContext.Provider value={active}>
-          <KitchenTickets key={data.shopId} />
+          <KitchenTickets key={data.shopId} viewTabs={viewTabs} actions={actions} />
         </KitchenContext.Provider>
       ) : !id ? (
         <div className="nothing">暂无待处理菜品或暂存成品</div>
