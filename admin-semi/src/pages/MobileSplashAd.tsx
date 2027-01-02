@@ -62,7 +62,8 @@ export function MobileSplashAd() {
     return () => { live = false; };
   }, [reload]);
 
-  const { ads, maxWaitTime, logoUrl, defaultImg } = config;
+  const platformLabels = { h5: 'H5', android: t('安卓 App'), ios: 'iOS App', weapp: t('小程序') };
+  const { platforms, ads, maxWaitTime, logoUrl, defaultImg } = config;
   const active = ads[index];
   const enabled = ads.filter(item => item.enabled);
   const dirty = config !== saved;
@@ -102,6 +103,7 @@ export function MobileSplashAd() {
       return Toast.error(t('展示间隔请填写非负整数'));
     }
     if (config.state) {
+      if (!Object.values(platforms).some(Boolean)) return Toast.error(t('请至少选择一个展示端，或关闭开屏展示'));
       if (!Number.isSafeInteger(maxWaitTime) || maxWaitTime < 1) return Toast.error(t('请输入大于0的整数'));
       if (!enabled.length && !defaultImg) return Toast.error(t('请启用至少一条推荐素材或上传默认图'));
       const invalid = ads.findIndex(ad => {
@@ -173,7 +175,6 @@ export function MobileSplashAd() {
     <div className="sa-editor">
       <div className="sa-bar">
         <div className="sa-line">
-          <strong>{t('开屏广告')}</strong>
           <span className="sa-badge" data-on={!!config.state}>{config.state ? t('已开启') : t('已关闭')}</span>
         </div>
         <div className="sa-line">
@@ -283,7 +284,7 @@ export function MobileSplashAd() {
               <div className="sa-line">
                 <h3>{t('开屏展示')}</h3>
                 <Switch size="small" aria-label={t('开屏广告')} checked={!!config.state} onChange={v => patch({ state: v ? 1 : 0 })} />
-                <span className="sa-status">{config.state ? t('进入商城首页时展示') : t('关闭期间仍可编辑和预览')}</span>
+                <span className="sa-status">{config.state ? t('仅在已启用的端进入首页时展示') : t('关闭期间仍可编辑和预览')}</span>
               </div>
               <div className="sa-line">
                 <span>{t('展示时长')}</span>
@@ -291,14 +292,26 @@ export function MobileSplashAd() {
                   onChange={value => patch({ maxWaitTime: Number(value) })} />
                 <span>{t('秒')}</span>
               </div>
-              <div className="sa-line">
+            </div>
+            <div className="sa-line sa-platforms" role="group" aria-label={t('展示端')}>
+              <span>{t('展示端')}</span>
+              {(Object.keys(platforms) as (keyof typeof platforms)[]).map(key => (
+                <div className="sa-line" key={key}>
+                  <Switch size="small" aria-label={platformLabels[key]} checked={platforms[key]}
+                    onChange={value => patch({ platforms: { ...platforms, [key]: value } })} />
+                  <span>{platformLabels[key]}</span>
+                </div>
+              ))}
+            </div>
+            {platforms.h5 && (
+              <div className="sa-line sa-interval">
                 <span>{t('H5 展示间隔')}</span>
                 <InputNumber aria-label={t('H5 展示间隔')} min={0} precision={0} value={config.h5IntervalHours} style={{ width: 84 }}
                   onChange={value => patch({ h5IntervalHours: Number(value) })} />
                 <span>{t('小时')}</span>
                 <small>{t('同一浏览器内按账号计次，游客单独计次。填 0 每次进入首页都展示。')}</small>
               </div>
-            </div>
+            )}
             <details>
               <summary>{t('品牌与默认图')}</summary>
               {brandField('logoUrl', t('底部 Logo'), t('推荐广告下方的白色品牌区，建议上传透明底横版图片。未设置时使用商城品牌。'))}

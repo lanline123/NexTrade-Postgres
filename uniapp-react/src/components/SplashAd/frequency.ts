@@ -1,7 +1,9 @@
+import { splashPlatform } from "./platform";
+
 const memory = new Map<string, number>();
 
 export function splashFrequency(hours: number, userId?: string | number) {
-    if (process.env.TARO_ENV !== "h5" || !hours) return;
+    if (splashPlatform() !== "h5" || !hours) return;
     const key = "splash:shownAt:" + (userId ? "user:" + userId : "guest");
     return {
         blocked() {

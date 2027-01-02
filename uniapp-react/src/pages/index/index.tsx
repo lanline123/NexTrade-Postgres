@@ -13,6 +13,7 @@ import Taro, {
 import DecorateModules from "@/pages/customPage/components/DecorateModules";
 import ChannelBar, { normalizeChannel } from "@/pages/index/src/ChannelBar";
 import PreviewTip from "@/pages/index/src/previewTip";
+import { splashEnabled } from "@/components/SplashAd/platform";
 import SplashAd from "@/components/SplashAd";
 import { splashConfig, type SplashConfig } from "../../../../shared/splash-ad/model";
 import EmptyBox from "@/components/empty-box/EmptyBox";
@@ -164,7 +165,7 @@ export default function Index() {
         void getSplashAd().then(raw => {
             if (!active) return;
             const config = splashConfig(raw);
-            if (config.state && (config.defaultImg || config.ads.some(ad => ad.enabled && ad.url))) setSplash(config);
+            if (splashEnabled(config) && (config.defaultImg || config.ads.some(ad => ad.enabled && ad.url))) setSplash(config);
         }).catch(error => console.error("获取开屏广告失败:", error))
           .finally(() => clearTimeout(timeout));
         return () => { active = false; clearTimeout(timeout); };

@@ -19,7 +19,8 @@
 .sa-bar, .sa-section-head { justify-content: space-between; flex-wrap: wrap; }
 .sa-bar { padding: 0; margin-bottom: 18px; }
 .sa-line { flex-wrap: wrap; gap: 10px; }
-.sa-bar strong { font-size: 22px; }
+.sa-platforms, .sa-interval { margin-top: 16px; }
+.sa-platforms { column-gap: 24px; }
 .sa-status, .sa-settings p, .sa-settings small { color: var(--sa-note); font-weight: 400; font-size: 13px; }
 .sa-settings p { margin: 6px 0 0; }
 .sa-editor .sa-layout { display: grid; grid-template-columns: minmax(270px, 31%) minmax(0, 1fr); gap: 18px; align-items: start; }

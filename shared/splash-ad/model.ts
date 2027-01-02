@@ -21,6 +21,7 @@ export interface SplashItem {
 
 export interface SplashConfig {
     state: number;
+    platforms: Record<"h5" | "android" | "ios" | "weapp", boolean>;
     maxWaitTime: number;
     h5IntervalHours: number;
     logoUrl: string;
@@ -65,12 +66,21 @@ export function splashConfig(raw: unknown): SplashConfig {
         try { raw = JSON.parse(raw); } catch { raw = {}; }
     }
     const data = record(raw);
+    const platforms = record(data.platforms);
+    // Missing switches preserve the display scope of existing ads.
+    const enabled = (key: string) => platforms[key] === undefined || Number(platforms[key]) === 1;
     const seconds = Number(data.maxWaitTime);
     const hours = Number(data.h5IntervalHours ?? 5);
     const video = Number(data.materialType) === 1;
     const oldUrl = mediaUrl(video ? data.materialVideo : data.materialImg);
     return {
         state: Number(data.state) === 1 ? 1 : 0,
+        platforms: {
+            h5: enabled("h5"),
+            android: enabled("android"),
+            ios: enabled("ios"),
+            weapp: enabled("weapp")
+        },
         maxWaitTime: Number.isSafeInteger(seconds) && seconds > 0 ? seconds : 5,
         h5IntervalHours: Number.isSafeInteger(hours) && hours >= 0 ? hours : 5,
         logoUrl: mediaUrl(data.logoUrl),
