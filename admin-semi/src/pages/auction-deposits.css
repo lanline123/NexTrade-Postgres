@@ -1,0 +1,169 @@
+.auction-deposits {
+  container-type: inline-size;
+  --line: var(--semi-color-border);
+  --muted: var(--semi-color-text-2);
+  --accent: var(--semi-color-primary);
+  color: var(--semi-color-text-0);
+  font-size: 14px;
+}
+.ad-panel {
+  background: var(--semi-color-bg-1);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.ad-tabs, .ad-tools, .ad-copy, .ad-status, .ad-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ad-heading {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.ad-heading h1 {
+  flex: none;
+  margin: 0 0 0 20px;
+  padding-right: 20px;
+  border-right: 1px solid var(--line);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.ad-tabs {
+  gap: 24px;
+  padding: 0 20px;
+  overflow-x: auto;
+}
+.ad-tabs button, .ad-row, .ad-copy {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.ad-tabs button {
+  white-space: nowrap;
+  height: 50px;
+  border-bottom: 2px solid transparent;
+  color: var(--semi-color-text-1);
+}
+.ad-tabs button[aria-pressed=true] {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.ad-tabs button:hover, .ad-tabs button[aria-pressed=true], .ad-copy:hover, .ad-open .ad-chevron {
+  color: var(--accent);
+}
+.ad-panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ad-tools { padding: 16px 20px; gap: 10px; }
+.ad-tools .semi-input-wrapper { width: 184px; }
+.ad-tools .semi-input-prefix { padding-inline: 10px 6px; color: var(--muted); }
+.ad-label { display: none; }
+.ad-refresh { margin-left: auto; }
+.ad-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(128px, 1fr) 132px 164px 18px;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 20px;
+  text-align: left;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ad-head {
+  color: var(--semi-color-text-1);
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--semi-color-fill-0);
+  padding-block: 11px;
+}
+.ad-panel article { border-bottom: 1px solid var(--line); }
+.ad-row { line-height: 21px; transition: background-color .16s; }
+.ad-row:hover { background: var(--semi-color-fill-0); }
+.ad-row strong, .ad-row small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-row strong { font-weight: 500; }
+.ad-row small, .ad-details dt { font-size: 12px; color: var(--muted); font-weight: 400; }
+.ad-time { font-size: 13px; }
+.ad-amount, .ad-head span:nth-child(3) { text-align: right; margin-right: 10px; }
+.ad-amount { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.ad-amount small { color: var(--semi-color-danger); white-space: normal; }
+.ad-status {
+  justify-self: start;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  gap: 6px;
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.ad-status::before { content: ''; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.ad-status[data-status="1"] { color: #aa5a04; }
+.ad-status[data-status="2"] { color: #07805f; }
+.ad-status[data-status="3"] { color: var(--accent); }
+.ad-status[data-status="4"] { color: var(--semi-color-danger); }
+.ad-status[data-status="5"] { color: #8653bf; }
+body[theme-mode=dark] .ad-status[data-status="1"] { color: #ffc471; }
+body[theme-mode=dark] .ad-status[data-status="2"] { color: #54d6ac; }
+body[theme-mode=dark] .ad-status[data-status="5"] { color: #caa3ff; }
+.ad-chevron { color: var(--muted); transition: transform .18s; }
+.ad-open .ad-chevron { transform: rotate(180deg); }
+.ad-open { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.ad-details {
+  margin: 0 20px;
+  border-top: 1px dashed var(--line);
+  padding: 16px 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.ad-details dd { margin: 5px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.ad-note { grid-column: span 2; }
+.ad-copy { gap: 5px; }
+.ad-copy svg { color: var(--muted); }
+.ad-message { min-height: 250px; flex-direction: column; justify-content: center; color: var(--muted); gap: 14px; }
+.ad-panel .list-pager { margin: 0; padding: 14px 20px; flex-wrap: wrap; }
+@container (max-width: 860px) {
+  .ad-head { display: none; }
+  .ad-panel article { border-top: 1px solid var(--line); border-bottom: none; }
+  .ad-row {
+    grid-template-columns: minmax(0, 1fr) auto 18px;
+    grid-template-areas: 'item status arrow' 'member amount arrow' 'time time time';
+    gap: 10px;
+  }
+  .ad-item { grid-area: item; }
+  .ad-member { grid-area: member; }
+  .ad-amount { grid-area: amount; margin: 0; max-width: 145px; }
+  .ad-status { grid-area: status; justify-self: end; }
+  .ad-chevron { grid-area: arrow; }
+  .ad-time { grid-area: time; display: flex; flex-wrap: wrap; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .ad-label { display: block; opacity: .8; }
+  .ad-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ad-panel .list-pager { border-top: 1px solid var(--line); }
+}
+@container (max-width: 700px) {
+  .ad-heading { display: block; }
+  .ad-heading h1 { margin: 0; padding: 16px 20px 0; border: 0; }
+}
+@container (max-width: 620px) {
+  .ad-heading h1 { padding: 14px 12px 2px; }
+  .ad-tools { display: grid; grid-template-columns: 1fr 1fr auto; padding: 12px; gap: 8px; }
+  .ad-tools .semi-input-wrapper { width: 100%; min-width: 0; }
+  .ad-tools .semi-input-wrapper:nth-child(2) { grid-column: span 2; }
+  .ad-row, .ad-panel .list-pager { padding: 12px; }
+  .ad-details { margin: 0 12px; }
+  .ad-tabs { display: grid; grid-template-columns: 1fr 1fr 1.4fr; padding: 8px; gap: 4px; }
+  .ad-tabs button { height: 36px; border: 0; border-radius: 6px; font-size: 13px; white-space: normal; }
+  .ad-tabs button[aria-pressed=true] { background: var(--semi-color-primary-light-default); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-row, .ad-chevron { transition: none; }
+}
