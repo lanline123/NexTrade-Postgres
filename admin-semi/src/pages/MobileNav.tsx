@@ -404,7 +404,6 @@ export function MobileNav() {
 
   return <div className="mn-root">
     <div className="mn-head">
-      <h2>{t('主导航栏')}</h2>
       <Input prefix={<IconSearch />} showClear value={query} placeholder={t('搜索导航名称')} onChange={v => { setQuery(v); setPage(1); }} />
       <Button icon={<IconRefresh />} aria-label={t('刷新')} onClick={reload} loading={loading} />
       <Button theme="solid" icon={<IconPlus />} onClick={() => setEditing('new')}>{t('新增导航')}</Button>
